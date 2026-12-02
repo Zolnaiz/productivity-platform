@@ -36,6 +36,47 @@ import { DeliverablesController } from './deliverables.controller';
 import { DeliverablesService } from './deliverables.service';
 import { WorkloadController } from './workload.controller';
 import { WorkloadService } from './workload.service';
+import { ProjectPlanController } from './project-plan.controller';
+import { ProjectPlanService } from './project-plan.service';
+import { Directive, OrgBranch, OrgTeam, PersonProfile } from './entities/people.entity';
+import { PeopleController } from './people.controller';
+import { PeopleService } from './people.service';
+import { OrgService } from './org.service';
+import { DirectivesService } from './directives.service';
+import { ApprovalRequest } from './entities/approval-request.entity';
+import { ApprovalsController } from './approvals.controller';
+import { ApprovalsService } from './approvals.service';
+import { PositionRequirement, SkillCatalogItem } from './entities/skill.entity';
+import { SkillsController } from './skills.controller';
+import { SkillsService } from './skills.service';
+import { Feedback360, Kpi, PerformanceReview } from './entities/performance.entity';
+import { PerformanceController } from './performance.controller';
+import { PerformanceService } from './performance.service';
+import { CareerController } from './career.controller';
+import { CareerService } from './career.service';
+import { CreditEntry, DevelopmentGoal } from './entities/development.entity';
+import { LeaveEntry } from './entities/leave.entity';
+import { LeaveController } from './leave.controller';
+import { LeaveService } from './leave.service';
+import { ReportPrepTime } from './entities/report-prep.entity';
+import { ReportPrepService } from './report-prep.service';
+import { DepartmentOutput, MeIndicator, MePillar, MeValue } from './entities/me.entity';
+import { MeController } from './me.controller';
+import { MeService } from './me.service';
+import { DevelopmentController } from './development.controller';
+import { DevelopmentService } from './development.service';
+import { PayController } from './pay.controller';
+import { PayService } from './pay.service';
+import { HrAnalyticsController } from './hr-analytics.controller';
+import { HrAnalyticsService } from './hr-analytics.service';
+import { MyCalendarController } from './my-calendar.controller';
+import { DashboardLayoutController } from './dashboard-layout.controller';
+import { DashboardLayoutService } from './dashboard-layout.service';
+import { MyCalendarService } from './my-calendar.service';
+import { OrgSetupController } from './org-setup.controller';
+import { OrgSetupService } from './org-setup.service';
+import { ProjectPhase } from './entities/project-phase.entity';
+import { TaskChecklistItem } from './entities/checklist-item.entity';
 import { MonthlySummaryService } from './monthly-summary.service';
 import { CheckinsController } from './checkins.controller';
 import { CheckinsService } from './checkins.service';
@@ -77,7 +118,27 @@ import { NotificationsService } from './notifications.service';
     }),
     TypeOrmModule.forFeature([
       Project,
+      ProjectPhase,
       WorkTask,
+      TaskChecklistItem,
+      PersonProfile,
+      OrgBranch,
+      OrgTeam,
+      Directive,
+      ApprovalRequest,
+      SkillCatalogItem,
+      PositionRequirement,
+      Kpi,
+      PerformanceReview,
+      Feedback360,
+      DevelopmentGoal,
+      LeaveEntry,
+      ReportPrepTime,
+      MePillar,
+      MeIndicator,
+      MeValue,
+      DepartmentOutput,
+      CreditEntry,
       WorkLog,
       TimeEntry,
       AuditTemplate,
@@ -108,7 +169,7 @@ import { NotificationsService } from './notifications.service';
       Notification,
     ]),
   ],
-  controllers: [OperationsController, AttachmentsController, NotificationsController, ReportsController, IdeasController, CheckinsController, SusController, GembaController, AccountController, FeedbackController, NotesController, PersonalController, WorkloadController, DeliverablesController],
+  controllers: [OperationsController, AttachmentsController, NotificationsController, ReportsController, IdeasController, CheckinsController, SusController, GembaController, AccountController, FeedbackController, NotesController, PersonalController, WorkloadController, DeliverablesController, ProjectPlanController, PeopleController, ApprovalsController, SkillsController, PerformanceController, CareerController, DevelopmentController, PayController, HrAnalyticsController, MyCalendarController, OrgSetupController, DashboardLayoutController, LeaveController, MeController],
   providers: [
     OperationsService,
     IdeasService,
@@ -118,6 +179,23 @@ import { NotificationsService } from './notifications.service';
     GembaService,
     WorkloadService,
     DeliverablesService,
+    ProjectPlanService,
+    PeopleService,
+    OrgService,
+    DirectivesService,
+    ApprovalsService,
+    SkillsService,
+    PerformanceService,
+    CareerService,
+    DevelopmentService,
+    PayService,
+    HrAnalyticsService,
+    MyCalendarService,
+    DashboardLayoutService,
+    LeaveService,
+    ReportPrepService,
+    MeService,
+    OrgSetupService,
     FeedbackService,
     NotesService,
     PersonalService,

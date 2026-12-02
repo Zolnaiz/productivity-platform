@@ -1,9 +1,10 @@
 /**
- * API client for workload (M12): GET /workload (each person's load) and GET /workload/preview (what giving one more
- * task would do to each candidate).
+ * API client for workload (M12): GET /workload (each person's load), GET /workload/preview (what giving one more
+ * task would do to each candidate), GET /workload/suggestions (work that could move from the overloaded to the free)
+ * and PUT /workload/policy (warn, or refuse past a limit).
  * In the demo workspace the same answer is worked out from the demo tasks by components/workload/workload.ts.
  */
-import { get, isDemoMode } from './api';
+import { get, isDemoMode, put } from './api';
 import { operationsService } from './operations.service';
 import { localDay } from '../components/progress/progressBoard';
 import { AssignmentPreview, PersonWorkload, previewAssignment, workloadByPerson } from '../components/workload/workload';
@@ -16,7 +17,39 @@ export interface PreviewRequest {
   taskId?: string;
 }
 
+export interface MoveSuggestion {
+  taskId: string;
+  title: string;
+  dueDate: string | null;
+  fromUserId: string;
+  toUserId: string;
+  hours: number;
+  fromPercent: number;
+  toPercent: number;
+}
+
+export interface AssignmentPolicy {
+  mode: 'warn' | 'limit';
+  maxOpen: number;
+  maxPercent: number;
+}
+
 export const workloadService = {
+  /** Unstarted work that could move to somebody with room. The demo workspace has none to suggest. */
+  suggestions: async (): Promise<MoveSuggestion[]> => {
+    if (isDemoMode()) return [];
+    return (await get<{ today: string; moves: MoveSuggestion[] }>('/workload/suggestions')).moves;
+  },
+
+  /** The organisation's rule for giving out work. */
+  policy: async (): Promise<AssignmentPolicy> => {
+    if (isDemoMode()) return { mode: 'warn', maxOpen: 5, maxPercent: 120 };
+    return (await get<{ policy: AssignmentPolicy }>('/workload')).policy;
+  },
+
+  setPolicy: (policy: AssignmentPolicy): Promise<AssignmentPolicy> =>
+    isDemoMode() ? Promise.resolve(policy) : put<AssignmentPolicy>('/workload/policy', policy),
+
   /** Everybody with open work, most loaded first: GET /workload (workload:read). */
   team: async (): Promise<PersonWorkload[]> => {
     if (isDemoMode()) return workloadByPerson(await operationsService.getTasks(), localDay(new Date()));

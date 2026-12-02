@@ -1,5 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
-import { HttpExceptionFilter } from './shared/filters/http-exception.filter';
+import { HttpExceptionFilter, ServerErrorListener } from './shared/filters/http-exception.filter';
 import { TransformInterceptor } from './shared/interceptors/transform.interceptor';
 import { LoggingInterceptor } from './shared/interceptors/logging.interceptor';
 import { MetricsInterceptor } from './shared/metrics/metrics.interceptor';
@@ -29,7 +29,7 @@ export const API_PREFIX = 'api';
  * The network-facing setup — helmet, CORS, compression, Swagger, the port —
  * stays in `main.ts`, because none of it changes how a handler behaves.
  */
-export const configureRequestHandling = (app: INestApplication, metrics: MetricsService) => {
+export const configureRequestHandling = (app: INestApplication, metrics: MetricsService, alerts?: ServerErrorListener) => {
   /*
     Every request runs inside an audit context, so a service can hand over the
     values it is about to overwrite without knowing a request exists.
@@ -58,7 +58,7 @@ export const configureRequestHandling = (app: INestApplication, metrics: Metrics
     }),
   );
 
-  app.useGlobalFilters(new HttpExceptionFilter());
+  app.useGlobalFilters(new HttpExceptionFilter(alerts));
   app.useGlobalInterceptors(
     new TransformInterceptor(),
     new LoggingInterceptor(),

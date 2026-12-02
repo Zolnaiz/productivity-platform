@@ -41,6 +41,10 @@ vi.mock('../services/people.service', () => ({
 }));
 
 // The workload panel and the documents section have their own tests; here they only need not reach a network.
+// The checklist and requests have tests of their own; here they would only reach for a server.
+vi.mock('../services/projectPlan.service', () => ({ projectPlanService: { checklist: vi.fn().mockResolvedValue([]) } }));
+vi.mock('../services/requests.service', () => ({ requestsService: { askOverLimit: vi.fn() } }));
+vi.mock('../components/notifications/TaskReceipts', () => ({ default: () => null }));
 vi.mock('../services/workload.service', () => ({
   workloadService: { preview: vi.fn().mockResolvedValue([]) },
 }));

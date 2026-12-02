@@ -1,4 +1,4 @@
-import { get, getAccessToken, isDemoMode, patch, shouldUseDemoFallback } from './api';
+import { get, getAccessToken, isDemoMode, patch, shouldUseDemoFallback, put } from './api';
 
 /**
  * What somebody has been told.
@@ -120,7 +120,33 @@ const fallback = async <T>(request: () => Promise<T>, demoData: () => T): Promis
   }
 };
 
+/** One kind of notification and whether it also comes by e-mail (backend notification-prefs.ts). */
+export interface EmailChoice {
+  category: string;
+  email: boolean;
+  /** Must reach the person: cannot be turned off. */
+  locked: boolean;
+}
+
+export interface TaskReceipt {
+  userId: string;
+  kind: string;
+  toldAt: string;
+  readAt: string | null;
+}
+
 export const notificationService = {
+  /** My e-mail choices; the demo workspace sends no e-mail, so it has none. */
+  emailChoices: (): Promise<EmailChoice[]> =>
+    isDemoMode() ? Promise.resolve([]) : get<EmailChoice[]>('/notifications/preferences'),
+
+  setEmailChoices: (choices: Record<string, boolean>): Promise<EmailChoice[]> =>
+    put<EmailChoice[]>('/notifications/preferences', choices),
+
+  /** Who was told about a task and whether they read it (for whoever gives out work). */
+  taskReceipts: (taskId: string): Promise<TaskReceipt[]> =>
+    isDemoMode() ? Promise.resolve([]) : get<TaskReceipt[]>(`/notifications/receipts/task/${taskId}`),
+
   list: () => fallback<Notification[]>(() => get<Notification[]>('/notifications'), readDemo),
 
   unreadCount: () =>

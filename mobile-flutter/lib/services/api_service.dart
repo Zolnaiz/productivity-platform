@@ -62,6 +62,24 @@ class _SecureTokenStore implements TokenStore {
       const FlutterSecureStorage().delete(key: key);
 }
 
+/// `X-Expected`: the fields of a record as the phone saw them when a change was made, as JSON. The server
+/// writes the change only if none of them has since moved to something else (P3-25).
+Map<String, String> expectedHeader(Map<String, dynamic> expected) =>
+    {'X-Expected': jsonEncode(expected)};
+
+/// A kept change as it goes on the wire. A photo kept offline is stored as base64 under `_file` (outbox.dart
+/// keptPhoto) and goes as the multipart upload it would have been; everything else is JSON as it was kept.
+Object? keptBody(Map<String, dynamic>? data) {
+  final file = data?['_file'];
+  if (file is! Map) return data;
+  return FormData.fromMap({
+    for (final entry in data!.entries)
+      if (entry.key != '_file') entry.key: entry.value,
+    'file': MultipartFile.fromBytes(base64Decode(file['base64'] as String),
+        filename: file['name'] as String? ?? 'photo.jpg'),
+  });
+}
+
 class ApiService {
   static final ApiService _instance = ApiService._internal();
   factory ApiService() => _instance;
@@ -397,9 +415,13 @@ class ApiService {
     return (response.data as List).cast<Map<String, dynamic>>();
   }
 
+  /// [expected]: the fields as the phone last saw them; the server refuses with EDIT_CONFLICT if somebody else has
+  /// changed them to something else since (see [expectedHeader]).
   Future<Map<String, dynamic>> updateTask(
-      String id, Map<String, dynamic> changes) async {
-    final response = await _dio.patch('/tasks/$id', data: changes);
+      String id, Map<String, dynamic> changes,
+      {Map<String, dynamic>? expected}) async {
+    final response =
+        await _dio.patch('/tasks/$id', data: changes, options: _seen(expected));
     return (response.data as Map).cast<String, dynamic>();
   }
 
@@ -417,6 +439,10 @@ class ApiService {
   static Options? _once(String? idempotencyKey) => idempotencyKey == null
       ? null
       : Options(headers: {'Idempotency-Key': idempotencyKey});
+
+  /// The header that says what a change was made from (backend shared/concurrency/expected.ts).
+  static Options? _seen(Map<String, dynamic>? expected) =>
+      expected == null ? null : Options(headers: expectedHeader(expected));
 
   /// Records a day's work and the time it took, as one act: the server saves
   /// the note and its clock entry together, so the hours are counted once.
@@ -439,7 +465,11 @@ class ApiService {
   }
 
   /// Edits the signed-in person's own name, phone and language.
-  Future<void> updateProfile({String? firstName, String? lastName, String? phone, String? language}) async {
+  Future<void> updateProfile(
+      {String? firstName,
+      String? lastName,
+      String? phone,
+      String? language}) async {
     await _dio.patch('/users/profile/me', data: {
       if (firstName != null) 'firstName': firstName,
       if (lastName != null) 'lastName': lastName,
@@ -451,7 +481,8 @@ class ApiService {
 
   /// Changes the password. The server ends every other session and answers
   /// this one with new tokens, which are kept so the phone stays signed in.
-  Future<void> changePassword(String currentPassword, String newPassword) async {
+  Future<void> changePassword(
+      String currentPassword, String newPassword) async {
     final response = await _dio.post('/auth/change-password', data: {
       'currentPassword': currentPassword,
       'newPassword': newPassword,
@@ -530,6 +561,7 @@ class ApiService {
     required String fileName,
     String kind = 'evidence',
     String? part,
+    String? idempotencyKey,
   }) async {
     final form = FormData.fromMap({
       'file': MultipartFile.fromBytes(bytes, filename: fileName),
@@ -538,7 +570,8 @@ class ApiService {
       'kind': kind,
       if (part != null) 'part': part,
     });
-    final response = await _dio.post('/attachments', data: form);
+    final response = await _dio.post('/attachments',
+        data: form, options: _once(idempotencyKey));
     return (response.data as Map).cast<String, dynamic>();
   }
 
@@ -555,10 +588,178 @@ class ApiService {
       String taskId, List<int> bytes, String fileName) async {
     final form = FormData.fromMap(
         {'file': MultipartFile.fromBytes(bytes, filename: fileName)});
-    final response =
-        await _dio.post('/tasks/$taskId/deliverables', data: form);
+    final response = await _dio.post('/tasks/$taskId/deliverables', data: form);
     return (response.data as Map).cast<String, dynamic>();
   }
+
+  /// Which notifications also come by e-mail: [{category, email, locked}] (backend notification-prefs.ts).
+  Future<List<Map<String, dynamic>>> getEmailChoices() async {
+    final response = await _dio.get('/notifications/preferences');
+    return _lines(response.data);
+  }
+
+  Future<List<Map<String, dynamic>>> setEmailChoices(
+      Map<String, bool> choices) async {
+    final response =
+        await _dio.put('/notifications/preferences', data: choices);
+    return _lines(response.data);
+  }
+
+  /// My requests and those for me to decide (backend operations/approvals.controller.ts).
+  Future<Map<String, dynamic>> getRequests() async {
+    final response = await _dio.get('/requests');
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
+  /// Approves or returns a request; a return carries its reason.
+  Future<void> decideRequest(String id,
+      {required bool approve, String? note}) async {
+    await _dio.post('/requests/$id/${approve ? 'approve' : 'return'}',
+        data: {'note': note});
+  }
+
+  /// The organisation as branches → departments → teams → people, with every member's card as the viewer may
+  /// see it (backend operations/org.service.ts `map`): `{today, showAge, tree, cards}`.
+  Future<Map<String, dynamic>> getOrgMap() async {
+    final response = await _dio.get('/org/map');
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
+  /// Leave from today for about two months (backend operations/leave.controller.ts): mine, or one person's
+  /// when `userId` is given (the server allows that to whoever plans work).
+  Future<List<Map<String, dynamic>>> getLeave(
+      {String? userId, String? from}) async {
+    final response = await _dio.get('/leave', queryParameters: {
+      if (userId != null) 'userId': userId,
+      if (from != null) 'from': from,
+    });
+    return _lines((response.data as Map)['entries']);
+  }
+
+  /// Records my leave: `{startsOn, endsOn, kind, note}`. Overlapping leave is refused (LEAVE_OVERLAP).
+  Future<Map<String, dynamic>> createLeave(Map<String, dynamic> leave) async {
+    final response = await _dio.post('/leave', data: leave);
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
+  Future<void> removeLeave(String id) async {
+    await _dio.delete('/leave/$id');
+  }
+
+  /// Everything dated that is mine - tasks, directives, development goals, pins and leave - from today for about
+  /// a month (backend operations/my-calendar.ts): [{id, kind, date, title, done, late, until?}], by day.
+  Future<List<Map<String, dynamic>>> getMyCalendar() async {
+    final response = await _dio.get('/calendar/mine');
+    final data = response.data;
+    return _lines(data is Map ? data['items'] : data);
+  }
+
+  /// Each person's load this week, for whoever gives out work (backend operations/workload.controller.ts):
+  /// `{today, people: [{userId, open, inProgress, overdue, hours, percent, level, capacity}], policy}`.
+  Future<Map<String, dynamic>> getWorkload() async {
+    final response = await _dio.get('/workload');
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
+  /// Unstarted work that could move from somebody over capacity to somebody with room:
+  /// [{taskId, title, fromUserId, toUserId, hours, fromPercent, toPercent}]. Moving one is [updateTask].
+  Future<List<Map<String, dynamic>>> getWorkloadSuggestions() async {
+    final response = await _dio.get('/workload/suggestions');
+    return _lines((response.data as Map)['moves']);
+  }
+
+  /// Monitoring and evaluation (backend operations/me.controller.ts, reports:close): pillars, indicators with their
+  /// series and readings `{latest, change, expected, atTarget, status}`, and the composite index.
+  Future<Map<String, dynamic>> getMonitoring() async {
+    final response = await _dio.get('/monitoring');
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
+  /// Productivity by department: `{months, departments, rows: [{departmentId, period, output, perHour, ...}], benchmark}`.
+  Future<Map<String, dynamic>> getProductivity() async {
+    final response = await _dio.get('/monitoring/productivity');
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
+  /// One department's output for a month (YYYY-MM), in tögrög; typing it again replaces it.
+  Future<void> saveDepartmentOutput(String departmentId, String period, double output) async {
+    await _dio.put('/monitoring/outputs/$departmentId/$period', data: {'output': output});
+  }
+
+  /// My personal notes (backend operations/notes.controller.ts): [{id, title, content, tag, pinned, remindOn, taskId}].
+  Future<List<Map<String, dynamic>>> getNotes() async {
+    final response = await _dio.get('/notes');
+    return _lines(response.data);
+  }
+
+  Future<Map<String, dynamic>> createNote(Map<String, dynamic> note) async {
+    final response = await _dio.post('/notes', data: note);
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
+  /// Pins or unpins a note, or sets or clears its reminder day.
+  Future<Map<String, dynamic>> updateNote(
+      String id, Map<String, dynamic> change) async {
+    final response = await _dio.patch('/notes/$id', data: change);
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
+  /// Turns a note into a task of mine; the note keeps a link to it.
+  Future<String?> noteToTask(String id) async {
+    final response =
+        await _dio.post('/notes/$id/task', data: const <String, dynamic>{});
+    final data = response.data;
+    return data is Map ? data['taskId'] as String? : null;
+  }
+
+  Future<void> deleteNote(String id) async {
+    await _dio.delete('/notes/$id');
+  }
+
+  /// My goals for one day (yyyy-mm-dd) (backend operations.controller.ts daily-goals): [{id, title, date, completed}].
+  Future<List<Map<String, dynamic>>> getDailyGoals(String date) async {
+    final response =
+        await _dio.get('/daily-goals', queryParameters: {'date': date});
+    return _lines(response.data);
+  }
+
+  Future<Map<String, dynamic>> createDailyGoal(
+      String title, String date) async {
+    final response =
+        await _dio.post('/daily-goals', data: {'title': title, 'date': date});
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
+  Future<void> setDailyGoalDone(String id, bool completed) async {
+    await _dio.patch('/daily-goals/$id', data: {'completed': completed});
+  }
+
+  /// A task's checklist lines, in order (backend operations/project-plan.controller.ts).
+  Future<List<Map<String, dynamic>>> getChecklist(String taskId) async {
+    final response = await _dio.get('/tasks/$taskId/checklist');
+    return _lines(response.data);
+  }
+
+  Future<List<Map<String, dynamic>>> addChecklistLine(
+      String taskId, String text) async {
+    final response =
+        await _dio.post('/tasks/$taskId/checklist', data: {'text': text});
+    return _lines(response.data);
+  }
+
+  /// Ticks or unticks a line; the server records who and when.
+  Future<List<Map<String, dynamic>>> updateChecklistLine(
+      String taskId, String lineId,
+      {required bool done, Map<String, dynamic>? expected}) async {
+    final response = await _dio.patch('/tasks/$taskId/checklist/$lineId',
+        data: {'done': done}, options: _seen(expected));
+    return _lines(response.data);
+  }
+
+  List<Map<String, dynamic>> _lines(dynamic data) => ((data as List?) ?? [])
+      .cast<Map>()
+      .map((line) => line.cast<String, dynamic>())
+      .toList();
 
   /// Sends the task's documents to be reviewed.
   Future<Map<String, dynamic>> submitDeliverables(String taskId) async {
@@ -591,7 +792,8 @@ class ApiService {
   }
 
   /// Writes or updates my week.
-  Future<Map<String, dynamic>> saveMyCheckin(Map<String, dynamic> checkin) async {
+  Future<Map<String, dynamic>> saveMyCheckin(
+      Map<String, dynamic> checkin) async {
     final response = await _dio.put('/checkins/mine', data: checkin);
     return (response.data as Map).cast<String, dynamic>();
   }
@@ -605,8 +807,10 @@ class ApiService {
 
   /// My ten answers (1-5 each) to a round. Sent again, they replace the last,
   /// so a copy sent after a lost answer changes nothing.
-  Future<Map<String, dynamic>> answerSus(String roundId, List<int> answers) async {
-    final response = await _dio.put('/sus/rounds/$roundId/answers/mine', data: {'answers': answers});
+  Future<Map<String, dynamic>> answerSus(
+      String roundId, List<int> answers) async {
+    final response = await _dio
+        .put('/sus/rounds/$roundId/answers/mine', data: {'answers': answers});
     return (response.data as Map).cast<String, dynamic>();
   }
 
@@ -642,14 +846,13 @@ class ApiService {
 
   /// Sends a change kept on the phone while it was offline, as it was made.
   Future<dynamic> send(String method, String path, Map<String, dynamic>? data,
-      {String? idempotencyKey}) async {
+      {String? idempotencyKey, Map<String, dynamic>? expected}) async {
     final response = await _dio.request(path,
-        data: data,
-        options: Options(
-            method: method,
-            headers: {
-              if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey
-            }));
+        data: keptBody(data),
+        options: Options(method: method, headers: {
+          if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
+          if (expected != null) ...expectedHeader(expected),
+        }));
     return response.data;
   }
 

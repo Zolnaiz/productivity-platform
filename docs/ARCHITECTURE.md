@@ -71,7 +71,7 @@ the code into a message in the user's language.
 
 ### 2.4 Database
 
-31 tables, built by 46 migrations (`src/migrations`, files named `*Runtime*` or `*Operations*`; the two
+50 tables, built by 60 migrations (`src/migrations`, files named `*Runtime*` or `*Operations*`; the two
 `1700000000000*` files are legacy and are never run). Every operations table has `organizationId`, and every
 query is filtered by it. Schema changes are always a new migration; `npm run migration:check` fails when the
 entities and migrations disagree.
@@ -125,6 +125,14 @@ main.dart ─► app_router.dart ─► screens/*_screen.dart ─► providers/*
 | Idempotency | `shared/idempotency/` | (user, key) is unique; the first answer is stored and replayed; a key reused for another request is refused. |
 | Work documents and review (M2) | `operations/deliverables.ts` | Files on a task are kept as versions; none → submitted → approved (locked, task done) or returned with a reason → submitted again; nobody reviews their own work; files are frozen while under review. |
 | Workload (M12) | `operations/workload.ts` (+ web mirror `components/workload/workload.ts`) | Remaining hours of open work due within 7 days against a 40-hour week; before assigning, each candidate's load with the task added and warnings (over a week, 3+ unfinished, late work). Advises, never blocks. |
+| Approval matrix (M1) | `operations/approvals.ts` | One flow for every "somebody asks, somebody else decides": submitted → approved (the change is made then) or returned with a reason, or cancelled; nobody decides their own; unanswered requests are reminded, then escalated. |
+| Project plan (M2) | `operations/project-plan.ts` | Phases hold ordered steps; a step waiting for another cannot finish before it; progress is finished steps over all. |
+| Skills, grades, careers (M4, M5, M7) | `operations/skills.ts`, `jobs.ts`, `career.ts` | Gap = level needed − level held; a grade is six weighted factors (1–5) → G1–G5; a target position's requirements are each met or not, and all met opens a promotion request. |
+| Performance (M6) | `operations/performance.ts` | Achievement by method (higher, lower, range, milestone, rating), capped, weighted; the period score suggests a 1–5 rating. Workload and stress are never read. |
+| Credits (M8) | `operations/development.ts` | An append-only ledger: earned once per reason and period from the records, spent by approved request, reversed by another line, expiring. |
+| Organisation map (M13) | `operations/org-structure.ts` (+ web `components/people/simulate.ts`) | Branch → department → team → person, each coloured by its people's workload; project teams are whoever has open work in an open project; moves are tried on a copy first. |
+| Monitoring and evaluation (M15) | `operations/indicator-math.ts`, `me-framework.ts`, `productivity-accounts.ts`, `national-benchmark.ts` | Index against the baseline, trend or growth forecast level-shifted to the last actual, status against the baseline-to-target path, weighted composite, gap index, OLS with p-values (12+ months), output per hour by department against the sector's national productivity. |
+| Edit conflicts (offline) | `shared/concurrency/expected.ts` | A client that may be behind sends the fields it saw (`X-Expected`); if somebody changed one of those fields meanwhile, the write is refused with `EDIT_CONFLICT`. |
 | SUS (K7) | `operations/sus.ts` | Odd items score answer − 1, even items 5 − answer, sum × 2.5; totals only, and only from three respondents. |
 
 ## 6. Tests

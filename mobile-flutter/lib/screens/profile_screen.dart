@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
 import '../utils/phase_one_strings.dart';
+import 'email_choices.dart';
+import 'leave_section.dart';
 
 /// A person's own details: name, phone, language and password. Reached from
 /// the account menu rather than a tab of its own.
@@ -156,6 +158,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   key: const Key('profile-change-password'),
                   onPressed: _savePassword,
                   child: Text(strings.text('profilePassword'))),
+              const Divider(height: 40),
+              // My days away (M12): they lower my hours for the week and pass my approvals on.
+              LeaveSection(api: widget.api),
+              const Divider(height: 40),
+              // Which notifications also come by e-mail (§2).
+              EmailChoices(api: widget.api),
             ]),
     );
   }

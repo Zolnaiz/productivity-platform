@@ -86,6 +86,9 @@ const viewer = [
   // is asked, the viewer included: an answer from only those who can change
   // things would measure the wrong people.
   'sus:answer',
+  // The organisation map and people's cards (M4, M13). What a card shows depends on who looks (people.ts):
+  // workload and pressure only to managers and the person, a feeling only to the person and, if shared, their manager.
+  'people:read',
 ];
 
 const user = [
@@ -120,6 +123,8 @@ const user = [
   'checkins:write',
   // Adding documents to one's own task and sending them for review (deliverables.ts checks it is theirs).
   'deliverables:create',
+  // Asking for something and deciding what was asked of oneself (M1); whose request it is, is checked per request.
+  'requests:use',
 ];
 
 const manager = [
@@ -155,6 +160,10 @@ const manager = [
   'workload:read',
   // Approving or returning another person's work documents; never one's own (deliverables.ts).
   'deliverables:review',
+  // A person's work profile: weekly capacity, skills, team, badge number (M4, M12).
+  'people:update',
+  // Directives given to them: accept, break into projects, finish (M14).
+  'directives:read',
 ];
 
 const admin = [
@@ -189,9 +198,14 @@ const admin = [
   // Opening and closing a round of the SUS questionnaire, and reading what it
   // comes to - totals only, never one person's answers.
   'sus:manage',
+  // The shape of the map: branches and standing teams, and who sits where (M13); and the rule for giving out work.
+  'org:update',
+  // Giving work past the organisation's limit when it is set to "limit" (M12).
+  'workload:override',
 ];
 
-const organizationAdmin = [...admin, 'organization:update', 'auditlog:read'];
+// The boss: gives directives to managers and sees the big picture (M14).
+const organizationAdmin = [...admin, 'organization:update', 'auditlog:read', 'directives:create'];
 
 const rolePermissions: Record<UserRole, string[]> = {
   [UserRole.SUPER_ADMIN]: [

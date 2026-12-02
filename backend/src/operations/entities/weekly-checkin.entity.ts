@@ -33,4 +33,15 @@ export class WeeklyCheckin extends BaseEntity {
 
   @Column({ type: 'text', default: '' })
   problems: string;
+
+  /**
+   * How the person says they feel this week, 1 (bad) to 5 (good), if they want to say (PLAN_V2 M12). Seen by
+   * them, and by their department's manager only when `shareFeeling` is on; others see a team average of three
+   * or more (people.ts). Never used to judge anybody's work.
+   */
+  @Column({ type: 'smallint', nullable: true })
+  feeling?: number | null;
+
+  @Column({ name: 'share_feeling', default: false })
+  shareFeeling: boolean;
 }

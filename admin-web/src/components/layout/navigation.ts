@@ -65,6 +65,16 @@ export const sections: NavSection[] = [
       { path: '/goals', labelKey: 'nav.goals' },
       { path: '/notes', labelKey: 'nav.notes' },
       { path: '/badges', labelKey: 'nav.badges' },
+      // The organisation as a 2D map and a sheet, with everybody's card (M4, M13).
+      { path: '/organization', labelKey: 'nav.organization' },
+      // Skills: catalogue, what positions need, gaps, who can do what (M4).
+      { path: '/skills', labelKey: 'nav.skills' },
+      // KPIs, the review and 360° feedback (M6).
+      { path: '/performance', labelKey: 'nav.performance' },
+      // The development plan and credits (M8).
+      { path: '/development', labelKey: 'nav.development' },
+      // Pay bands per level and grade: one's own, or all for HR (M9).
+      { path: '/pay', labelKey: 'nav.pay' },
     ],
   },
   {
@@ -113,7 +123,11 @@ export const sections: NavSection[] = [
     id: 'notifications',
     labelKey: 'nav.notifications',
     icon: Bell,
-    pages: [{ path: '/notifications', labelKey: 'nav.notifications', core: ['employee', 'manager'] }],
+    pages: [
+      { path: '/notifications', labelKey: 'nav.notifications', core: ['employee', 'manager'] },
+      // Requests and decisions (M1); the ones waiting for me also show in the action centre.
+      { path: '/requests', labelKey: 'nav.requests' },
+    ],
   },
   {
     id: 'reports',
@@ -124,6 +138,10 @@ export const sections: NavSection[] = [
       { path: '/reports/period', labelKey: 'nav.periodReports' },
       { path: '/history', labelKey: 'nav.history' },
       { path: '/analytics', labelKey: 'nav.analytics' },
+      // People figures: levels, grades, KPI by department, training needs, retention (M10).
+      { path: '/hr-analytics', labelKey: 'nav.hrAnalytics', roles: managerRoles },
+      // Monitoring and evaluation: pillars, indicators, targets, forecasts; productivity by department (M&E).
+      { path: '/monitoring', labelKey: 'nav.monitoring', roles: managerRoles },
       { path: '/expenses', labelKey: 'nav.expenses' },
     ],
   },

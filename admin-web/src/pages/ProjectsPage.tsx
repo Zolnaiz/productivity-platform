@@ -383,12 +383,21 @@ const ProjectsPage: React.FC = () => {
                 project's work used to mean leaving the project and hoping to
                 remember which one it was.
               */}
-              <Link
-                to={`/tasks?project=${project.id}`}
-                className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-300"
-              >
-                {t('projects.planWork')}
-              </Link>
+              <div className="flex flex-wrap gap-4">
+                {/* The plan: phases, steps in order, what waits for what (PLAN_V2 M2). */}
+                <Link
+                  to={`/projects/${project.id}/plan`}
+                  className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-300"
+                >
+                  {t('projects.openPlan')}
+                </Link>
+                <Link
+                  to={`/tasks?project=${project.id}`}
+                  className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-300"
+                >
+                  {t('projects.planWork')}
+                </Link>
+              </div>
               {canDelete && (
                 <button
                   type="button"

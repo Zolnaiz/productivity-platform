@@ -2,6 +2,11 @@ import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus, Logge
 import { Request, Response } from 'express';
 import { ErrorCode, errorMessageFor } from '../errors/api-error';
 
+/** Who hears about a request the server failed (AlertService); optional so a test can build the filter alone. */
+export interface ServerErrorListener {
+  serverError(input: { status: number; method: string; url: string; error: unknown; requestId?: string }): void;
+}
+
 /** Fallback classification for exceptions thrown without a code. */
 const codeForStatus = (status: number): ErrorCode => {
   switch (status) {
@@ -21,6 +26,8 @@ const codeForStatus = (status: number): ErrorCode => {
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
+
+  constructor(private readonly alerts?: ServerErrorListener) {}
 
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
@@ -56,6 +63,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
       `HTTP ${status} - ${exception instanceof Error ? exception.message : message} - ${request.method} ${request.url}`,
       exception instanceof Error ? exception.stack : '',
     );
+
+    // A failure of ours, not the caller's: the operator hears of it (STATUS P1-13). 4xx are the caller's.
+    if (status >= 500) {
+      this.alerts?.serverError({
+        status,
+        method: request.method,
+        url: request.originalUrl ?? request.url,
+        error: exception,
+        requestId: typeof requestId === 'string' ? requestId : undefined,
+      });
+    }
 
     // Send response
     response.status(status).json({

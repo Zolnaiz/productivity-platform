@@ -12,6 +12,7 @@ import * as morgan from 'morgan';
 import { AppModule } from './app.module';
 import { configureRequestHandling } from './app-config';
 import { MetricsService } from './shared/metrics/metrics.service';
+import { AlertService } from './shared/alerts/alert.service';
 
 const toBoolean = (value: unknown) => value === true || String(value).toLowerCase() === 'true';
 
@@ -64,13 +65,31 @@ async function bootstrap() {
       'X-Request-Id',
       'X-Session-Cookie',
       'Idempotency-Key',
+      'X-Expected',
     ],
     exposedHeaders: ['Content-Disposition', 'X-Request-Id'],
   });
 
   // The pipes, filters and interceptors a handler sits behind. Shared with the
   // HTTP tests, so what they exercise is what production runs.
-  configureRequestHandling(app, app.get(MetricsService));
+  const alerts = app.get(AlertService);
+  configureRequestHandling(app, app.get(MetricsService), alerts);
+
+  /*
+    What nobody caught is said to the operator (STATUS P1-13). A rejected promise leaves the process running;
+    an uncaught exception leaves it in an unknown state, so after the alert is sent (or 5 s pass) it exits and
+    Docker's restart policy starts a clean one - whose "started" alert says it came back.
+  */
+  process.on('unhandledRejection', (reason) => {
+    console.error('Unhandled rejection:', reason);
+    void alerts.crash('unhandledRejection', reason);
+  });
+  process.on('uncaughtException', (error) => {
+    console.error('Uncaught exception:', error);
+    const exit = () => process.exit(1);
+    setTimeout(exit, 5000).unref();
+    alerts.crash('uncaughtException', error).finally(exit);
+  });
 
   if (enableSwagger) {
     const config = new DocumentBuilder()
@@ -108,7 +127,9 @@ async function bootstrap() {
   console.log(`API Server: http://localhost:${port}`);
   console.log(`API Documentation: ${enableSwagger ? `http://localhost:${port}/api/docs` : 'disabled'}`);
   console.log(`Database: ${configService.get('DB_HOST')}:${configService.get('DB_PORT')}`);
+  console.log(`Alerts: ${alerts.enabled ? 'webhook/e-mail' : 'log only (set ALERT_WEBHOOK_URL or ALERT_EMAIL)'}`);
   console.log('==========================================');
+  void alerts.started(process.env.npm_package_version || '1.0.0');
 
   process.on('SIGTERM', async () => {
     console.log('SIGTERM signal received: closing HTTP server');

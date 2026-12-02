@@ -6,6 +6,7 @@ const sources = vi.hoisted(() => ({ tasks: vi.fn() }));
 vi.mock('./operations.service', () => ({
   operationsService: { getProjects: vi.fn().mockResolvedValue([]), getTasks: sources.tasks, getAuditRuns: vi.fn().mockResolvedValue([]) },
 }));
+vi.mock('./requests.service', () => ({ requestsService: { list: vi.fn().mockResolvedValue({ mine: [], toMe: [], waitingForMe: 0 }) } }));
 vi.mock('./assessment.service', () => ({ assessmentService: { getResponses: vi.fn().mockResolvedValue([]) } }));
 vi.mock('./finance.service', () => ({ financeService: { getExpenses: vi.fn().mockResolvedValue([]) } }));
 

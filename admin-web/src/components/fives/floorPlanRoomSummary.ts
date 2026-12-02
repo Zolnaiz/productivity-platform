@@ -13,11 +13,11 @@
  * and how many findings that is per hundred square metres of real floor.
  */
 
-import { FiveSZone } from '../../types/fiveS.types';
-import { Room } from './floorPlanWalls';
+import { FiveSLayoutPlan, FiveSZone } from '../../types/fiveS.types';
+import { Room, detectRooms } from './floorPlanWalls';
 import { RoomLabel, labelIn } from './floorPlanRooms';
 import { roomKey } from './floorPlanWalls';
-import { areaOf } from './floorPlanScale';
+import { areaOf, scaleOf } from './floorPlanScale';
 import { perHundredSquareMetres, roomForZone } from './floorPlanZones';
 import { getRedTagCount } from './floorPlanRules';
 
@@ -92,3 +92,36 @@ export const summariseRooms = (
  */
 export const zonesInNoRoom = (rooms: Room[], zones: FiveSZone[]) =>
   zones.filter((zone) => !roomForZone(rooms, zone));
+
+/**
+ * The plan with each zone carrying the room it stands in, as it is about to be saved (STATUS P3-26).
+ *
+ * Rooms are not stored - they are whatever the walls close in - and only this editor can work them out. Everything
+ * else that reads a plan (the server's per-room numbers, the monthly report, the phone) needs to know which room a
+ * zone is in and how big that room is, so the answer travels with the zone. Written on every save, from the walls
+ * as they are then, so a wall moved or a room renamed is in the next save; a zone moved out of every room loses it.
+ */
+export const withRooms = (plan: FiveSLayoutPlan): FiveSLayoutPlan => {
+  const rooms = detectRooms(plan.walls ?? [], plan.corners ?? []);
+  const scale = scaleOf(plan);
+  const labels = plan.roomLabels ?? [];
+
+  return {
+    ...plan,
+    zones: (plan.zones ?? []).map((zone) => {
+      // A copy without the room it was last saved with, so a zone moved out of every room loses it.
+      const rest = { ...zone };
+      delete rest.room;
+      const room = roomForZone(rooms, zone);
+      if (!room) return rest;
+      return {
+        ...rest,
+        room: {
+          key: roomKey(room),
+          name: labelIn(room, labels)?.name ?? '',
+          areaSquareMetres: Math.round(room.area * scale * scale * 10) / 10,
+        },
+      };
+    }),
+  };
+};

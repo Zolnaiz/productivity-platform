@@ -124,17 +124,16 @@ class IdeaProvider extends ChangeNotifier {
     }
   }
 
-  /// The photograph of how it is now.
+  /// Whether the last photograph saved was kept on the phone for later (outbox.dart sendOrKeepPhoto).
+  bool photoKept = false;
+
+  /// The photograph of how it is now: sent, or kept for later when there is no network.
   Future<bool> addBeforePhoto(Idea idea,
       {required List<int> bytes, required String fileName}) async {
     if (idea.id.isEmpty) return false;
     try {
-      await _api.uploadAttachment(
-          ownerType: 'idea',
-          ownerId: idea.id,
-          bytes: bytes,
-          fileName: fileName,
-          kind: 'before');
+      photoKept = !await sendOrKeepPhoto(_api, outbox,
+          ownerType: 'idea', ownerId: idea.id, bytes: bytes, fileName: fileName, kind: 'before');
       return true;
     } catch (e) {
       error = e;

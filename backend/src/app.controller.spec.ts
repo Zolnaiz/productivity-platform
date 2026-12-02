@@ -33,3 +33,16 @@ describe('AppController metrics', () => {
     expect(metricsService.renderPrometheusMetrics).toHaveBeenCalled();
   });
 });
+
+describe('AppController health', () => {
+  const build = (query: () => Promise<unknown>) =>
+    new AppController({} as any, {} as any, { get: () => undefined } as any, { query } as any);
+
+  it('is ok while the database answers', async () => {
+    await expect(build(() => Promise.resolve([{ '?column?': 1 }])).healthCheck()).resolves.toMatchObject({ status: 'ok', database: 'ok' });
+  });
+
+  it('is unavailable (503) when the database does not answer, so Docker and the watchdog see it', async () => {
+    await expect(build(() => Promise.reject(new Error('connection refused'))).healthCheck()).rejects.toMatchObject({ status: 503 });
+  });
+});

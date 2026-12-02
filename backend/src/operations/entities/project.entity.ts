@@ -50,4 +50,11 @@ export class Project extends BaseEntity {
 
   @Column({ type: 'numeric', precision: 14, scale: 2, default: 0, transformer: numericColumn })
   budget: number;
+
+  /**
+   * A step of this project is finished only by approving its documents (deliverables.ts): moving it to done by hand
+   * is refused (APPROVAL_REQUIRED). For work whose result must be checked - a drawing, an installation.
+   */
+  @Column({ name: 'requires_approval', default: false })
+  requiresApproval: boolean;
 }

@@ -104,20 +104,20 @@ class FiveSProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether the last photograph saved was kept on the phone, to be sent when
+  /// the network is back, rather than sent (outbox.dart sendOrKeepPhoto).
+  bool photoKept = false;
+
   /// Attaches a photograph of the tagged item, as it was found. Returns
-  /// whether it was saved.
+  /// whether it was saved (sent, or kept for later).
   Future<bool> addRedTagPhoto(FiveSRedTag redTag,
       {required List<int> bytes, required String fileName}) async {
     saving = true;
     error = null;
     notifyListeners();
     try {
-      await _api.uploadAttachment(
-          ownerType: 'five_s_red_tag',
-          ownerId: redTag.id,
-          kind: 'before',
-          bytes: bytes,
-          fileName: fileName);
+      photoKept = !await sendOrKeepPhoto(_api, outbox,
+          ownerType: 'five_s_red_tag', ownerId: redTag.id, kind: 'before', bytes: bytes, fileName: fileName);
       photoCounts[redTag.id] = (photoCounts[redTag.id] ?? 0) + 1;
       return true;
     } catch (e) {
@@ -255,12 +255,8 @@ class FiveSProvider extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      await _api.uploadAttachment(
-          ownerType: 'audit_run',
-          ownerId: runId,
-          part: question.id,
-          bytes: bytes,
-          fileName: fileName);
+      photoKept = !await sendOrKeepPhoto(_api, outbox,
+          ownerType: 'audit_run', ownerId: runId, part: question.id, bytes: bytes, fileName: fileName);
       shortfallPhotoCounts[question.id] =
           (shortfallPhotoCounts[question.id] ?? 0) + 1;
       return true;

@@ -52,7 +52,9 @@ class _IdeasScreenState extends State<IdeasScreen> {
           if (photo == null) return;
           final ok = await ideas.addBeforePhoto(saved, bytes: photo.bytes, fileName: photo.name);
           messenger.showSnackBar(SnackBar(
-              content: Text(ok ? strings.text('photoSaved') : strings.error(ideas.error ?? 'error.unknown'))));
+              content: Text(ok
+                  ? strings.text(ideas.photoKept ? 'keptNow' : 'photoSaved')
+                  : strings.error(ideas.error ?? 'error.unknown'))));
         },
       ),
     ));

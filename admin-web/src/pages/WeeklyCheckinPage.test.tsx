@@ -67,6 +67,9 @@ describe('my week', () => {
         progress: '- Clear the dock',
         plans: '',
         problems: 'No labels in stock',
+        // No feeling given: nothing is said, and nothing is shared.
+        feeling: null,
+        shareFeeling: false,
       }),
     );
   });

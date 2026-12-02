@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Card from '../common/Card';
+import MoveSuggestions from './MoveSuggestions';
 import { workloadService } from '../../services/workload.service';
 import { LoadLevel, PersonWorkload } from './workload';
 
@@ -86,6 +87,13 @@ const TeamWorkload = ({ members, nameOf }: TeamWorkloadProps) => {
             ? t('workload.overHint', { count: over, names: withRoom.map((row) => nameOf(row.userId)).join(', ') || '—' })
             : t('workload.balancedHint')}
         </p>
+      )}
+      {/* One button per suggested move; the bars are read again after each. */}
+      {over > 0 && (
+        <MoveSuggestions
+          nameOf={nameOf}
+          onMoved={() => workloadService.team().then(setPeople).catch(() => undefined)}
+        />
       )}
     </Card>
   );

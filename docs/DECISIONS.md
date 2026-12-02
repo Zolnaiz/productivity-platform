@@ -8,6 +8,33 @@ Newest first.
 
 ---
 
+## 2026-12-02 — Monitoring and evaluation follows the national M&E model, scaled to one organisation
+
+**Decision.** The owner's "MnE – full model" workbook (Mongolia's labour-productivity M&E model) supplies the method,
+not the file: pillars → indicators with a baseline and a target; growth, CAGR and an index against the baseline;
+a forecast by straight-line trend or average growth, level-shifted to the last actual so history and forecast
+join; a status from the forecast at the target month against the path; a weighted composite index with its
+coverage; a gap index against the best department; ordinary least squares with p-values; and a what-if that
+changes the monthly growth. Indicators either come from the system's own records (on time, 5S, check-ins, hours,
+output per hour) or are typed monthly by a manager. Department output is typed by a manager; hours and people come
+from the work logs. The sector benchmark is the workbook's ISIC A–S labour productivity, 2024–2035, quoted with its
+source. All of it is pure TypeScript (`indicator-math.ts`, `me-framework.ts`, `productivity-accounts.ts`,
+`national-benchmark.ts`) with specs.
+
+**Why.** The owner asked to take everything useful from the model. An organisation needs the same questions the
+model answers for the country — where do we stand, are we heading for the target, what would it take — on its own
+months. Computing indicators from records keeps them honest and costs nobody a form.
+
+**Consequences.** A regression needs 12 months measured together; below that the API returns the count and no
+figures, and the page says so. A department with fewer than three people shows no gap index (the same small-group
+rule as HR analytics). Reading, typing values and what-ifs are `reports:close`; defining the framework and the
+sector are `org:update`. The workbook is never modified or imported at run time.
+
+**Rules out.** Presenting a correlation as a cause (the page says it is a question, not an answer). Treating the
+national figures as the organisation's target. A p-value from a handful of months.
+
+---
+
 ## 2026-11-25 — A task's documents are versions under review; approval locks them and finishes the task
 
 **Decision.** A task's work documents are attachments owned by the task (`work_task`, kind `deliverable`),

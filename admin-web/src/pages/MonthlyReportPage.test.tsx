@@ -25,6 +25,8 @@ vi.mock('../services/operations.service', () => ({
   },
 }));
 
+vi.mock('../components/reports/ReportPrepCard', () => ({ default: () => null }));
+vi.mock('../components/reports/RoomDensityCard', () => ({ default: () => null }));
 vi.mock('../services/people.service', () => ({
   peopleService: {
     getMembers: serviceMocks.getMembers,

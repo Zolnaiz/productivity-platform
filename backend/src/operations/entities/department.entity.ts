@@ -40,4 +40,8 @@ export class Department extends BaseEntity {
   /** What this department is for, in its own words. Shown on its card. */
   @Column({ name: 'focus_area', type: 'text', nullable: true })
   focusArea?: string;
+
+  /** The branch (building on the organisation map, org_branches) it sits in; none while there is one site. */
+  @Column({ name: 'branch_id', type: 'uuid', nullable: true })
+  branchId?: string | null;
 }

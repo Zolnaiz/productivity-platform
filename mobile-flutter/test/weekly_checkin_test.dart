@@ -54,12 +54,21 @@ void main() {
     expect(adapter.requests.first.queryParameters['week'], '2026-09-28');
 
     await tester.enterText(find.byKey(const Key('week-problems')), 'No labels in stock');
+    await tester.ensureVisible(find.byKey(const Key('week-save')));
     await tester.tap(find.byKey(const Key('week-save')));
     await tester.pumpAndSettle();
 
     final put = adapter.requests.lastWhere((request) => request.method == 'PUT');
     expect(put.path, '/checkins/mine');
-    expect(put.data, {'week': '2026-09-28', 'progress': 'Cleared the dock', 'plans': '', 'problems': 'No labels in stock'});
+    expect(put.data, {
+      'week': '2026-09-28',
+      'progress': 'Cleared the dock',
+      'plans': '',
+      'problems': 'No labels in stock',
+      // No feeling given: nothing is said, nothing shared.
+      'feeling': null,
+      'shareFeeling': false,
+    });
     expect(find.text('Your week is saved.'), findsOneWidget);
   });
 
@@ -74,6 +83,7 @@ void main() {
     await _pump(tester, api, outbox: outbox);
 
     await tester.enterText(find.byKey(const Key('week-problems')), 'Forklift is broken');
+    await tester.ensureVisible(find.byKey(const Key('week-save')));
     await tester.tap(find.byKey(const Key('week-save')));
     await tester.pumpAndSettle();
 

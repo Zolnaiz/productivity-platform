@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/inbox_provider.dart';
+import '../services/api_service.dart';
 import '../utils/phase_one_strings.dart';
+import 'requests_screen.dart';
 
 /// What the person has been told, newest first. Opening an item marks it read.
 class InboxScreen extends StatefulWidget {
@@ -36,6 +38,14 @@ class _InboxScreenState extends State<InboxScreen> {
     final strings = PhaseOneStrings(Localizations.localeOf(context));
     return Scaffold(
       appBar: AppBar(title: Text(strings.text('inbox')), actions: [
+        // Requests waiting for my decision (M1): approve or return from the phone.
+        IconButton(
+          key: const Key('open-requests'),
+          tooltip: strings.text('requests.title'),
+          onPressed: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => RequestsScreen(api: ApiService()))),
+          icon: const Icon(Icons.how_to_reg_outlined),
+        ),
         if (context.watch<InboxProvider>().unread > 0)
           // An icon, so it still fits beside the title at the largest text.
           IconButton(

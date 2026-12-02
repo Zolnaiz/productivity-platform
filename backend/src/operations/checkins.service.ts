@@ -1,12 +1,16 @@
 /**
- * Weekly check-ins: one per person per week, keyed by the week's Monday (mondayOf). Feeds K6 in the reports.
+ * Weekly check-ins: one per person per week, keyed by the week's Monday (mondayOf). Feeds K6 in the reports, and
+ * carries the person's own feeling (PLAN_V2 M12) with who may see it.
  */
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
+import { User } from '../users/entities/user.entity';
 import { SaveCheckinDto } from './dto/checkins.dto';
+import { Department } from './entities/department.entity';
 import { WeeklyCheckin } from './entities/weekly-checkin.entity';
+import { cleanFeeling, feelingVisible, groupAverage } from './people';
 
 type CurrentUser = { id?: string; organizationId?: string };
 
@@ -26,7 +30,11 @@ export const mondayOf = (day: string) => {
  */
 @Injectable()
 export class CheckinsService {
-  constructor(@InjectRepository(WeeklyCheckin) private readonly checkins: Repository<WeeklyCheckin>) {}
+  constructor(
+    @InjectRepository(WeeklyCheckin) private readonly checkins: Repository<WeeklyCheckin>,
+    @InjectRepository(User) private readonly users: Repository<User>,
+    @InjectRepository(Department) private readonly departments: Repository<Department>,
+  ) {}
 
   private who(user: CurrentUser) {
     if (!user?.organizationId || !user.id) throw apiError(ErrorCode.AuthOrganizationRequired);
@@ -49,13 +57,39 @@ export class CheckinsService {
     if (payload.progress !== undefined) checkin.progress = payload.progress.trim();
     if (payload.plans !== undefined) checkin.plans = payload.plans.trim();
     if (payload.problems !== undefined) checkin.problems = payload.problems.trim();
+    if (payload.feeling !== undefined) checkin.feeling = cleanFeeling(payload.feeling);
+    if (payload.shareFeeling !== undefined) checkin.shareFeeling = payload.shareFeeling;
 
     return this.checkins.save(checkin);
   }
 
-  /** Everybody's for the week, in the organization of whoever asks. */
-  findTeam(week: string, user: CurrentUser) {
+  /**
+   * Everybody's for the week, in the organization of whoever asks. Each feeling is left out unless the viewer may
+   * see it (people.ts feelingVisible: the person, or their department's manager when shared); the team's average
+   * comes beside the list, from three answers up.
+   */
+  async findTeam(week: string, user: CurrentUser) {
+    const { organizationId, userId: viewerId } = this.who(user);
+    const rows = await this.checkins.find({ where: { organizationId, week: mondayOf(week) }, order: { updatedAt: 'DESC' } });
+    const people = rows.length
+      ? await this.users.find({ where: { id: In(rows.map((row) => row.userId)) }, select: ['id', 'departmentId'] })
+      : [];
+    const departments = await this.departments.find({ where: { organizationId }, select: ['id', 'managerId'] });
+    const managerOf = (personId: string) => {
+      const departmentId = people.find((person) => person.id === personId)?.departmentId;
+      return departments.find((department) => department.id === departmentId)?.managerId ?? null;
+    };
+    return rows.map((row) =>
+      feelingVisible(viewerId, { userId: row.userId, departmentManagerId: managerOf(row.userId) }, row.shareFeeling)
+        ? row
+        : { ...row, feeling: null },
+    );
+  }
+
+  /** The week's average feeling across the organisation, or null below three answers (people.ts groupAverage). */
+  async averageFeeling(week: string, user: CurrentUser) {
     const { organizationId } = this.who(user);
-    return this.checkins.find({ where: { organizationId, week: mondayOf(week) }, order: { updatedAt: 'DESC' } });
+    const rows = await this.checkins.find({ where: { organizationId, week: mondayOf(week) }, select: ['feeling'] });
+    return { week: mondayOf(week), average: groupAverage(rows.map((row) => row.feeling)) };
   }
 }

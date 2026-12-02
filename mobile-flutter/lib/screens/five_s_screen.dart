@@ -1,4 +1,3 @@
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -17,14 +16,16 @@ import '../services/outbox.dart';
 typedef LabelScanner = Future<({String planId, String zoneId})?> Function(
     BuildContext context);
 
-Future<({String planId, String zoneId})?> scanWithCamera(BuildContext context) =>
+Future<({String planId, String zoneId})?> scanWithCamera(
+        BuildContext context) =>
     Navigator.of(context).push<({String planId, String zoneId})>(
         MaterialPageRoute(builder: (_) => const ScanLabelScreen()));
 
 /// The areas on the organization's floor plans, each with how it scored last.
 /// Tapping one walks its checklist; scanning its label opens it too.
 class FiveSScreen extends StatefulWidget {
-  const FiveSScreen({super.key, this.scanLabel = scanWithCamera, this.scanRequests});
+  const FiveSScreen(
+      {super.key, this.scanLabel = scanWithCamera, this.scanRequests});
 
   final LabelScanner scanLabel;
 
@@ -83,11 +84,13 @@ class _FiveSScreenState extends State<FiveSScreen> {
       found = find();
     }
     if (found == null) {
-      messenger.showSnackBar(SnackBar(content: Text(strings.text('labelUnknown'))));
+      messenger
+          .showSnackBar(SnackBar(content: Text(strings.text('labelUnknown'))));
       return;
     }
     final (plan, zone) = found;
-    navigator.push(MaterialPageRoute(builder: (_) => FiveSZoneScreen(plan: plan, zone: zone)));
+    navigator.push(MaterialPageRoute(
+        builder: (_) => FiveSZoneScreen(plan: plan, zone: zone)));
   }
 
   @override
@@ -260,7 +263,7 @@ class _FiveSZoneScreenState extends State<FiveSZoneScreen> {
         bytes: photo.bytes, fileName: photo.name);
     messenger.showSnackBar(SnackBar(
         content: Text(saved
-            ? strings.text('photoSaved')
+            ? strings.text(fiveS.photoKept ? 'keptNow' : 'photoSaved')
             : strings.error(fiveS.error ?? 'error.unknown'))));
   }
 
@@ -275,10 +278,9 @@ class _FiveSZoneScreenState extends State<FiveSZoneScreen> {
     if (saved) {
       _title.clear();
       _disposition.clear();
-      messenger
-          .showSnackBar(SnackBar(
-              content: Text(strings
-                  .text(fiveS.lastKept ? 'keptNow' : 'redTagSaved'))));
+      messenger.showSnackBar(SnackBar(
+          content:
+              Text(strings.text(fiveS.lastKept ? 'keptNow' : 'redTagSaved'))));
     } else if (fiveS.error != null) {
       messenger
           .showSnackBar(SnackBar(content: Text(strings.error(fiveS.error!))));
@@ -325,6 +327,12 @@ class _FiveSZoneScreenState extends State<FiveSZoneScreen> {
               Text(zone.lastCleanedAt == null
                   ? strings.text('neverCleaned')
                   : strings.lastCleaned(zone.lastCleanedAt!)),
+              // The room it is in, read per m² of its floor (P3-26); a zone in no room says nothing.
+              if (zone.room != null)
+                Text(
+                    strings.roomLine(
+                        zone.room!, plan.tagsPerHundred(zone.room!)),
+                    key: const Key('zone-room')),
             ]),
           ),
         ]),
@@ -428,7 +436,7 @@ class FiveSShortfallScreen extends StatelessWidget {
         bytes: photo.bytes, fileName: photo.name);
     messenger.showSnackBar(SnackBar(
         content: Text(saved
-            ? strings.text('photoSaved')
+            ? strings.text(fiveS.photoKept ? 'keptNow' : 'photoSaved')
             : strings.error(fiveS.error ?? 'error.unknown'))));
   }
 
@@ -515,11 +523,10 @@ class _FiveSWalkScreenState extends State<FiveSWalkScreen> {
     final recorded = await fiveS.submit(
         zone: widget.zone, template: template, answers: _answers, tier: _tier);
     if (recorded != null) {
-      messenger.showSnackBar(
-          SnackBar(
-              content: Text(fiveS.lastKept
-                  ? strings.text('keptNow')
-                  : strings.auditSaved(recorded.score))));
+      messenger.showSnackBar(SnackBar(
+          content: Text(fiveS.lastKept
+              ? strings.text('keptNow')
+              : strings.auditSaved(recorded.score))));
       final shortfalls = shortfallsOf(template, _answers);
       if (shortfalls.isEmpty || recorded.runId.isEmpty) {
         navigator.pop();
@@ -559,23 +566,26 @@ class _FiveSWalkScreenState extends State<FiveSWalkScreen> {
                 future: _standard,
                 builder: (context, snapshot) {
                   final bytes = snapshot.data;
-                  if (bytes == null || bytes.isEmpty) return const SizedBox.shrink();
+                  if (bytes == null || bytes.isEmpty)
+                    return const SizedBox.shrink();
                   return Padding(
                     key: const Key('standard-photo'),
                     padding: const EdgeInsets.only(bottom: 16),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.memory(bytes,
-                            height: 200,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            semanticLabel: strings.text('standardPhoto')),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(strings.text('standardPhotoCaption'),
-                          style: Theme.of(context).textTheme.bodySmall),
-                    ]),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.memory(bytes,
+                                height: 200,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                semanticLabel: strings.text('standardPhoto')),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(strings.text('standardPhotoCaption'),
+                              style: Theme.of(context).textTheme.bodySmall),
+                        ]),
                   );
                 },
               ),

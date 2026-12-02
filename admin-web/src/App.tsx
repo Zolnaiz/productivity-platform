@@ -17,6 +17,14 @@ const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
 const ZonePage = lazy(() => import("./pages/ZonePage"));
 const OperationsDashboardPage = lazy(() => import("./pages/OperationsDashboardPage"));
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage"));
+const ProjectPlanPage = lazy(() => import("./pages/ProjectPlanPage"));
+const OrganizationPage = lazy(() => import("./pages/OrganizationPage"));
+const RequestsPage = lazy(() => import("./pages/RequestsPage"));
+const SkillsPage = lazy(() => import("./pages/SkillsPage"));
+const PerformancePage = lazy(() => import("./pages/PerformancePage"));
+const DevelopmentPage = lazy(() => import("./pages/DevelopmentPage"));
+const PayPage = lazy(() => import("./pages/PayPage"));
+const HrAnalyticsPage = lazy(() => import("./pages/HrAnalyticsPage"));
 const TasksPage = lazy(() => import("./pages/TasksPage"));
 const WorkLogsPage = lazy(() => import("./pages/WorkLogsPage"));
 const FiveSSetupPage = lazy(() => import("./pages/FiveSSetupPage"));
@@ -29,6 +37,7 @@ const GembaPage = lazy(() => import("./pages/GembaPage"));
 const WeeklyCheckinPage = lazy(() => import("./pages/WeeklyCheckinPage"));
 const AuditTemplatesPage = lazy(() => import("./pages/AuditTemplatesPage"));
 const MonthlyReportPage = lazy(() => import("./pages/MonthlyReportPage"));
+const MonitoringPage = lazy(() => import("./pages/MonitoringPage"));
 const PeriodReportPage = lazy(() => import("./pages/PeriodReportPage"));
 const ProgressBoardPage = lazy(() => import("./pages/ProgressBoardPage"));
 const MonthPlanPage = lazy(() => import("./pages/MonthPlanPage"));
@@ -86,6 +95,14 @@ function App() {
               >
                 <Route path="dashboard" element={<OperationsDashboardPage />} />
                 <Route path="projects" element={<ProjectsPage />} />
+                <Route path="projects/:id/plan" element={<ProjectPlanPage />} />
+                <Route path="organization" element={<OrganizationPage />} />
+                <Route path="requests" element={<RequestsPage />} />
+                <Route path="skills" element={<SkillsPage />} />
+                <Route path="performance" element={<PerformancePage />} />
+                <Route path="development" element={<DevelopmentPage />} />
+                <Route path="pay" element={<PayPage />} />
+                <Route path="hr-analytics" element={<HrAnalyticsPage />} />
                 <Route path="tasks" element={<TasksPage />} />
                 <Route path="progress" element={<ProgressBoardPage />} />
                 <Route path="plan" element={<MonthPlanPage />} />
@@ -107,6 +124,7 @@ function App() {
                 <Route path="notifications" element={<NotificationsPage />} />
                 <Route path="reports" element={<MonthlyReportPage />} />
                 <Route path="reports/period" element={<PeriodReportPage />} />
+                <Route path="monitoring" element={<MonitoringPage />} />
                 <Route path="export" element={<Navigate to="/reports" replace />} />
                 <Route path="notes" element={<NotesPage />} />
                 <Route path="goals" element={<DailyGoalsPage />} />

@@ -2,6 +2,8 @@
  * Facade for projects, tasks, work logs, audits and departments. Organisation checks are in OrganizationScope and
  * 5S records in FiveSRecords; this class keeps the public API controllers and tests use.
  */
+import { RoomLayout, roomsOf } from './five-s-rooms';
+import { assertNotStale } from '../shared/concurrency/expected';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -32,6 +34,9 @@ import { OrganizationScope } from './organization-scope';
 import { NotificationsService } from './notifications.service';
 import { noteAuditBefore } from '../audit/audit-context';
 import { dayIn, organizationTimeZone, stampCompletion, todayIn, withoutCompletionDate } from './task-completion';
+import { completionRefusal, startsNow } from './project-plan';
+import { WorkloadService } from './workload.service';
+import { ApprovalsService } from './approvals.service';
 
 type CurrentUser = {
   id?: string;
@@ -99,6 +104,10 @@ export class OperationsService {
     @Optional() @InjectRepository(User) private readonly users?: Repository<User>,
     // For K6 on the monthly report; optional for the same reason as `users`.
     @Optional() @InjectRepository(WeeklyCheckin) private readonly weeklyCheckins?: Repository<WeeklyCheckin>,
+    // The organisation's rule for giving out work (M12); optional for the same reason as `users`.
+    @Optional() private readonly workload?: WorkloadService,
+    // Requests for work across departments (M1); optional for the same reason.
+    @Optional() private readonly approvals?: ApprovalsService,
   ) {
     this.scope = new OrganizationScope(configService);
     this.fiveS = new FiveSRecords(fiveSLayouts, layoutVersions, guidelines, this.scope);
@@ -191,6 +200,11 @@ export class OperationsService {
 
   findFiveSLayouts(user: CurrentUser) {
     return this.fiveS.findFiveSLayouts(user);
+  }
+
+  /** The organisation's plans added up per room: tags per 100 m², floor-weighted score, audited share. */
+  async findFiveSRooms(user: CurrentUser) {
+    return roomsOf((await this.fiveS.findFiveSLayouts(user)) as unknown as RoomLayout[]);
   }
 
   addRedTag(
@@ -295,8 +309,17 @@ export class OperationsService {
       would drop the audit entirely, so the work is raised with nobody on it
       and shows up on the board as needing somebody.
     */
+    // Work for somebody of another department is asked for, not given (M1): the task is made with nobody on
+    // it and that department's manager is asked to let them take it.
+    let askFor: string | null = null;
     if (user?.id) {
       await this.assertAssignable(payload.assigneeId, organizationId);
+      if (await this.approvals?.needsRequest(payload.assigneeId, user)) {
+        askFor = payload.assigneeId!;
+        payload = { ...payload, assigneeId: undefined };
+      } else {
+        await this.workload?.assertWithinLimit(payload.assigneeId, payload, user);
+      }
     } else if (!(await this.isAssignable(payload.assigneeId, organizationId))) {
       payload = { ...payload, assigneeId: undefined };
     }
@@ -313,6 +336,10 @@ export class OperationsService {
 
       await this.tellTheAssignee(saved, user);
 
+      if (askFor) {
+        const request = await this.approvals!.askToAssign(saved, askFor, user);
+        return { ...saved, assignmentRequest: { id: request.id, approverId: request.approverId } };
+      }
       return saved;
     } catch (error) {
       // The lookup above is a read before a write, so two callers can both
@@ -389,8 +416,10 @@ export class OperationsService {
     });
   }
 
-  async updateTask(id: string, payload: Partial<WorkTask>, user: CurrentUser) {
+  async updateTask(id: string, payload: Partial<WorkTask>, user: CurrentUser, expected: Record<string, unknown> | null = null) {
     const task = await this.scope.findOneScoped(this.tasks, id, user, 'Task');
+    // Made from an out-of-date view (a change kept offline): refused if what it was made from has moved on.
+    assertNotStale(expected, { status: task.status, assigneeId: task.assigneeId ?? null, dueDate: task.dueDate ?? null }, payload);
     if (user?.role === 'user') {
       if (task.assigneeId !== user.id) {
         throw apiError(ErrorCode.ResourceNotFound, 'Task');
@@ -402,11 +431,39 @@ export class OperationsService {
     }
     const statusBefore = task.status;
     const assigneeBefore = task.assigneeId;
+    let askFor: string | null = null;
+    // A project may say only approved documents finish a step (project-plan.ts); the approval itself comes
+    // through here too, after recording the approval, so it passes.
+    if (payload.status && task.projectId) {
+      const project = await this.projects.findOne({ where: { id: task.projectId }, select: ['id', 'requiresApproval'] });
+      if (completionRefusal(project, task, payload.status, statusBefore)) throw apiError(ErrorCode.ApprovalRequired);
+    }
     if ('assigneeId' in payload) {
       await this.assertAssignable(payload.assigneeId, task.organizationId);
+      // Only when it changes hands: editing a task somebody already holds is not giving them more.
+      if (payload.assigneeId && payload.assigneeId !== task.assigneeId) {
+        if (!(user as { approvedRequest?: boolean })?.approvedRequest && (await this.approvals?.needsRequest(payload.assigneeId, user))) {
+          // Asked for instead (M1): the rest of the edit is saved, the hand-over waits for the other manager.
+          askFor = payload.assigneeId;
+          const { assigneeId: _asked, ...rest } = payload;
+          payload = rest;
+        } else {
+          await this.workload?.assertWithinLimit(payload.assigneeId, { ...task, ...payload, id: task.id }, user);
+        }
+      }
     }
-    const { fixSignedOffBy: _by, fixSignedOffAt: _at, ...editable } = payload;
+    // Sign-off, review and the place in the plan each have their own route; a task edit cannot write them.
+    const {
+      fixSignedOffBy: _by,
+      fixSignedOffAt: _at,
+      phaseId: _phase,
+      position: _position,
+      dependsOnTaskId: _dependsOn,
+      updatedBy: _updatedBy,
+      ...editable
+    } = payload;
     this.scope.assignWithoutOrganizationChange(task, withoutStaleWording(task, withoutCompletionDate(editable)));
+    task.updatedBy = user?.id ?? task.updatedBy ?? null;
     stampCompletion(task, statusBefore);
     // A fix reopened is not the fix that was signed off.
     if (task.status !== TaskStatus.DONE) {
@@ -423,8 +480,47 @@ export class OperationsService {
     if (saved.assigneeId && saved.assigneeId !== assigneeBefore) {
       await this.tellTheAssignee(saved, user);
     }
+    if (saved.status === TaskStatus.DONE && statusBefore !== TaskStatus.DONE) {
+      await this.tellWhoCanStartNow(saved, user);
+    }
 
+    if (askFor) {
+      const request = await this.approvals!.askToAssign(saved, askFor, user);
+      return { ...saved, assignmentRequest: { id: request.id, approverId: request.approverId } };
+    }
     return saved;
+  }
+
+  /**
+   * A step that finished frees the steps waiting for it (project-plan.ts startsNow): their people are told they
+   * can begin, so nobody has to watch the plan for it. Not the person who just finished it, and a failed
+   * delivery never undoes the completion.
+   */
+  private async tellWhoCanStartNow(done: WorkTask, user: CurrentUser) {
+    if (!done.projectId) return;
+    try {
+      const steps = await this.tasks.find({
+        where: { projectId: done.projectId, organizationId: done.organizationId },
+        select: ['id', 'status', 'dependsOnTaskId', 'assigneeId', 'title', 'organizationId'],
+      });
+      for (const next of startsNow(done, steps)) {
+        if (!next.assigneeId || next.assigneeId === user?.id) continue;
+        const ready = next as WorkTask;
+        await this.notifications.notify({
+          userId: ready.assigneeId!,
+          organizationId: ready.organizationId,
+          title: `You can start: ${ready.title}`,
+          titleKey: 'raised.stepReady',
+          titleParams: { title: ready.title },
+          body: '',
+          link: '/tasks',
+          sourceType: 'work_task_ready',
+          sourceId: `${ready.id}:${done.id}`,
+        });
+      }
+    } catch {
+      // Deliberately silent: the step is finished either way.
+    }
   }
 
   /**

@@ -60,6 +60,8 @@ final _plan = {
         {'id': 'rt1', 'title': 'Broken pallet', 'disposition': 'Scrap it', 'status': 'open'},
         {'id': 'rt2', 'title': 'Old drill', 'status': 'open', 'closedAt': '2026-09-01'},
       ],
+      // Written by the web editor when the plan was saved (P3-26).
+      'room': {'key': 'a+b+c+d', 'name': 'Workshop floor', 'areaSquareMetres': 40},
     },
     {'id': 'z2', 'code': 'A2', 'name': 'Stores'},
   ],
@@ -310,6 +312,23 @@ void main() {
       expect(find.text('Scrap it'), findsOneWidget);
       expect(find.text('Old drill'), findsNothing);
       expect(find.text('Last cleaned 2026-09-26'), findsOneWidget);
+      // One open tag in a 40 m² room.
+      expect(find.text('Workshop floor · 40 m² · 2.5 open red tags per 100 m²'), findsOneWidget);
+    });
+
+    testWidgets('says nothing of a room for an area in none', (tester) async {
+      final (api, _) = await _server();
+      await _pump(tester, api);
+      await tester.tap(find.text('A2 - Stores'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('zone-room')), findsNothing);
+    });
+
+    test('a room with no floor gives no density, and a malformed one is no room', () {
+      const room = ZoneRoom(key: 'k', name: '', areaSquareMetres: 0);
+      expect(const FiveSPlan(id: 'p', name: 'p').tagsPerHundred(room), isNull);
+      expect(ZoneRoom.fromJson({'key': 'k'}), isNull);
+      expect(const PhaseOneStrings(Locale('mn')).roomLine(room, null), 'Нэргүй өрөө · 0 м²');
     });
 
     testWidgets('tags something from the floor', (tester) async {

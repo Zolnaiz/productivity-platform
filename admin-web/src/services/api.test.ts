@@ -4,6 +4,7 @@ import {
   api,
   createRequestId,
   localId,
+  mayResend,
   clearSession,
   getAccessToken,
   isDemoEnabled,
@@ -283,5 +284,66 @@ describe('the session cookie', () => {
     vi.spyOn(axios, 'post').mockResolvedValue({ data: {} });
 
     await expect(refreshSession()).rejects.toThrow(/access token/);
+  });
+});
+
+describe('a lost answer', () => {
+  type Sent = { method?: string; headers: Record<string, string> };
+  let sent: Sent[] = [];
+
+  /** Fails the first `drops` requests with no answer at all, then answers. */
+  const network = (drops: number) => {
+    sent = [];
+    (api.defaults as { adapter?: unknown }).adapter = (config: Sent & Record<string, unknown>) => {
+      sent.push({ method: config.method, headers: { ...config.headers } });
+      if (sent.length <= drops) return Promise.reject(Object.assign(new Error('Network Error'), { config, code: 'ERR_NETWORK' }));
+      return Promise.resolve({ data: { data: { id: 'saved' } }, status: 201, statusText: 'Created', headers: {}, config });
+    };
+  };
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    delete (api.defaults as { adapter?: unknown }).adapter;
+  });
+
+  it('gives every POST a key and sends it again once with the same key, so the server keeps one copy', async () => {
+    network(1);
+    const saving = post<{ id: string }>('/ideas', { title: 'Label the racks' });
+    await vi.advanceTimersByTimeAsync(1000);
+    await expect(saving).resolves.toEqual({ id: 'saved' });
+
+    expect(sent).toHaveLength(2);
+    const key = sent[0].headers['Idempotency-Key'];
+    expect(key).toEqual(expect.any(String));
+    expect(sent[1].headers['Idempotency-Key']).toBe(key);
+  });
+
+  it('gives each POST its own key', async () => {
+    network(0);
+    await post('/ideas', {});
+    await post('/ideas', {});
+    expect(sent[0].headers['Idempotency-Key']).not.toBe(sent[1].headers['Idempotency-Key']);
+  });
+
+  it('sends again only once, and never a PATCH, whose second arrival could answer differently', async () => {
+    network(5);
+    const failing = expect(post('/ideas', {})).rejects.toMatchObject({ code: 'ERR_NETWORK' });
+    await vi.advanceTimersByTimeAsync(1000);
+    await failing;
+    expect(sent).toHaveLength(2);
+
+    network(1);
+    await expect(api.patch('/tasks/t1', { status: 'done' })).rejects.toMatchObject({ code: 'ERR_NETWORK' });
+    expect(sent).toHaveLength(1);
+  });
+
+  it('may resend reads, replacements and keyed POSTs only', () => {
+    expect(mayResend({ method: 'get' })).toBe(true);
+    expect(mayResend({ method: 'put' })).toBe(true);
+    expect(mayResend({ method: 'post', headers: { 'Idempotency-Key': 'k-12345678' } })).toBe(true);
+    expect(mayResend({ method: 'post', headers: {} })).toBe(false);
+    expect(mayResend({ method: 'delete' })).toBe(false);
+    expect(mayResend({ method: 'patch' })).toBe(false);
   });
 });

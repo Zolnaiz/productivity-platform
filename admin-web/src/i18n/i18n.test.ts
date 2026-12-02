@@ -36,6 +36,9 @@ describe('translations', () => {
       'weekly.range',
       // The method's name, written the same way in Mongolian.
       'huddle.fiveS',
+      // "KPI" is the term in Mongolian workplaces too.
+      'performance.columns.kpi',
+      'performance.kpiTitle',
     ];
 
     const untranslated = flatten(en)

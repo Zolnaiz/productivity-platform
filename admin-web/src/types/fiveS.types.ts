@@ -79,6 +79,12 @@ export interface FiveSZone {
   labelText: string;
   /** Floor area in square metres, typed in the area table. Optional. */
   areaSquareMetres?: number;
+  /**
+   * The room the zone stands in, written by [withRooms] each time the plan is saved: rooms are worked out from
+   * the walls only here, and the server, the monthly report and the phone read per-m² numbers from this
+   * (backend five-s-rooms.ts). Absent for a zone in no room.
+   */
+  room?: { key: string; name: string; areaSquareMetres: number };
   stage: FiveSStage;
   auditFrequency: 'daily' | 'weekly' | 'monthly';
   lastAuditScore?: number;

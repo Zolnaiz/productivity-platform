@@ -1,0 +1,225 @@
+// Monitoring and evaluation on the phone, for whoever runs others' work (reports:close on the server): the
+// composite index, each pillar's indicators with where they stand (latest value, status, the forecast at the
+// target month), and this month's output per department with a field to type it in - the one figure the
+// productivity accounts (backend operations/productivity-accounts.ts) cannot count by themselves.
+// Setting the framework up (pillars, indicators, targets) stays on the web; this screen only reads it.
+//
+// Data from GET /monitoring and GET /monitoring/productivity (backend operations/me.controller.ts). Needs a connection.
+
+import 'package:flutter/material.dart';
+
+import '../services/api_service.dart';
+import '../utils/phase_one_strings.dart';
+
+/// A number as people read it: no decimals from 1000 up, one under 1000, two under 10; a dash when missing.
+String meValue(Object? value, [String unit = '']) {
+  if (value is! num || !value.isFinite) return '-';
+  final digits = value.abs() >= 1000 ? 0 : value.abs() >= 10 ? 1 : 2;
+  var text = value.toStringAsFixed(digits);
+  if (text.contains('.')) text = text.replaceFirst(RegExp(r'\.?0+$'), '');
+  // Thousands separated so a sum in tögrög reads at a glance.
+  final parts = text.split('.');
+  parts[0] = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+  text = parts.join('.');
+  return unit.isEmpty ? text : '$text $unit';
+}
+
+/// The colour a status reads in: green achieved or on track, amber at risk, red off track, grey otherwise.
+Color statusColour(String status) => switch (status) {
+      'achieved' || 'on_track' => Colors.green.shade700,
+      'at_risk' => Colors.amber.shade800,
+      'off_track' => Colors.red.shade700,
+      _ => Colors.grey.shade600,
+    };
+
+/// The latest month of a composite index that has a value, or null.
+Map<String, dynamic>? latestPoint(List<dynamic>? points) {
+  for (final point in (points ?? const []).reversed) {
+    if (point is Map && point['value'] is num) return point.cast<String, dynamic>();
+  }
+  return null;
+}
+
+class MonitoringScreen extends StatefulWidget {
+  const MonitoringScreen({super.key, required this.api});
+  final ApiService api;
+
+  @override
+  State<MonitoringScreen> createState() => _MonitoringScreenState();
+}
+
+class _MonitoringScreenState extends State<MonitoringScreen> {
+  Map<String, dynamic>? _framework;
+  Map<String, dynamic>? _productivity;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  /// The framework is needed; the productivity accounts are not - without them the indicators still stand.
+  Future<void> _load() async {
+    try {
+      final results = await Future.wait<Object?>([
+        widget.api.getMonitoring(),
+        widget.api.getProductivity().then<Object?>((data) => data).catchError((Object _) => null),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _framework = results[0] as Map<String, dynamic>;
+        _productivity = results[1] as Map<String, dynamic>?;
+        _error = null;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    }
+  }
+
+  /// Asks for one department's output this month and saves it; the accounts are read again after.
+  Future<void> _typeOutput(Map<String, dynamic> department, String month, Object? current) async {
+    final strings = PhaseOneStrings(Localizations.localeOf(context));
+    final controller = TextEditingController(text: current is num ? '$current' : '');
+    final value = await showDialog<double>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(strings.text('me.outputFor').replaceAll('{name}', '${department['name']}').replaceAll('{month}', month)),
+        content: TextField(
+          key: const Key('output-field'),
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(suffixText: '₮'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialog).pop(), child: Text(strings.text('cancel'))),
+          FilledButton(
+            key: const Key('output-save'),
+            onPressed: () {
+              final parsed = double.tryParse(controller.text.replaceAll(',', '').trim());
+              if (parsed != null && parsed >= 0) Navigator.of(dialog).pop(parsed);
+            },
+            child: Text(strings.text('me.save')),
+          ),
+        ],
+      ),
+    );
+    if (value == null) return;
+    try {
+      await widget.api.saveDepartmentOutput('${department['id']}', month, value);
+      await _load();
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = PhaseOneStrings(Localizations.localeOf(context));
+    final theme = Theme.of(context);
+    final framework = _framework;
+    final indicators = ((framework?['indicators'] as List?) ?? const []).whereType<Map>().map((row) => row.cast<String, dynamic>()).toList();
+    final pillars = ((framework?['pillars'] as List?) ?? const []).whereType<Map>().map((row) => row.cast<String, dynamic>()).toList();
+    final overall = latestPoint(framework?['composite'] as List?);
+
+    return Scaffold(
+      appBar: AppBar(title: Text(strings.text('me.title'))),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(strings.error(_error!), key: const Key('me-error'), style: TextStyle(color: theme.colorScheme.error)),
+            ),
+          if (framework == null && _error == null) const Center(child: CircularProgressIndicator()),
+          if (framework != null) ...[
+            Card(
+              child: ListTile(
+                key: const Key('me-composite'),
+                title: Text(strings.text('me.composite')),
+                subtitle: Text(strings.text('me.compositeHint')),
+                trailing: Text(overall == null ? '-' : meValue(overall['value']), style: theme.textTheme.headlineSmall),
+              ),
+            ),
+            if (indicators.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(strings.text('me.empty'))),
+            for (final pillar in pillars) ...[
+              _heading(pillar['name'] as String? ?? '', latestPoint(pillar['composite'] as List?), strings, theme),
+              for (final indicator in indicators.where((row) => row['pillarId'] == pillar['id'])) _indicatorRow(indicator, strings, theme),
+            ],
+            if (indicators.any((row) => row['pillarId'] == null)) ...[
+              _heading(strings.text('me.noPillar'), null, strings, theme),
+              for (final indicator in indicators.where((row) => row['pillarId'] == null)) _indicatorRow(indicator, strings, theme),
+            ],
+          ],
+          if (_productivity != null) ..._outputs(_productivity!, strings, theme),
+        ]),
+      ),
+    );
+  }
+
+  Widget _heading(String name, Map<String, dynamic>? index, PhaseOneStrings strings, ThemeData theme) => Padding(
+        padding: const EdgeInsets.only(top: 16, bottom: 4),
+        child: Row(children: [
+          Expanded(child: Text(name, style: theme.textTheme.titleMedium)),
+          if (index != null) Text(strings.text('me.index').replaceAll('{value}', meValue(index['value']))),
+        ]),
+      );
+
+  /// One indicator: its name, the latest value and when, the status, and the forecast at the target month.
+  Widget _indicatorRow(Map<String, dynamic> indicator, PhaseOneStrings strings, ThemeData theme) {
+    final reading = (indicator['reading'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final status = '${reading['status'] ?? 'no_data'}';
+    final unit = '${indicator['unit'] ?? ''}';
+    final latest = (reading['latest'] as Map?)?.cast<String, dynamic>();
+    final lines = [
+      if (latest != null) strings.text('me.latest').replaceAll('{value}', meValue(latest['value'], unit)).replaceAll('{month}', '${latest['period']}'),
+      if (indicator['targetPeriod'] != null)
+        strings
+            .text('me.target')
+            .replaceAll('{value}', meValue(indicator['targetValue'], unit))
+            .replaceAll('{month}', '${indicator['targetPeriod']}')
+            .replaceAll('{forecast}', meValue(reading['atTarget'], unit)),
+    ];
+    return Card(
+      key: Key('me-indicator-${indicator['id']}'),
+      child: ListTile(
+        title: Text('${indicator['name']}'),
+        subtitle: lines.isEmpty ? null : Text(lines.join('\n')),
+        trailing: Text(strings.text('me.status.$status'), style: TextStyle(color: statusColour(status), fontWeight: FontWeight.w600)),
+      ),
+    );
+  }
+
+  /// This month's output per department, each with a tap to type it.
+  List<Widget> _outputs(Map<String, dynamic> productivity, PhaseOneStrings strings, ThemeData theme) {
+    final months = ((productivity['months'] as List?) ?? const []).map((month) => '$month').toList();
+    if (months.isEmpty) return const [];
+    final month = months.last;
+    final departments = ((productivity['departments'] as List?) ?? const []).whereType<Map>().map((row) => row.cast<String, dynamic>()).toList();
+    final rows = {
+      for (final row in ((productivity['rows'] as List?) ?? const []).whereType<Map>())
+        if (row['period'] == month) '${row['departmentId']}': row.cast<String, dynamic>(),
+    };
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 24, bottom: 4),
+        child: Text(strings.text('me.outputs').replaceAll('{month}', month), style: theme.textTheme.titleMedium),
+      ),
+      Text(strings.text('me.outputsHint'), style: theme.textTheme.bodySmall),
+      for (final department in departments)
+        Card(
+          key: Key('me-output-${department['id']}'),
+          child: ListTile(
+            title: Text('${department['name']}'),
+            subtitle: Text(rows['${department['id']}']?['perHour'] is num
+                ? strings.text('me.perHour').replaceAll('{value}', meValue(rows['${department['id']}']!['perHour'], '₮'))
+                : strings.text('me.noOutput')),
+            trailing: Text(meValue(rows['${department['id']}']?['output'], '₮')),
+            onTap: () => _typeOutput(department, month, rows['${department['id']}']?['output']),
+          ),
+        ),
+    ];
+  }
+}

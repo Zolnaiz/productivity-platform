@@ -3,14 +3,17 @@ import { CheckinsService, mondayOf } from './checkins.service';
 
 const operator = { id: 'op-1', organizationId: 'org-1' };
 
-const createService = (existing: Record<string, unknown> | null = null) => {
+const createService = (existing: Record<string, unknown> | null = null, rows: Record<string, unknown>[] = []) => {
   const checkins = {
     create: jest.fn((value: Record<string, unknown>) => ({ ...value })),
     save: jest.fn(async (value: Record<string, unknown>) => value),
     findOne: jest.fn(async () => (existing ? { ...existing } : null)),
-    find: jest.fn(async () => []),
+    find: jest.fn(async () => rows),
   };
-  return { service: new CheckinsService(checkins as never), checkins };
+  // op-1 sits in the department mgr-1 manages.
+  const users = { find: jest.fn(async () => [{ id: 'op-1', departmentId: 'd1' }, { id: 'op-2', departmentId: 'd1' }]) };
+  const departments = { find: jest.fn(async () => [{ id: 'd1', managerId: 'mgr-1' }]) };
+  return { service: new CheckinsService(checkins as never, users as never, departments as never), checkins };
 };
 
 describe('the week a day falls in', () => {
@@ -60,5 +63,31 @@ describe('weekly check-ins', () => {
     expect(checkins.find).toHaveBeenCalledWith(
       expect.objectContaining({ where: { organizationId: 'org-1', week: '2026-09-28' } }),
     );
+  });
+});
+
+describe('a feeling in the check-in (PLAN_V2 M12)', () => {
+  it('is kept as 1-5 and nothing else', async () => {
+    const { service, checkins } = createService();
+    await service.saveMine({ week: '2026-10-02', feeling: 4, shareFeeling: true }, operator);
+    expect(checkins.save).toHaveBeenCalledWith(expect.objectContaining({ feeling: 4, shareFeeling: true }));
+  });
+
+  it('reaches the department manager only when shared, and nobody else', async () => {
+    const rows = [
+      { userId: 'op-1', feeling: 2, shareFeeling: true },
+      { userId: 'op-2', feeling: 5, shareFeeling: false },
+    ];
+    const manager = await createService(null, rows).service.findTeam('2026-10-01', { id: 'mgr-1', organizationId: 'org-1' });
+    expect(manager.map((row) => row.feeling)).toEqual([2, null]);
+    const colleague = await createService(null, rows).service.findTeam('2026-10-01', { id: 'other', organizationId: 'org-1' });
+    expect(colleague.map((row) => row.feeling)).toEqual([null, null]);
+  });
+
+  it('the average needs three answers', async () => {
+    const two = await createService(null, [{ feeling: 4 }, { feeling: 2 }]).service.averageFeeling('2026-10-01', operator);
+    expect(two.average).toBeNull();
+    const three = await createService(null, [{ feeling: 4 }, { feeling: 2 }, { feeling: 3 }]).service.averageFeeling('2026-10-01', operator);
+    expect(three.average).toBe(3);
   });
 });
