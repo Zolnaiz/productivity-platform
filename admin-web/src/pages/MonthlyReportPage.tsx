@@ -381,7 +381,7 @@ const MonthlyReportPage: React.FC = () => {
           <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('monthlyReport.title')}</h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('monthlyReport.subtitle')}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="no-print flex flex-wrap items-center gap-3">
           <Input
             type="month"
             value={selectedMonth}

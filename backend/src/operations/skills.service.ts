@@ -16,7 +16,8 @@ import { PersonProfile } from './entities/people.entity';
 import { PositionRequirement, SkillCatalogItem } from './entities/skill.entity';
 import { cleanCatalogItem, cleanRequirements, findPeople, gapsFor, positionKey, trainingNeeds } from './skills';
 import { cleanFactors, cleanLevels, compareInFamily, gradeBand, gradeScore } from './jobs';
-import { cleanCareerLimits } from './career';
+import { cleanCareerLimits, cleanRequiredCertificates } from './career';
+import { cleanSections, missingSections } from './job-description';
 import { ApprovalsService } from './approvals.service';
 import { Organization } from '../organizations/entities/organization.entity';
 import { setOrganizationSetting } from './organization-settings';
@@ -73,10 +74,13 @@ export class SkillsService {
   /** Every position with its requirements, including titles people carry that have none yet. */
   async listPositions(user: CurrentUser) {
     const { organizationId } = this.me(user);
-    const [rows, members] = await Promise.all([
+    const [rows, members, organization] = await Promise.all([
       this.positions.find({ where: { organizationId }, order: { position: 'ASC' } }),
       this.users.find({ where: { organizationId, isActive: true }, select: ['position'] }),
+      this.organizations.findOne({ where: { id: organizationId } }),
     ]);
+    // What each description still lacks of the organisation's template (job-description.ts); nothing without one.
+    const sections = cleanSections((organization?.settings?.jobDescription as { sections?: unknown } | undefined)?.sections);
     const known = new Set(rows.map((row) => row.positionKey));
     const untitled = [...new Map(members.filter((m) => positionKey(m.position) && !known.has(positionKey(m.position))).map((m) => [positionKey(m.position), m.position!.trim()])).values()];
     const graded = rows.map((row) => ({
@@ -91,6 +95,9 @@ export class SkillsService {
       minQLevel: row.minQLevel ?? null,
       minYears: row.minYears ?? null,
       minRating: row.minRating ?? null,
+      requiredCertificates: row.requiredCertificates ?? [],
+      requiredTrainings: row.requiredTrainings ?? [],
+      missingSections: missingSections(row.description, sections),
     }));
     return [
       // Each position read beside the scored positions of its family (jobs.ts compareInFamily).
@@ -110,6 +117,9 @@ export class SkillsService {
         minQLevel: null,
         minYears: null,
         minRating: null,
+        requiredCertificates: [],
+        requiredTrainings: [],
+        missingSections: sections,
         family: [],
       })),
     ];
@@ -128,7 +138,17 @@ export class SkillsService {
    * (no requirements, family, description or grade) is removed.
    */
   async setPosition(
-    input: { position?: unknown; requirements?: unknown; jobFamily?: unknown; description?: unknown; minQLevel?: unknown; minYears?: unknown; minRating?: unknown },
+    input: {
+      position?: unknown;
+      requirements?: unknown;
+      jobFamily?: unknown;
+      description?: unknown;
+      minQLevel?: unknown;
+      minYears?: unknown;
+      minRating?: unknown;
+      requiredCertificates?: unknown;
+      requiredTrainings?: unknown;
+    },
     user: CurrentUser,
   ) {
     const me = this.me(user);
@@ -142,9 +162,21 @@ export class SkillsService {
     if (input?.minQLevel !== undefined) row.minQLevel = limits.minQLevel;
     if (input?.minYears !== undefined) row.minYears = limits.minYears;
     if (input?.minRating !== undefined) row.minRating = limits.minRating;
+    if (input?.requiredCertificates !== undefined) row.requiredCertificates = cleanRequiredCertificates(input.requiredCertificates);
+    // The same rule as certificates: trimmed names, each once, at most ten.
+    if (input?.requiredTrainings !== undefined) row.requiredTrainings = cleanRequiredCertificates(input.requiredTrainings);
     row.updatedBy = me.id;
     const empty =
-      !row.requirements.length && !row.jobFamily && !row.description && row.gradeStatus === 'none' && !row.gradeFactors && !row.minQLevel && !row.minYears && !row.minRating;
+      !row.requirements.length &&
+      !row.jobFamily &&
+      !row.description &&
+      row.gradeStatus === 'none' &&
+      !row.gradeFactors &&
+      !row.minQLevel &&
+      !row.minYears &&
+      !row.minRating &&
+      !row.requiredCertificates?.length &&
+      !row.requiredTrainings?.length;
     if (empty) {
       if (row.id) await this.positions.remove(row);
     } else {
@@ -190,6 +222,21 @@ export class SkillsService {
     const { organizationId } = this.me(user);
     const organization = await this.organizations.findOne({ where: { id: organizationId } });
     return cleanLevels(organization?.settings?.levels);
+  }
+
+  /** The organisation's job description headings (job-description.ts); empty when it has not set any. */
+  async descriptionTemplate(user: CurrentUser) {
+    const { organizationId } = this.me(user);
+    const organization = await this.organizations.findOne({ where: { id: organizationId } });
+    return { sections: cleanSections((organization?.settings?.jobDescription as { sections?: unknown } | undefined)?.sections) };
+  }
+
+  async setDescriptionTemplate(input: { sections?: unknown }, user: CurrentUser) {
+    const { organizationId } = this.me(user);
+    const template = { sections: cleanSections(input?.sections) };
+    // Only this key, in one statement (organization-settings.ts).
+    await setOrganizationSetting(this.organizations, organizationId, 'jobDescription', template);
+    return template;
   }
 
   async setLevels(input: unknown, user: CurrentUser) {

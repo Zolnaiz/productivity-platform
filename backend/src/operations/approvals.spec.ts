@@ -1,14 +1,18 @@
 // The approval matrix and requests (approvals.ts), one case per rule.
 import {
   cancelRefusal,
+  chainFor,
   cleanSkillRequest,
   crossesUnits,
   decisionRefusal,
   DEFAULT_MATRIX,
+  DEFAULT_STEPS,
   followUp,
+  isLastStep,
   matrixFrom,
   Organisation,
   resolveApprover,
+  stepsFrom,
 } from './approvals';
 
 const org = (away: string[] = []): Organisation => ({
@@ -97,6 +101,34 @@ describe('reminders and escalation', () => {
     expect(followUp({ ...waiting, remindedAt: at(2) }, at(4))).toBe('escalate');
     expect(followUp({ ...waiting, remindedAt: at(2), escalatedAt: at(4) }, at(9))).toBeNull();
     expect(followUp({ ...waiting, status: 'approved' }, at(9))).toBeNull();
+  });
+
+  it('counts from the start of the current step for a request passed on', () => {
+    expect(followUp({ ...waiting, stageStartedAt: at(5) }, at(6))).toBeNull();
+    expect(followUp({ ...waiting, stageStartedAt: at(5) }, at(7))).toBe('remind');
+  });
+});
+
+describe('earlier steps', () => {
+  it('has none by default, and keeps only a known rule', () => {
+    expect(stepsFrom(null)).toEqual(DEFAULT_STEPS);
+    const steps = stepsFrom({ approvalSteps: { promotion: 'own_department_manager', skill: 'boss', job_grade: null } });
+    expect(steps.promotion).toBe('own_department_manager');
+    expect(steps.skill).toBeNull();
+    expect(steps.job_grade).toBeNull();
+  });
+
+  it('puts the earlier step before the matrix’s approver', () => {
+    const steps = stepsFrom({ approvalSteps: { promotion: 'own_department_manager' } });
+    expect(chainFor('promotion', DEFAULT_MATRIX, steps)).toEqual(['own_department_manager', 'organization_admin']);
+    expect(chainFor('skill', DEFAULT_MATRIX, steps)).toEqual(['own_department_manager']);
+  });
+
+  it('knows the last step, and treats a request from before chains as on its last', () => {
+    expect(isLastStep({ chain: ['own_department_manager', 'organization_admin'], stage: 0 })).toBe(false);
+    expect(isLastStep({ chain: ['own_department_manager', 'organization_admin'], stage: 1 })).toBe(true);
+    expect(isLastStep({ chain: [], stage: 0 })).toBe(true);
+    expect(isLastStep({})).toBe(true);
   });
 });
 

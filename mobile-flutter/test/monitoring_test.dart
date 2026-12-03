@@ -92,4 +92,37 @@ void main() {
     expect(put.path, '/monitoring/outputs/d1/2026-12');
     expect(put.data, {'output': 4000000.0});
   });
+
+  testWidgets('a typed indicator takes this month’s value; a counted one only reads', (tester) async {
+    final typedFramework = {
+      ...framework,
+      'indicators': [
+        {...(framework['indicators'] as List).first as Map, 'source': 'k1_on_time'},
+        {'id': 'i2', 'name': 'Customer complaints', 'pillarId': 'p1', 'unit': '', 'source': 'manual', 'reading': {'status': 'no_data'}},
+      ],
+    };
+    final (api, adapter, _) = await makeApi((request) {
+      if (request.method == 'PUT') return jsonReply(envelope({'indicatorId': 'i2', 'period': '2026-12', 'value': 3}));
+      if (request.path == '/monitoring/productivity') return jsonReply(envelope({'months': [], 'departments': [], 'rows': []}));
+      return jsonReply(envelope(typedFramework));
+    });
+    await tester.pumpWidget(host(MonitoringScreen(api: api)));
+    await settleUntil(tester, () => find.text('Customer complaints').evaluate().isNotEmpty);
+
+    expect(find.text('Tap to type 2026-12'), findsOneWidget);
+    // The counted one opens nothing.
+    await tester.tap(find.byKey(const Key('me-indicator-i1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('output-field')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('me-indicator-i2')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('output-field')), '3');
+    await tester.tap(find.byKey(const Key('output-save')));
+    await tester.pumpAndSettle();
+
+    final put = adapter.requests.firstWhere((r) => r.method == 'PUT');
+    expect(put.path, '/monitoring/indicators/i2/values/2026-12');
+    expect(put.data, {'value': 3.0});
+  });
 }

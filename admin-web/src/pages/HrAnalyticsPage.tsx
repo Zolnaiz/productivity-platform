@@ -5,7 +5,7 @@
  * average. "Download CSV" saves the same figures. For whoever runs others' work (workload:read); the server decides.
  */
 import React, { useEffect, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
@@ -69,12 +69,14 @@ const HrAnalyticsPage: React.FC = () => {
           <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('hr.title')}</h1>
           <p className="mt-2 max-w-3xl text-sm text-gray-600 dark:text-gray-400">{t('hr.subtitle')}</p>
         </div>
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="no-print flex flex-wrap items-end gap-3">
           <label className="text-sm text-gray-700 dark:text-gray-300">
             {t('performance.period')}
             <input type="month" className="mt-1 block rounded-md border border-gray-300 px-2 py-1.5 dark:border-gray-600 dark:bg-gray-800" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} />
           </label>
           <Button type="button" variant="outline" icon={Download} onClick={download}>{t('hr.download')}</Button>
+          {/* The browser's print dialog also saves a PDF; the frame and these buttons stay off the page. */}
+          <Button type="button" variant="outline" icon={Printer} onClick={() => window.print()} disabled={!data}>{t('hr.print')}</Button>
         </div>
       </div>
       {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}

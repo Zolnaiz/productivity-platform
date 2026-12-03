@@ -11,6 +11,8 @@ const org = vi.hoisted(() => ({
   giveDirective: vi.fn(),
   acceptDirective: vi.fn(),
   linkProject: vi.fn(),
+  directiveIndicators: vi.fn(),
+  linkIndicator: vi.fn(),
   finishDirective: vi.fn(),
 }));
 const auth = vi.hoisted(() => ({ id: 'me', permissions: [] as string[] }));
@@ -38,6 +40,7 @@ describe('RoleHome', () => {
     Object.values(org).forEach((fn) => fn.mockReset());
     org.cards.mockResolvedValue([card('me', 'Me Myself'), card('boss', 'The Boss', 'organization_admin')]);
     org.directives.mockResolvedValue([]);
+    org.directiveIndicators.mockResolvedValue([]);
   });
 
   it('an employee sees their own card and no directives', async () => {
@@ -56,6 +59,25 @@ describe('RoleHome', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
     await waitFor(() => expect(org.acceptDirective).toHaveBeenCalledWith('d1'));
     expect(await screen.findByRole('button', { name: 'Mark done' })).toBeTruthy();
+  });
+
+  it('a directive shows the KPIs it is measured by, and the manager who accepted it ties another', async () => {
+    auth.permissions = ['directives:read'];
+    const scrap = { id: 'k1', name: 'Scrap rate', unit: '%', targetValue: 2, latest: { period: '2026-12', value: 3.5 }, status: 'at_risk' };
+    org.directives.mockResolvedValue([directive('accepted', { indicators: [scrap] })]);
+    org.directiveIndicators.mockResolvedValue([
+      { id: 'k1', name: 'Scrap rate', unit: '%' },
+      { id: 'k2', name: 'On-time delivery', unit: '%' },
+    ]);
+    org.linkIndicator.mockResolvedValue(directive('accepted', { indicators: [scrap] }));
+    renderHome();
+
+    expect((await screen.findByTestId('directive-kpi')).textContent).toContain('Scrap rate: 3.5 % / 2 · at risk');
+    const tie = await screen.findByRole('combobox', { name: 'Measure by a KPI' });
+    // The one already tied is not offered again.
+    expect(Array.from(tie.querySelectorAll('option')).map((option) => option.textContent)).toEqual(['Measure by a KPI', 'On-time delivery']);
+    fireEvent.change(tie, { target: { value: 'k2' } });
+    await waitFor(() => expect(org.linkIndicator).toHaveBeenCalledWith('d1', 'k2', true));
   });
 
   it('the boss sees the big picture and gives a directive to a manager', async () => {

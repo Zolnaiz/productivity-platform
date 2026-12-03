@@ -1,5 +1,6 @@
 /**
- * Each person's home page, arranged by them (PLAN_V2 M10 "хувийн самбар"): which widgets show and in what order.
+ * Each person's home page, arranged by them (PLAN_V2 M10 "хувийн самбар"): which widgets show, in what order, and
+ * how wide - one, two or all three columns of a wide screen (a phone always stacks them).
  * The page offers a fixed set of widgets; a person may hide any and move any. What a widget shows is still decided
  * by the server and the person's role (a widget for managers stays empty for somebody else), so this only orders and
  * hides - it never grants anything.
@@ -23,17 +24,25 @@ export const WIDGETS = [
 
 export type WidgetId = (typeof WIDGETS)[number];
 
+/** How many of the three columns a widget spans; a widget is full width unless the person narrows it. */
+export const WIDGET_SIZES = [1, 2, 3] as const;
+export type WidgetSize = (typeof WIDGET_SIZES)[number];
+export const FULL_WIDTH: WidgetSize = 3;
+
 export interface WidgetPlace {
   id: WidgetId;
   hidden: boolean;
+  size: WidgetSize;
 }
 
-/** The layout of somebody who never arranged it: every widget, in the page's order, shown. */
-export const defaultLayout = (): WidgetPlace[] => WIDGETS.map((id) => ({ id, hidden: false }));
+const sizeOf = (value: unknown): WidgetSize => (WIDGET_SIZES.includes(value as WidgetSize) ? (value as WidgetSize) : FULL_WIDTH);
+
+/** The layout of somebody who never arranged it: every widget, in the page's order, shown, full width. */
+export const defaultLayout = (): WidgetPlace[] => WIDGETS.map((id) => ({ id, hidden: false, size: FULL_WIDTH }));
 
 /**
  * The layout as stored, from whatever was sent: known widgets only, each once (the first place wins), `hidden` a
- * boolean; widgets the person has not placed - including ones added to the page later - follow in the page's order,
+ * boolean, `size` 1-3 (else full width); widgets the person has not placed - including ones added to the page later - follow in the page's order,
  * shown. So the result always holds every widget exactly once.
  */
 export const cleanLayout = (input: unknown): WidgetPlace[] => {
@@ -42,8 +51,9 @@ export const cleanLayout = (input: unknown): WidgetPlace[] => {
   for (const row of rows) {
     const id = (typeof row === 'string' ? row : (row as { id?: unknown } | null)?.id) as WidgetId;
     if (!WIDGETS.includes(id) || placed.some((place) => place.id === id)) continue;
-    placed.push({ id, hidden: typeof row === 'object' && (row as { hidden?: unknown }).hidden === true });
+    const fields = typeof row === 'object' ? (row as { hidden?: unknown; size?: unknown }) : {};
+    placed.push({ id, hidden: fields.hidden === true, size: sizeOf(fields.size) });
   }
-  const rest = WIDGETS.filter((id) => !placed.some((place) => place.id === id)).map((id) => ({ id, hidden: false }));
+  const rest = WIDGETS.filter((id) => !placed.some((place) => place.id === id)).map((id) => ({ id, hidden: false, size: FULL_WIDTH }));
   return [...placed, ...rest];
 };

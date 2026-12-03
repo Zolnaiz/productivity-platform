@@ -5,7 +5,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
-import { Attachment, AttachmentKind, AttachmentOwner } from './entities/attachment.entity';
+import { Attachment, AttachmentKind, AttachmentOwner, PRIVATE_OWNERS } from './entities/attachment.entity';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { buildStorageKey, safeFileName, sniffMimeType } from './attachment-storage';
 import { ATTACHMENT_STORE, AttachmentStore } from './attachment-store';
@@ -52,6 +52,8 @@ export class AttachmentsService {
     target: { ownerType: AttachmentOwner; ownerId: string; kind: AttachmentKind; part?: string },
     caption: string | undefined,
     user: CurrentUser,
+    // A caller that takes fewer kinds of file than the store (a CV: PDF and Word) names them here.
+    options: { only?: readonly string[] } = {},
   ) {
     const where = this.organizationWhere(user);
 
@@ -63,7 +65,7 @@ export class AttachmentsService {
     // what the bytes actually are.
     const mimeType = sniffMimeType(file.buffer);
 
-    if (!mimeType) {
+    if (!mimeType || (options.only && !options.only.includes(mimeType))) {
       throw apiError(ErrorCode.UnsupportedFileType);
     }
 
@@ -103,12 +105,16 @@ export class AttachmentsService {
     });
   }
 
-  private async findScoped(id: string, user: CurrentUser) {
+  /**
+   * One of the organisation's attachments. A private one (a CV) is found only by the service that guards it
+   * (`allowPrivate`); to anybody else it does not exist.
+   */
+  private async findScoped(id: string, user: CurrentUser, allowPrivate = false) {
     const attachment = await this.attachments.findOne({
       where: { ...this.organizationWhere(user), id },
     });
 
-    if (!attachment) {
+    if (!attachment || (!allowPrivate && PRIVATE_OWNERS.includes(attachment.ownerType))) {
       throw apiError(ErrorCode.ResourceNotFound, 'Attachment');
     }
 
@@ -122,8 +128,8 @@ export class AttachmentsService {
    * extension — so there is no client-supplied text anywhere in the path or
    * the object name.
    */
-  async read(id: string, user: CurrentUser) {
-    const attachment = await this.findScoped(id, user);
+  async read(id: string, user: CurrentUser, options: { allowPrivate?: boolean } = {}) {
+    const attachment = await this.findScoped(id, user, options.allowPrivate);
     const buffer = await this.store.get(attachment.storageKey);
 
     return { attachment, buffer };
@@ -174,8 +180,8 @@ export class AttachmentsService {
    * Deletes a file. A task's work documents are locked by their review, which only DeliverablesService knows,
    * so they are removed through it (`allowWorkTask`) and never by the general route.
    */
-  async remove(id: string, user: CurrentUser, options: { allowWorkTask?: boolean } = {}) {
-    const attachment = await this.findScoped(id, user);
+  async remove(id: string, user: CurrentUser, options: { allowWorkTask?: boolean; allowPrivate?: boolean } = {}) {
+    const attachment = await this.findScoped(id, user, options.allowPrivate);
     if (attachment.ownerType === AttachmentOwner.WORK_TASK && !options.allowWorkTask) {
       throw apiError(ErrorCode.AccessDenied);
     }

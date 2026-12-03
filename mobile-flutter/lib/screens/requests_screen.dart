@@ -1,6 +1,7 @@
 // Requests waiting for my decision, on the phone (PLAN_V2 M1): a manager on the floor approves or returns work for
 // their department, a skill, or work past the limit without opening the web. Returning needs a reason. The change
-// asked for is made by the server when it is approved (backend operations/approvals.service.ts). Deciding needs a
+// asked for is made by the server when it is approved (backend operations/approvals.service.ts); a request decided in
+// two steps says which one this is - approving an earlier step passes it on rather than deciding. Deciding needs a
 // connection: a decision is not kept for later, because the request may be decided by somebody else meanwhile.
 
 import 'package:flutter/material.dart';
@@ -116,6 +117,15 @@ class _RequestsScreenState extends State<RequestsScreen> {
                   Text(strings.text('requests.type.${request['type']}'), style: Theme.of(context).textTheme.labelSmall),
                   Text(request['subject'] as String? ?? '', style: Theme.of(context).textTheme.titleMedium),
                   if ((request['reason'] as String? ?? '').isNotEmpty) Text('“${request['reason']}”'),
+                  if (((request['chain'] as List?)?.length ?? 1) > 1)
+                    Text(
+                      strings
+                          .text(((request['stage'] as num?) ?? 0) + 1 < (request['chain'] as List).length ? 'requests.stepRecommend' : 'requests.stepLast')
+                          .replaceAll('{step}', '${((request['stage'] as num?) ?? 0) + 1}')
+                          .replaceAll('{of}', '${(request['chain'] as List).length}'),
+                      key: Key('step-${request['id']}'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   const SizedBox(height: 8),
                   Row(children: [
                     FilledButton(

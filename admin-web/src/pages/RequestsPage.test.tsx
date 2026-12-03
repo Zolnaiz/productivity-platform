@@ -11,6 +11,8 @@ const service = vi.hoisted(() => ({
   cancel: vi.fn(),
   matrix: vi.fn(),
   setMatrix: vi.fn(),
+  steps: vi.fn(),
+  setSteps: vi.fn(),
 }));
 const auth = vi.hoisted(() => ({ permissions: [] as string[] }));
 vi.mock('../services/requests.service', () => ({ requestsService: service }));
@@ -61,8 +63,33 @@ describe('RequestsPage', () => {
     service.list.mockResolvedValue({ toMe: [], mine: [], waitingForMe: 0 });
     service.matrix.mockResolvedValue({ cross_unit_task: 'target_department_manager', skill: 'own_department_manager', over_limit: 'organization_admin' });
     service.setMatrix.mockImplementation(async (m) => m);
+    service.steps.mockResolvedValue({ cross_unit_task: null, skill: null, over_limit: null });
+    service.setSteps.mockImplementation(async (m) => m);
     render(<MemoryRouter><RequestsPage /></MemoryRouter>);
     fireEvent.change(await screen.findByLabelText('Skill'), { target: { value: 'organization_admin' } });
     await waitFor(() => expect(service.setMatrix).toHaveBeenCalledWith(expect.objectContaining({ skill: 'organization_admin' })));
+
+    // An earlier step: the manager recommends before the administrator decides.
+    fireEvent.change(await screen.findByLabelText('Skill: recommended first by'), { target: { value: 'own_department_manager' } });
+    await waitFor(() => expect(service.setSteps).toHaveBeenCalledWith(expect.objectContaining({ skill: 'own_department_manager' })));
+  });
+
+  it('says which step a request in two steps waits at, and who recommended it', async () => {
+    auth.permissions = [];
+    service.list.mockResolvedValue({
+      toMe: [],
+      mine: [
+        {
+          id: 'r9', type: 'promotion', status: 'submitted', requesterId: 'me', approverId: 'boss', payload: {}, subject: 'Welder → Lead',
+          reason: '', submittedAt: '2026-12-01T09:00:00Z', chain: ['own_department_manager', 'organization_admin'], stage: 1,
+          trail: [{ approverId: 'lead', decidedAt: '2026-12-02T09:00:00Z', note: null }],
+        },
+      ],
+      waitingForMe: 0,
+    });
+    render(<MemoryRouter><RequestsPage /></MemoryRouter>);
+    const steps = await screen.findByTestId('request-steps');
+    expect(steps.textContent).toContain('step 2 of 2');
+    expect(steps.textContent).toContain('recommended by');
   });
 });

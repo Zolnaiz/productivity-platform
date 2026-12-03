@@ -58,6 +58,20 @@ export class SkillsController {
     return this.skills.setPosition(body ?? {}, req.user);
   }
 
+  @Get('description-template')
+  @RequirePermission('people:read')
+  @ApiOperation({ summary: "The headings of the organisation's job description template" })
+  descriptionTemplate(@Request() req) {
+    return this.skills.descriptionTemplate(req.user);
+  }
+
+  @Put('description-template')
+  @RequirePermission('org:update')
+  @ApiOperation({ summary: "Set the headings every position's description should have" })
+  setDescriptionTemplate(@Body() body: Record<string, unknown>, @Request() req) {
+    return this.skills.setDescriptionTemplate(body ?? {}, req.user);
+  }
+
   @Post('positions/grade')
   @RequirePermission('people:update')
   @ApiOperation({ summary: 'Propose a grade for a position from six factors; it waits for approval' })

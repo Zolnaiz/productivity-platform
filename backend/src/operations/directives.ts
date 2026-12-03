@@ -81,3 +81,17 @@ export const directiveProgress = (projectIds: string[] | null | undefined, tasks
 
 export const isLate = (directive: DirectiveLike, today: string) =>
   directive.status !== 'done' && !!directive.dueDate && String(directive.dueDate).slice(0, 10) < today;
+
+/** The KPIs (M&E indicators) one directive can be measured by. */
+export const MAX_DIRECTIVE_INDICATORS = 5;
+
+/**
+ * Tying a KPI to a directive, or untying it: the boss who gave it from the start (the KPI is part of the ask), the
+ * manager once they accepted it; nobody once it is done, so a finished directive keeps the measure it ended with.
+ */
+export const indicatorLinkRefusal = (directive: DirectiveLike, actorId: string): DirectiveRefusal | null => {
+  if (directive.assigneeId !== actorId && directive.createdBy !== actorId) return 'not_yours';
+  if (directive.status === 'done') return 'wrong_state';
+  if (directive.createdBy === actorId) return null;
+  return directive.status === 'accepted' ? null : 'wrong_state';
+};

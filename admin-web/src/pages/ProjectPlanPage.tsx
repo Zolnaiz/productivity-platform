@@ -17,6 +17,7 @@ import Card from '../components/common/Card';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import Input from '../components/common/Input';
 import TaskChecklist from '../components/projects/TaskChecklist';
+import { SaveAsTemplateButton } from '../components/projects/ProjectTemplates';
 import { bucketOf, movePhase, moveStep, NO_PHASE, orderOf, PlanOrder, PlanPhase, dependencyAllowed } from '../components/projects/plan';
 import { useAuth } from '../contexts/AuthContext';
 import { apiErrorMessage } from '../i18n/apiError';
@@ -45,6 +46,7 @@ const ProjectPlanPage: React.FC = () => {
   const { user, hasPermission } = useAuth();
   const canPlan = hasPermission('projects:update');
   const canManageTasks = hasPermission('tasks:create');
+  const canSaveTemplate = hasPermission('projects:create');
 
   const [plan, setPlan] = useState<ProjectPlan | null>(null);
   const [members, setMembers] = useState<TeamUser[]>([]);
@@ -424,9 +426,12 @@ const ProjectPlanPage: React.FC = () => {
       <Link to="/projects" className="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline dark:text-blue-300">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {t('plan.back')}
       </Link>
-      <div>
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('plan.title', { name: plan.project.name })}</h1>
-        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('plan.subtitle')}</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('plan.title', { name: plan.project.name })}</h1>
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('plan.subtitle')}</p>
+        </div>
+        {canSaveTemplate && <SaveAsTemplateButton projectId={plan.project.id} projectName={plan.project.name} />}
       </div>
 
       <Card>

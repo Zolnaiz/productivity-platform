@@ -8,10 +8,16 @@
  *   job_grade         a position's proposed grade (jobs.ts)                   → an organisation administrator
  *   promotion         a person meets their target position (career.ts)        → an organisation administrator
  *   credit_spend      spending development credits (development.ts)           → their own department's manager
+ *   org_change        a draft of the organisation map: people moved           → an organisation administrator
  *
  *   submitted ─ approve ─► approved   (the change is made then, by the approver: approvals.service.ts)
  *       │└──── return (with a reason) ─► returned
  *       └───── cancel (the requester) ─► cancelled
+ *
+ * A type may also have one earlier step (organization.settings.approvalSteps; none by default): somebody recommends
+ * before the matrix's approver decides - a department manager before an administrator promotes (M7), or a reviewer
+ * before a grade is set (M5's commission). The request then waits for each in turn; approving the first passes it on,
+ * returning at any step returns it, and somebody who already approved is not asked again.
  *
  * Who approves comes from the organisation's matrix (organization.settings.approvals, else DEFAULT_MATRIX). Nobody
  * approves their own request; an approver who is away (a weekly capacity of 0 in their profile, i.e. on leave) or
@@ -21,8 +27,8 @@
  * Pure functions; ApprovalsService loads and saves; approvals.spec.ts states the rules.
  */
 
-export type RequestType = 'cross_unit_task' | 'skill' | 'over_limit' | 'job_grade' | 'promotion' | 'credit_spend';
-export const REQUEST_TYPES: RequestType[] = ['cross_unit_task', 'skill', 'over_limit', 'job_grade', 'promotion', 'credit_spend'];
+export type RequestType = 'cross_unit_task' | 'skill' | 'over_limit' | 'job_grade' | 'promotion' | 'credit_spend' | 'org_change';
+export const REQUEST_TYPES: RequestType[] = ['cross_unit_task', 'skill', 'over_limit', 'job_grade', 'promotion', 'credit_spend', 'org_change'];
 export type RequestStatus = 'submitted' | 'approved' | 'returned' | 'cancelled';
 
 /** Who decides, as a rule the organisation can change per request type. */
@@ -36,6 +42,69 @@ export const DEFAULT_MATRIX: Record<RequestType, ApproverRule> = {
   job_grade: 'organization_admin',
   promotion: 'organization_admin',
   credit_spend: 'own_department_manager',
+  org_change: 'organization_admin',
+};
+
+/** The earlier step of each type, if any: by default none, so a request goes straight to the matrix's approver. */
+export const DEFAULT_STEPS: Record<RequestType, ApproverRule | null> = {
+  cross_unit_task: null,
+  skill: null,
+  over_limit: null,
+  job_grade: null,
+  promotion: null,
+  credit_spend: null,
+  org_change: null,
+};
+
+/** The earlier steps from organization.settings.approvalSteps; anything that is not a rule means none. */
+export const stepsFrom = (settings: Record<string, unknown> | null | undefined): Record<RequestType, ApproverRule | null> => {
+  const raw = (settings?.approvalSteps ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(
+    REQUEST_TYPES.map((type) => [type, APPROVER_RULES.includes(raw[type] as ApproverRule) ? (raw[type] as ApproverRule) : null]),
+  ) as Record<RequestType, ApproverRule | null>;
+};
+
+/** Who decides a type, in order: the earlier step if there is one, then the matrix's approver. */
+export const chainFor = (
+  type: RequestType,
+  matrix: Record<RequestType, ApproverRule>,
+  steps: Record<RequestType, ApproverRule | null>,
+): ApproverRule[] => (steps[type] ? [steps[type]!, matrix[type]] : [matrix[type]]);
+
+/** A request's place in its chain; a row made before chains existed has none and is on its only (last) step. */
+export const isLastStep = (request: { chain?: string[] | null; stage?: number | null }) =>
+  (request.stage ?? 0) >= (request.chain?.length ?? 1) - 1;
+
+/** The most people one map draft may move. */
+export const MAX_DRAFT_MOVES = 50;
+
+export interface DraftMove {
+  userId: string;
+  /** Where to: a team (its department follows), a department without a team, or neither (unplaced). */
+  departmentId: string | null;
+  teamId: string | null;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const idOrNull = (value: unknown) => (typeof value === 'string' && UUID.test(value) ? value : null);
+
+/**
+ * The moves of a map draft as sent; one per person, the last drafted winning. Null when it is not a draft: empty,
+ * too long, or a person or place that is not an id. (Whether they belong to the organisation is the service's check.)
+ */
+export const cleanMoves = (input: unknown): DraftMove[] | null => {
+  if (!Array.isArray(input) || !input.length || input.length > MAX_DRAFT_MOVES) return null;
+  const moves = new Map<string, DraftMove>();
+  for (const raw of input) {
+    const row = (raw ?? {}) as Record<string, unknown>;
+    const userId = idOrNull(row.userId);
+    if (!userId) return null;
+    if ((row.teamId && !idOrNull(row.teamId)) || (row.departmentId && !idOrNull(row.departmentId))) return null;
+    const teamId = idOrNull(row.teamId);
+    moves.delete(userId);
+    moves.set(userId, { userId, departmentId: teamId ? null : idOrNull(row.departmentId), teamId });
+  }
+  return [...moves.values()];
 };
 
 export const REMIND_AFTER_DAYS = 2;
@@ -147,11 +216,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * administrator (once; an administrator's request is not moved again).
  */
 export const followUp = (
-  request: RequestLike & { submittedAt: Date | string; remindedAt?: Date | string | null; escalatedAt?: Date | string | null },
+  request: RequestLike & {
+    submittedAt: Date | string;
+    /** When the current step began, for a request passed on from an earlier step. */
+    stageStartedAt?: Date | string | null;
+    remindedAt?: Date | string | null;
+    escalatedAt?: Date | string | null;
+  },
   now: Date,
 ): 'remind' | 'escalate' | null => {
   if (request.status !== 'submitted') return null;
-  const waited = (now.getTime() - new Date(request.submittedAt).getTime()) / DAY_MS;
+  const waited = (now.getTime() - new Date(request.stageStartedAt ?? request.submittedAt).getTime()) / DAY_MS;
   if (waited >= ESCALATE_AFTER_DAYS && !request.escalatedAt) return 'escalate';
   if (waited >= REMIND_AFTER_DAYS && !request.remindedAt) return 'remind';
   return null;

@@ -21,6 +21,8 @@ import Modal from '../components/common/Modal';
 import PersonCard from '../components/people/PersonCard';
 import ProfileEditor from '../components/people/ProfileEditor';
 import LeavePanel from '../components/people/LeavePanel';
+import CredentialsSection from '../components/people/CredentialsSection';
+import AssignmentHistory from '../components/people/AssignmentHistory';
 import { applyMoves, DraftMove } from '../components/people/simulate';
 import { useAuth } from '../contexts/AuthContext';
 import { apiErrorMessage } from '../i18n/apiError';
@@ -40,6 +42,9 @@ const OrganizationPage: React.FC = () => {
   const { t } = useTranslation();
   const { user, hasPermission } = useAuth();
   const canShape = hasPermission('org:update');
+  // A manager of people drafts moves too, and sends the draft for an administrator to approve (M13).
+  const canPropose = !canShape && hasPermission('people:update');
+  const [proposal, setProposal] = useState<{ reason: string; sent: boolean } | null>(null);
   const [map, setMap] = useState<OrgMap | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -287,7 +292,7 @@ const OrganizationPage: React.FC = () => {
         </div>
       )}
 
-      {canShape && view === 'map' && (
+      {(canShape || canPropose) && view === 'map' && (
         <div
           className={`flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm ${
             simulating ? 'border-indigo-300 bg-indigo-50 text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-100' : 'border-gray-200 text-gray-700 dark:border-gray-700 dark:text-gray-300'
@@ -297,6 +302,41 @@ const OrganizationPage: React.FC = () => {
           {simulating ? (
             <>
               <span className="flex-1">{t('org.whatIf.active', { count: Object.keys(draft).length })}</span>
+              {canPropose && (
+                <form
+                  className="flex flex-wrap items-center gap-2"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    setBusy(true);
+                    setError(null);
+                    try {
+                      await orgService.proposeMoves(
+                        Object.entries(draft).map(([userId, to]) => ({ userId, departmentId: to.departmentId ?? null, teamId: to.teamId ?? null })),
+                        proposal?.reason ?? '',
+                      );
+                      setDraft({});
+                      setSimulating(false);
+                      setProposal({ reason: '', sent: true });
+                    } catch (sendError) {
+                      setError(apiErrorMessage(sendError, t));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  <input
+                    className="rounded border border-indigo-300 px-2 py-1 text-sm dark:border-indigo-700 dark:bg-gray-900"
+                    aria-label={t('org.whatIf.reason')}
+                    placeholder={t('org.whatIf.reason')}
+                    value={proposal?.reason ?? ''}
+                    onChange={(event) => setProposal({ reason: event.target.value, sent: false })}
+                  />
+                  <Button type="submit" size="sm" disabled={busy || !Object.keys(draft).length}>
+                    {t('org.whatIf.propose')}
+                  </Button>
+                </form>
+              )}
+              {canShape && (
               <Button
                 type="button"
                 size="sm"
@@ -313,13 +353,16 @@ const OrganizationPage: React.FC = () => {
               >
                 {t('org.whatIf.apply')}
               </Button>
+              )}
               <Button type="button" size="sm" variant="outline" onClick={() => { setDraft({}); setSimulating(false); }}>
                 {t('org.whatIf.discard')}
               </Button>
             </>
           ) : (
             <>
-              <span className="flex-1">{t('org.whatIf.hint')}</span>
+              <span className="flex-1">
+                {proposal?.sent ? t('org.whatIf.proposed') : canPropose ? t('org.whatIf.proposeHint') : t('org.whatIf.hint')}
+              </span>
               <Button type="button" size="sm" variant="outline" onClick={() => setSimulating(true)}>
                 {t('org.whatIf.start')}
               </Button>
@@ -494,7 +537,7 @@ const OrganizationPage: React.FC = () => {
         {openCard && (
           <div className="space-y-4">
             <PersonCard card={openCard} />
-            {canShape && teamOptions.length > 0 && (
+            {(canShape || (canPropose && simulating)) && teamOptions.length > 0 && (
               <label className="block text-sm text-gray-700 dark:text-gray-300">
                 {t('org.moveTo')}
                 <select
@@ -522,12 +565,22 @@ const OrganizationPage: React.FC = () => {
               isSelf={openCard.userId === user?.id}
               onSaved={() => load()}
             />
+            <CredentialsSection
+              card={openCard}
+              canManage={hasPermission('people:update')}
+              isSelf={openCard.userId === user?.id}
+              onSaved={() => load()}
+            />
             {/* Their leave (M12): planners see the days; the reason only the person, who recorded it, and administrators. */}
             {(openCard.userId === user?.id || hasPermission('workload:read')) && (
               <LeavePanel
                 userId={openCard.userId === user?.id ? undefined : openCard.userId}
                 canRecord={openCard.userId === user?.id || hasPermission('people:update')}
               />
+            )}
+            {/* Where they have worked (M1, M13): the person and whoever manages people; the server decides. */}
+            {(openCard.userId === user?.id || hasPermission('people:update')) && (
+              <AssignmentHistory userId={openCard.userId} nameOf={(id) => cardOf.get(id)?.name ?? '-'} />
             )}
           </div>
         )}

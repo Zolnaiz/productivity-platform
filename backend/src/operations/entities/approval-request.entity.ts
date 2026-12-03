@@ -63,4 +63,20 @@ export class ApprovalRequest extends BaseEntity {
 
   @Column({ name: 'escalated_at', type: 'timestamptz', nullable: true })
   escalatedAt?: Date | null;
+
+  /** Who decides, step by step, as rules (approvals.ts chainFor): one, or an earlier step and then the last. */
+  @Column({ type: 'jsonb', default: [] })
+  chain: string[];
+
+  /** Which step of the chain the request waits at, from 0. */
+  @Column({ type: 'smallint', default: 0 })
+  stage: number;
+
+  /** When the current step began (reminders count from it); null on the first step. */
+  @Column({ name: 'stage_started_at', type: 'timestamptz', nullable: true })
+  stageStartedAt?: Date | null;
+
+  /** Each step's approval so far: who, when, with what note. */
+  @Column({ type: 'jsonb', default: [] })
+  trail: Array<{ approverId: string; decidedAt: string; note: string | null }>;
 }

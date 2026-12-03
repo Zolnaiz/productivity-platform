@@ -34,7 +34,7 @@ export const bootApp = async (): Promise<INestApplication> => {
   const { configureRequestHandling } = await import('../../src/app-config');
   const { MetricsService } = await import('../../src/shared/metrics/metrics.service');
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = configureRequestHandling(moduleRef.createNestApplication({ logger: false }), moduleRef.get(MetricsService));
+  const app = configureRequestHandling(moduleRef.createNestApplication({ logger: process.env.UC_LOG ? ['error'] : false }) /* UC_LOG=1 prints server errors behind a 500 */, moduleRef.get(MetricsService));
   await app.init();
   return app;
 };

@@ -8,7 +8,7 @@ export interface Career {
   userId: string;
   position: string | null;
   target: string | null;
-  items: Array<{ kind: 'skill' | 'q_level' | 'years' | 'rating'; name: string; required: number; current: number; met: boolean }>;
+  items: Array<{ kind: 'skill' | 'certificate' | 'training' | 'q_level' | 'years' | 'rating'; name: string; required: number; current: number; met: boolean }>;
   ready: boolean;
   waitingRequest: { id: string; approverId: string; submittedAt: string } | null;
 }

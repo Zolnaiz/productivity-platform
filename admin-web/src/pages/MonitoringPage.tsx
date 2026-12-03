@@ -129,13 +129,19 @@ const MonitoringPage = () => {
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('monitoring.title')}</h1>
           <p className="text-sm text-gray-600 dark:text-gray-400">{t('monitoring.subtitle')}</p>
         </div>
-        <div role="tablist" aria-label={t('monitoring.title')} className="flex gap-1">
-          <button type="button" role="tab" aria-selected={tab === 'framework'} className={tabClass('framework')} onClick={() => setTab('framework')}>
-            {t('monitoring.tab.framework')}
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'productivity'} className={tabClass('productivity')} onClick={() => setTab('productivity')}>
-            {t('monitoring.tab.productivity')}
-          </button>
+        <div className="no-print flex flex-wrap items-center gap-2">
+          {/* The browser's print dialog also saves a PDF of the tab shown; the frame and buttons stay off the page. */}
+          <Button type="button" size="sm" variant="outline" onClick={() => window.print()}>
+            {t('monitoring.print')}
+          </Button>
+          <div role="tablist" aria-label={t('monitoring.title')} className="flex gap-1">
+            <button type="button" role="tab" aria-selected={tab === 'framework'} className={tabClass('framework')} onClick={() => setTab('framework')}>
+              {t('monitoring.tab.framework')}
+            </button>
+            <button type="button" role="tab" aria-selected={tab === 'productivity'} className={tabClass('productivity')} onClick={() => setTab('productivity')}>
+              {t('monitoring.tab.productivity')}
+            </button>
+          </div>
         </div>
       </div>
 

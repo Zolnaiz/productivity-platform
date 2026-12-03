@@ -42,6 +42,10 @@ export interface PersonCard {
   levelStartsAt: number;
   nextLevelAt: number;
   skills: Array<{ name: string; level: number }>;
+  /** Certificates with whether each still holds (M4); absent in the demo workspace. */
+  certificates?: CertificateRow[];
+  /** The CV: for the person and their managers only, otherwise null. */
+  cv?: Cv | null;
   projects: Array<{ id: string; name: string }>;
   age: number | null;
   /** Only for the person and for managers. */
@@ -84,6 +88,22 @@ export interface OrgTree extends Place {
   noDepartment: string[];
   projectTeams: ProjectTeam[];
 }
+/** One stretch of a position, department or team (backend operations/assignment-history.ts). */
+export interface AssignmentPeriod {
+  value: string | null;
+  label: string | null;
+  from: string | null;
+  to: string | null;
+  changedBy: string | null;
+  reason: string | null;
+}
+
+export interface PersonHistory {
+  userId: string;
+  periods: Record<'position' | 'department' | 'team', AssignmentPeriod[]>;
+  changes: number;
+}
+
 export interface OrgMap {
   today: string;
   showAge: boolean;
@@ -105,7 +125,35 @@ export interface Directive {
   progress: { projects: number; total: number; done: number; percent: number };
   late: boolean;
   projects: Array<{ id: string; name: string; status: string }>;
+  /** The KPIs it is measured by (M14), where each stands now; absent in the demo workspace. */
+  indicators?: DirectiveIndicator[];
   createdAt?: string;
+}
+
+export interface DirectiveIndicator {
+  id: string;
+  name: string;
+  unit: string;
+  targetValue?: number | null;
+  targetPeriod?: string | null;
+  latest: { period: string; value: number | null } | null;
+  /** The framework's status (achieved, on_track, at_risk, off_track, no_target, no_data), or gone. */
+  status: string;
+}
+
+export interface Certificate {
+  name: string;
+  issuer: string;
+  issuedOn: string | null;
+  expiresOn: string | null;
+}
+export interface CertificateRow extends Certificate {
+  status: 'valid' | 'expiring' | 'expired' | 'permanent';
+}
+export interface Cv {
+  summary: string;
+  education: Array<{ school: string; degree: string; year: number | null }>;
+  experience: Array<{ employer: string; role: string; from: string | null; to: string | null }>;
 }
 
 export interface ProfileChange {
@@ -117,6 +165,8 @@ export interface ProfileChange {
   showAge?: boolean;
   qLevel?: number | null;
   hiredOn?: string | null;
+  certificates?: Certificate[];
+  cv?: Cv;
 }
 
 // ── Demo workspace ─────────────────────────────────────────────────────────
@@ -329,6 +379,11 @@ const send = async <T>(request: Promise<{ data: T | { data: T } }>): Promise<T> 
 
 export const orgService = {
   map: (): Promise<OrgMap> => (isDemoMode() ? demoMap() : send(api.get('/org/map'))),
+  /** Where a person has worked; the demo workspace keeps no history. */
+  history: (userId: string): Promise<PersonHistory> =>
+    isDemoMode()
+      ? Promise.resolve({ userId, periods: { position: [], department: [], team: [] }, changes: 0 })
+      : send(api.get(`/people/${userId}/history`)),
 
   cards: (): Promise<PersonCard[]> =>
     isDemoMode() ? demoMap().then((map) => map.cards) : send(api.get('/people/cards')),
@@ -441,6 +496,17 @@ export const orgService = {
       }),
     });
   },
+
+  /** Sends a map draft for an administrator to approve (M13): the moves are made when it is approved. */
+  proposeMoves: (moves: Array<{ userId: string; departmentId: string | null; teamId: string | null }>, reason: string) =>
+    send<{ id: string; status: string }>(api.post('/requests', { type: 'org_change', moves, reason })),
+
+  /** The organisation's indicators to measure a directive by; none in the demo workspace. */
+  directiveIndicators: (): Promise<Array<{ id: string; name: string; unit: string }>> =>
+    isDemoMode() ? Promise.resolve([]) : send(api.get('/directives/indicators')),
+
+  linkIndicator: (id: string, indicatorId: string, linked: boolean): Promise<Directive> =>
+    send(api.put(`/directives/${id}/indicators/${indicatorId}`, { linked })),
 
   finishDirective: (id: string): Promise<Directive> =>
     isDemoMode() ? changeDirective(id, { status: 'done', doneAt: new Date().toISOString() }) : send(api.post(`/directives/${id}/done`)),

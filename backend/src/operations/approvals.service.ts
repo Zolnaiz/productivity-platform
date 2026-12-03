@@ -21,19 +21,25 @@ import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { hasPermission } from '../shared/roles';
 import { User } from '../users/entities/user.entity';
 import {
+  ApproverRule,
   cancelRefusal,
+  chainFor,
+  cleanMoves,
   cleanSkillRequest,
   crossesUnits,
   decisionRefusal,
   DecisionRefusal,
   followUp,
+  isLastStep,
   matrixFrom,
   Organisation,
   REQUEST_TYPES,
   RequestType,
   resolveApprover,
+  stepsFrom,
 } from './approvals';
 import { ApprovalRequest } from './entities/approval-request.entity';
+import { OrgService } from './org.service';
 import { Department } from './entities/department.entity';
 import { PersonProfile } from './entities/people.entity';
 import { WorkTask } from './entities/task.entity';
@@ -115,6 +121,11 @@ export class ApprovalsService {
     return matrixFrom(organization?.settings);
   }
 
+  private async steps(organizationId: string) {
+    const organization = await this.organizations.findOne({ where: { id: organizationId } });
+    return stepsFrom(organization?.settings);
+  }
+
   /** Whether giving work to `assigneeId` must be asked for (approvals.ts crossesUnits). */
   async needsRequest(assigneeId: string | null | undefined, user: CurrentUser) {
     if (!assigneeId || !user?.id || !user.organizationId) return false;
@@ -157,6 +168,17 @@ export class ApprovalsService {
       if (!position) throw apiError(ErrorCode.ValidationFailed, 'position');
       payload = { position };
       subject = String(input?.subject ?? position).slice(0, 300);
+    } else if (type === 'org_change') {
+      // A map draft: only somebody who manages people drafts one; the moves are checked against this organisation.
+      if (!hasPermission(user.role, 'people:update')) throw apiError(ErrorCode.AccessDenied);
+      const moves = cleanMoves(input?.moves);
+      if (!moves) throw apiError(ErrorCode.ValidationFailed, 'moves');
+      const people = await this.users.find({ where: { organizationId: me.organizationId, isActive: true }, select: ['id', 'firstName', 'lastName'] });
+      const nameOf = new Map(people.map((person) => [person.id, `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim()]));
+      if (moves.some((move) => !nameOf.has(move.userId))) throw apiError(ErrorCode.ValidationFailed, 'moves');
+      payload = { moves };
+      const names = moves.map((move) => nameOf.get(move.userId)).slice(0, 5).join(', ');
+      subject = `${moves.length} ${moves.length === 1 ? 'move' : 'moves'}: ${names}${moves.length > 5 ? ', …' : ''}`.slice(0, 300);
     } else if (type === 'job_grade') {
       // Made only by SkillsService.proposeGrade, which has checked the position and worked out the score.
       const positionKey = typeof input?.positionKey === 'string' ? input.positionKey : '';
@@ -182,10 +204,12 @@ export class ApprovalsService {
     );
     if (waiting) return waiting;
 
-    const [org, matrix] = await Promise.all([this.organisation(me.organizationId), this.matrix(me.organizationId)]);
-    const approver = resolveApprover(matrix[type], { requesterId: me.id, targetUserId }, org);
+    const [org, matrix, steps] = await Promise.all([this.organisation(me.organizationId), this.matrix(me.organizationId), this.steps(me.organizationId)]);
+    // The first step decides first: the earlier step if the organisation set one, else the matrix's approver.
+    const chain = chainFor(type, matrix, steps);
+    const approver = resolveApprover(chain[0], { requesterId: me.id, targetUserId }, org);
     if (!approver) throw apiError(ErrorCode.NoApprover);
-    const first = resolveApprover(matrix[type], { requesterId: me.id, targetUserId }, { ...org, away: new Set(), admins: [] });
+    const first = resolveApprover(chain[0], { requesterId: me.id, targetUserId }, { ...org, away: new Set(), admins: [] });
 
     const saved = await this.requests.save(
       this.requests.create({
@@ -199,6 +223,9 @@ export class ApprovalsService {
         subject,
         reason,
         submittedAt: new Date(),
+        chain,
+        stage: 0,
+        trail: [],
       }),
     );
     await this.tell(saved.approverId, saved, 'raised.requestReceived', reason);
@@ -224,11 +251,46 @@ export class ApprovalsService {
     return { me, request };
   }
 
-  /** Approves, and makes the change asked for, as the approver. If the change fails the request stays waiting. */
+  /**
+   * Passes an approved earlier step on to the next one's approver; null when there is nobody new to ask - the next
+   * step falls to somebody who already approved - so this approval is the last one needed.
+   */
+  private async passOn(request: ApprovalRequest, me: { id: string; organizationId: string }, note: string | null) {
+    const trail = [...(request.trail ?? []), { approverId: me.id, decidedAt: new Date().toISOString(), note }];
+    const stage = (request.stage ?? 0) + 1;
+    const targetUserId = typeof request.payload?.assigneeId === 'string' ? request.payload.assigneeId : null;
+    const org = await this.organisation(me.organizationId);
+    const next = resolveApprover(request.chain[stage] as ApproverRule, { requesterId: request.requesterId, targetUserId }, org);
+    if (!next) throw apiError(ErrorCode.NoApprover);
+    if (trail.some((step) => step.approverId === next.approverId)) return null;
+    const first = resolveApprover(request.chain[stage] as ApproverRule, { requesterId: request.requesterId, targetUserId }, { ...org, away: new Set(), admins: [] });
+    Object.assign(request, {
+      trail,
+      stage,
+      approverId: next.approverId,
+      originalApproverId: next.substitute ? (first?.approverId ?? null) : null,
+      stageStartedAt: new Date(),
+      remindedAt: null,
+      escalatedAt: null,
+    });
+    const saved = await this.requests.save(request);
+    await this.tell(saved.approverId, saved, 'raised.requestReceived', saved.reason);
+    return saved;
+  }
+
+  /**
+   * Approves. On an earlier step the request passes on to the next step's approver; on the last the change asked for
+   * is made, as the approver. If the change fails the request stays waiting.
+   */
   async approve(id: string, note: string | undefined, user: CurrentUser) {
     const { me, request } = await this.one(id, user);
     const refusal = decisionRefusal(request, me.id, 'approve');
     if (refusal) refuse(refusal);
+    const cleanNote = typeof note === 'string' && note.trim() ? note.trim().slice(0, 2000) : null;
+    if (!isLastStep(request)) {
+      const passed = await this.passOn(request, me, cleanNote);
+      if (passed) return passed;
+    }
 
     if (request.type === 'skill') {
       await this.people.grantSkill(request.requesterId, request.payload as { name: string; level: number }, user);
@@ -237,6 +299,12 @@ export class ApprovalsService {
       await this.moduleRef.get(DevelopmentService, { strict: false }).spend(request.requesterId, request.id, title, Number(amount), user);
     } else if (request.type === 'promotion') {
       await this.moduleRef.get(CareerService, { strict: false }).promote(request.requesterId, String(request.payload.position), user);
+    } else if (request.type === 'org_change') {
+      // The administrator makes the drafted moves, one at a time, as the map would; a place removed since stops it.
+      const org = this.moduleRef.get(OrgService, { strict: false });
+      for (const move of (request.payload as { moves: Array<{ userId: string; departmentId: string | null; teamId: string | null }> }).moves) {
+        await org.movePerson(move.userId, move.teamId ? { teamId: move.teamId } : { departmentId: move.departmentId }, user);
+      }
     } else if (request.type === 'job_grade') {
       const skills = this.moduleRef.get(SkillsService, { strict: false });
       await skills.approveGrade(String(request.payload.positionKey), user);
@@ -250,7 +318,8 @@ export class ApprovalsService {
     request.status = 'approved';
     request.decidedBy = me.id;
     request.decidedAt = new Date();
-    request.decisionNote = typeof note === 'string' && note.trim() ? note.trim().slice(0, 2000) : null;
+    request.decisionNote = cleanNote;
+    request.trail = [...(request.trail ?? []), { approverId: me.id, decidedAt: request.decidedAt.toISOString(), note: cleanNote }];
     const saved = await this.requests.save(request);
     await this.tell(saved.requesterId, saved, 'raised.requestApproved', saved.decisionNote ?? '');
     return saved;
@@ -284,6 +353,18 @@ export class ApprovalsService {
   /** The organisation's matrix, for the settings screen. */
   async getMatrix(user: CurrentUser) {
     return this.matrix(this.me(user).organizationId);
+  }
+
+  /** The earlier step of each type, if any, for the settings screen. */
+  async getSteps(user: CurrentUser) {
+    return this.steps(this.me(user).organizationId);
+  }
+
+  async setSteps(input: Record<string, unknown>, user: CurrentUser) {
+    const { organizationId } = this.me(user);
+    const steps = stepsFrom({ approvalSteps: input });
+    await setOrganizationSetting(this.organizations, organizationId, 'approvalSteps', steps);
+    return steps;
   }
 
   async setMatrix(input: Record<string, unknown>, user: CurrentUser) {

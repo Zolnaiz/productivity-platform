@@ -1340,6 +1340,39 @@ describe('M7 Карьер, дэвших (career and promotion)', () => {
     expect(after).toMatchObject({ position: 'Line lead M7', target: null });
   });
 
+  it('a certificate the position asks for counts only while it holds', async () => {
+    await team.owner.put('/skills/positions', { position: 'Crane lead M7', requiredCertificates: ['Crane M7', ' crane m7 '] });
+    await team.manager.patch(`/people/${team.employeeId}/profile`, { certificates: [] });
+    const aimed = data(await team.employee.put('/career/target', { position: 'Crane lead M7' }));
+    expect(aimed.items).toEqual([{ kind: 'certificate', name: 'Crane M7', required: 1, current: 0, met: false }]);
+
+    // An ended one does not count; one in force does.
+    await team.manager.patch(`/people/${team.employeeId}/profile`, { certificates: [{ name: 'Crane M7', issuer: 'MNS', expiresOn: '2020-01-01' }] });
+    expect(data(await team.employee.get('/career')).ready).toBe(false);
+    await team.manager.patch(`/people/${team.employeeId}/profile`, { certificates: [{ name: 'Crane M7', issuer: 'MNS', expiresOn: '2099-01-01' }] });
+    expect(data(await team.employee.get('/career')).ready).toBe(true);
+
+    // Leave the employee as later tests expect: no target, no certificates.
+    await team.employee.put('/career/target', { position: null });
+    await team.manager.patch(`/people/${team.employeeId}/profile`, { certificates: [] });
+  });
+
+  it('a training the position asks for counts once finished and verified by a manager', async () => {
+    await team.owner.put('/skills/positions', { position: 'Rigging lead M7', requiredTrainings: ['Rigging course M7'] });
+    const aimed = data(await team.employee.put('/career/target', { position: 'Rigging lead M7' }));
+    expect(aimed.items).toEqual([{ kind: 'training', name: 'Rigging course M7', required: 1, current: 0, met: false }]);
+
+    const plan = data(await team.employee.post('/development/plan', { skill: 'Rigging M7', kind: 'formal', currentLevel: 0, targetLevel: 2, action: 'Rigging course M7' }));
+    const goal = plan.goals.find((g: any) => g.action === 'Rigging course M7');
+    await team.employee.patch(`/development/goals/${goal.id}`, { status: 'done', outcome: 'Passed' });
+    // Finished but not yet verified: still not met.
+    expect(data(await team.employee.get('/career')).ready).toBe(false);
+    await team.manager.patch(`/development/goals/${goal.id}`, { verified: true });
+    expect(data(await team.employee.get('/career')).ready).toBe(true);
+
+    await team.employee.put('/career/target', { position: null });
+  });
+
   it('refused: aiming at a position the organisation does not describe, or reading somebody else’s career', async () => {
     expect((await team.employee.put('/career/target', { position: 'Astronaut' })).status).toBe(400);
     expect((await team.employee.get(`/career?userId=${team.managerId}`)).status).toBe(403);
@@ -1363,7 +1396,8 @@ describe('M8 Хөгжлийн төлөвлөгөө, credit (IDP and development 
     await team.manager.patch(`/development/goals/${goal.id}`, { verified: true });
     await team.manager.patch(`/development/goals/${goal.id}`, { verified: true });
     const afterTraining = data(await team.employee.get('/development/credits'));
-    expect(afterTraining.lines.filter((l: any) => l.reason === 'training')).toHaveLength(1);
+    // Only this goal's line: earlier suites (M7 required trainings) may have earned the employee others.
+    expect(afterTraining.lines.filter((l: any) => l.key === `training:${goal.id}`)).toHaveLength(1);
     const before = afterTraining.balance.available;
     expect(before).toBeGreaterThanOrEqual(15);
 
@@ -1496,13 +1530,13 @@ describe('M11 Төрлөөр бэлдэх (set-up by organisation type)', () => 
 describe('M10 Хувийн самбар (arrange my own home page)', () => {
   it('main: my order and hidden widgets are kept on the server; unknown ones are dropped', async () => {
     const before = data<any[]>(await team.employee.get('/dashboard/layout'));
-    expect(before[0]).toEqual({ id: 'quickActions', hidden: false });
+    expect(before[0]).toEqual({ id: 'quickActions', hidden: false, size: 3 });
 
-    const widgets = [{ id: 'actionCenter' }, { id: 'quickActions', hidden: true }, { id: 'salary' }];
+    const widgets = [{ id: 'actionCenter', size: 2 }, { id: 'quickActions', hidden: true }, { id: 'salary' }];
     const saved = data<any[]>(await team.employee.put('/dashboard/layout', { widgets }));
     expect(saved.slice(0, 2)).toEqual([
-      { id: 'actionCenter', hidden: false },
-      { id: 'quickActions', hidden: true },
+      { id: 'actionCenter', hidden: false, size: 2 },
+      { id: 'quickActions', hidden: true, size: 3 },
     ]);
     expect(saved.some((w) => w.id === 'salary')).toBe(false);
     expect(data<any[]>(await team.employee.get('/dashboard/layout'))).toEqual(saved);
@@ -1628,5 +1662,347 @@ describe('Офлайн өөрчлөлтийн зөрчил (a change kept offlin
       .patch(`/tasks/${task.id}/checklist/${line.id}`, { text: 'Print labels' })
       .set('X-Expected', JSON.stringify({ text: 'Print labels' }));
     expect(errorCode(stale)).toBe('EDIT_CONFLICT');
+  });
+});
+
+describe('M1/M13 Томилгооны түүх (where a person has worked)', () => {
+  it('main: a move on the map and two titles are kept, newest first, and the person reads their own', async () => {
+    const department = data(await team.owner.post('/departments', { name: 'Assembly AH' }));
+    const withTeam = data(await team.owner.post('/org/teams', { departmentId: department.id, name: 'Day AH' }));
+    const day = withTeam.tree.branches
+      .flatMap((branch: any) => branch.departments)
+      .concat(withTeam.tree.unbranched)
+      .flatMap((floor: any) => floor.teams ?? [])
+      .find((item: any) => item.name === 'Day AH');
+    expect((await team.owner.patch(`/org/people/${team.employeeId}`, { teamId: day.id })).status).toBe(200);
+    await team.owner.patch(`/users/${team.employeeId}`, { position: 'Fitter AH' });
+    await team.owner.patch(`/users/${team.employeeId}`, { position: 'Senior fitter AH' });
+
+    const history = data(await team.employee.get(`/people/${team.employeeId}/history`));
+    const titles = history.periods.position.map((period: any) => period.label);
+    expect(titles.indexOf('Senior fitter AH')).toBeLessThan(titles.indexOf('Fitter AH'));
+    const current = history.periods.position[0];
+    expect(current).toMatchObject({ label: 'Senior fitter AH', to: null, reason: 'account', changedBy: team.ownerId });
+    expect(history.periods.position.find((period: any) => period.label === 'Fitter AH').to).toBe(current.from);
+    expect(history.periods.department[0]).toMatchObject({ label: 'Assembly AH', to: null, reason: 'map' });
+    expect(history.periods.team[0]).toMatchObject({ label: 'Day AH', to: null, reason: 'map' });
+
+    // A manager of people reads it too.
+    expect((await team.owner.get(`/people/${team.employeeId}/history`)).status).toBe(200);
+  });
+
+  it('refused: somebody else reading a colleague’s history', async () => {
+    expect((await team.employee.get(`/people/${team.managerId}/history`)).status).toBe(403);
+  });
+});
+
+describe('M2 Төслийн загвар (project templates)', () => {
+  it('main: a plan saved as a template starts a new project with the same phases, steps, prerequisite and checklist', async () => {
+    const project = data(await team.manager.post('/projects', { name: 'Shop fit-out TPL', startDate: '2026-03-01' }));
+    const plan = `/projects/${project.id}`;
+    data(await team.manager.post(`${plan}/phases`, { name: 'Design TPL', dueDate: '2026-03-10' }));
+    const [design] = data(await team.manager.post(`${plan}/phases`, { name: 'Build TPL' })).phases;
+    const drawing = data(await team.manager.post('/tasks', { title: 'Drawing TPL', projectId: project.id, assigneeId: team.employeeId, dueDate: '2026-03-05' }));
+    const fit = data(await team.manager.post('/tasks', { title: 'Fit shelves TPL', projectId: project.id }));
+    await team.manager.patch(`${plan}/steps/${drawing.id}`, { phaseId: design.id });
+    await team.manager.patch(`${plan}/steps/${fit.id}`, { phaseId: design.id, dependsOnTaskId: drawing.id });
+    await team.manager.post(`/tasks/${fit.id}/checklist`, { text: 'Level the floor TPL' });
+
+    const saved = data(await team.manager.post(`${plan}/template`, { name: 'Shop fit-out' }));
+    expect(saved).toMatchObject({ name: 'Shop fit-out', steps: 2, phases: ['Design TPL', 'Build TPL'] });
+    // Anybody who reads projects sees the list.
+    expect(data<any[]>(await team.employee.get('/project-templates')).some((item) => item.id === saved.id)).toBe(true);
+
+    const made = data(await team.manager.post(`/project-templates/${saved.id}/apply`, { name: 'Second shop TPL', startDate: '2027-01-01' }));
+    expect(made).toMatchObject({ name: 'Second shop TPL', phases: 2, steps: 2, startDate: '2027-01-01' });
+    const fresh = data(await team.manager.get(`/projects/${made.projectId}/plan`));
+    expect(fresh.phases.map((phase: any) => phase.name)).toEqual(['Design TPL', 'Build TPL']);
+    expect(fresh.phases[0].dueDate).toBe('2027-01-10');
+    const newDrawing = fresh.steps.find((step: any) => step.title === 'Drawing TPL');
+    const newFit = fresh.steps.find((step: any) => step.title === 'Fit shelves TPL');
+    // Nobody is on the new steps yet; the prerequisite points at the new drawing, not the old one.
+    expect(newDrawing.assigneeId ?? null).toBeNull();
+    expect(newDrawing.dueDate).toBe('2027-01-05');
+    expect(newFit.waitingOn).toBe(newDrawing.id);
+    expect(data<any[]>(await team.manager.get(`/tasks/${newFit.id}/checklist`)).map((line) => line.text)).toEqual(['Level the floor TPL']);
+
+    // Removing the template leaves the project made from it.
+    expect(data(await team.manager.del(`/project-templates/${saved.id}`))).toEqual({ removed: true });
+    expect((await team.manager.get(`/projects/${made.projectId}/plan`)).status).toBe(200);
+  });
+
+  it('refused: an employee saving or applying, a name too short, a template that is gone', async () => {
+    const project = data(await team.manager.post('/projects', { name: 'Refusals TPL' }));
+    expect((await team.employee.post(`/projects/${project.id}/template`, { name: 'Mine' })).status).toBe(403);
+    expect((await team.manager.post(`/projects/${project.id}/template`, { name: 'x' })).status).toBe(400);
+    const saved = data(await team.manager.post(`/projects/${project.id}/template`, { name: 'Empty TPL' }));
+    expect((await team.employee.post(`/project-templates/${saved.id}/apply`, { name: 'Mine' })).status).toBe(403);
+    expect((await team.manager.post(`/project-templates/${saved.id}/apply`, { name: 'Bad day', startDate: '01/02/2027' })).status).toBe(400);
+    await team.manager.del(`/project-templates/${saved.id}`);
+    expect((await team.manager.post(`/project-templates/${saved.id}/apply`, { name: 'Gone TPL' })).status).toBe(404);
+  });
+});
+
+describe('M2 Хогийн сав (30-day trash)', () => {
+  it('main: a deleted project and its task come back, the task only after its project', async () => {
+    const project = data(await team.owner.post('/projects', { name: 'Trash racking TR' }));
+    const task = data(await team.owner.post('/tasks', { title: 'Trash drill TR', projectId: project.id }));
+    expect((await team.owner.del(`/tasks/${task.id}`)).status).toBe(200);
+    expect((await team.owner.del(`/projects/${project.id}`)).status).toBe(200);
+
+    const items = data<any[]>(await team.manager.get('/trash'));
+    const deletedTask = items.find((item) => item.id === task.id);
+    expect(deletedTask).toMatchObject({ kind: 'task', projectName: 'Trash racking TR', waitsForProject: true, daysLeft: 29 });
+    expect(items.find((item) => item.id === project.id)).toMatchObject({ kind: 'project', waitsForProject: false });
+
+    // The task waits for its project; a manager may not bring a project back, the owner may.
+    expect((await team.manager.post(`/trash/tasks/${task.id}/restore`)).status).toBe(400);
+    expect((await team.manager.post(`/trash/projects/${project.id}/restore`)).status).toBe(403);
+    expect(data(await team.owner.post(`/trash/projects/${project.id}/restore`))).toMatchObject({ restored: true });
+    expect(data(await team.manager.post(`/trash/tasks/${task.id}/restore`))).toMatchObject({ restored: true });
+
+    expect(data<any[]>(await team.owner.get('/projects')).some((item) => item.id === project.id)).toBe(true);
+    expect(data<any[]>(await team.owner.get('/trash')).some((item) => item.id === task.id)).toBe(false);
+  });
+
+  it('refused: an employee opening the trash, restoring something that is not deleted', async () => {
+    expect((await team.employee.get('/trash')).status).toBe(403);
+    const task = data(await team.manager.post('/tasks', { title: 'Alive TR' }));
+    expect((await team.manager.post(`/trash/tasks/${task.id}/restore`)).status).toBe(404);
+  });
+});
+
+describe('M4 Гэрчилгээ ба CV (certificates with an end date, and the CV)', () => {
+  it('main: a manager records certificates, each says whether it holds; the person writes their CV; an ending one is reminded once', async () => {
+    const soon = new Date(Date.parse(`${today()}T00:00:00Z`) + 10 * 86400000).toISOString().slice(0, 10);
+    const saved = data(
+      await team.manager.patch(`/people/${team.employeeId}/profile`, {
+        certificates: [
+          { name: 'Forklift CR', issuer: 'MNS', issuedOn: '2024-01-10', expiresOn: soon },
+          { name: 'First aid CR', expiresOn: '2020-05-01' },
+          { name: 'Safety induction CR' },
+        ],
+      }),
+    );
+    expect(saved.certificates.map((row: any) => [row.name, row.status])).toEqual([
+      ['First aid CR', 'expired'],
+      ['Forklift CR', 'expiring'],
+      ['Safety induction CR', 'permanent'],
+    ]);
+
+    // The person writes their own CV; a manager reads it, a colleague's card does not carry it.
+    const withCv = data(
+      await team.employee.patch(`/people/${team.employeeId}/profile`, {
+        cv: { summary: 'Warehouse lead CR', experience: [{ employer: 'Depot CR', role: 'Picker', from: '2019-02' }], education: [{ school: 'MUST CR', year: 2018 }] },
+      }),
+    );
+    expect(withCv.cv).toMatchObject({ summary: 'Warehouse lead CR', experience: [{ employer: 'Depot CR', to: null }], education: [{ school: 'MUST CR', year: 2018 }] });
+    const managerView = data<any[]>(await team.manager.get('/people/cards')).find((card) => card.userId === team.employeeId);
+    expect(managerView.cv.summary).toBe('Warehouse lead CR');
+    const colleagueView = data<any[]>(await team.employee.get('/people/cards')).find((card) => card.userId === team.managerId);
+    expect(colleagueView.cv).toBeNull();
+
+    // The morning reminder: the ending certificate once, to the holder.
+    const { CertificateReminderService } = await import('../../src/operations/certificate-reminder.service');
+    const reminders = app.get(CertificateReminderService);
+    await reminders.remind(today());
+    await reminders.remind(today());
+    const inbox = data<any[]>(await team.employee.get('/notifications')).filter((n) => n.titleKey === 'raised.certificateExpiring');
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0].titleParams).toMatchObject({ title: 'Forklift CR', date: soon });
+  });
+
+  it('refused: the person recording their own certificate, a manager writing somebody’s CV, an end before the start', async () => {
+    expect((await team.employee.patch(`/people/${team.employeeId}/profile`, { certificates: [{ name: 'Self-made' }] })).status).toBe(403);
+    expect((await team.manager.patch(`/people/${team.employeeId}/profile`, { cv: { summary: 'Not mine' } })).status).toBe(403);
+    const backwards = await team.manager.patch(`/people/${team.employeeId}/profile`, { certificates: [{ name: 'Crane', issuedOn: '2026-05-01', expiresOn: '2026-01-01' }] });
+    expect(backwards.status).toBe(400);
+  });
+
+  it('main: the person adds a CV file, a new one replaces it, a manager opens it and the opening is in the audit log', async () => {
+    const pdf = (text: string) => Buffer.from(`%PDF-1.7\n${text}\n%%EOF\n`);
+    expect((await team.employee.upload('/people/cv-file', pdf('first'), 'cv-2025.pdf')).status).toBe(201);
+    const second = data<any>(await team.employee.upload('/people/cv-file', pdf('second'), 'cv-2026.pdf'));
+    expect(second).toMatchObject({ canChange: true, file: { fileName: 'cv-2026.pdf', mimeType: 'application/pdf' } });
+
+    // One file kept; the manager reads it but cannot change it.
+    const seen = data<any>(await team.manager.get(`/people/${team.employeeId}/cv-file`));
+    expect(seen).toMatchObject({ canChange: false, file: { id: second.file.id } });
+    const download = await team.manager.get(`/people/${team.employeeId}/cv-file/${second.file.id}`);
+    expect(download.status).toBe(200);
+    expect(download.headers['content-disposition']).toContain('attachment');
+    const log = data<any>(await team.owner.get('/audit-log'));
+    const entries = Array.isArray(log) ? log : log.data ?? log.entries ?? [];
+    expect(entries.some((e: any) => e.module === 'people' && e.action === 'read' && e.actorId === team.managerId && e.targetId === team.employeeId)).toBe(true);
+
+    expect((await team.employee.del(`/people/cv-file/${second.file.id}`)).status).toBe(200);
+    expect(data<any>(await team.employee.get(`/people/${team.employeeId}/cv-file`)).file).toBeNull();
+  });
+
+  it('refused: a colleague reading a CV, a photograph as a CV, and the general attachment routes', async () => {
+    const pdf = Buffer.from('%PDF-1.7\nmine\n%%EOF\n');
+    const mine = data<any>(await team.manager.upload('/people/cv-file', pdf, 'manager-cv.pdf'));
+    // An employee does not manage people: somebody else's CV does not open for them.
+    expect((await team.employee.get(`/people/${team.managerId}/cv-file`)).status).toBe(403);
+    expect((await team.employee.get(`/people/${team.managerId}/cv-file/${mine.file.id}`)).status).toBe(403);
+    // A JPEG is not a CV.
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+    expect((await team.employee.upload('/people/cv-file', jpeg, 'face.jpg')).status).toBe(400);
+    // The general routes act as if the file were not there.
+    expect((await team.employee.get(`/attachments/${mine.file.id}/file`)).status).toBe(404);
+    expect((await team.employee.get(`/attachments?ownerType=person_cv&ownerId=${team.managerId}`)).status).toBe(403);
+    expect((await team.owner.del(`/attachments/${mine.file.id}`)).status).toBe(404);
+    await team.manager.del(`/people/cv-file/${mine.file.id}`);
+  });
+});
+
+describe('M10 Сарын тайланг илгээх (the monthly report sent to managers)', () => {
+  it('main: early in a month each manager gets last month’s figures once, with a link to the report; an employee does not', async () => {
+    const { MonthReportMailService } = await import('../../src/operations/month-report-mail.service');
+    const mail = app.get(MonthReportMailService);
+    expect(await mail.send('2027-01-02')).toBeGreaterThanOrEqual(2);
+    await mail.send('2027-01-03');
+
+    const forManager = data<any[]>(await team.manager.get('/notifications')).filter((n) => n.titleKey === 'raised.monthReport');
+    expect(forManager).toHaveLength(1);
+    expect(forManager[0]).toMatchObject({ link: '/reports?month=2026-12', titleParams: expect.objectContaining({ month: '2026-12' }) });
+    expect(data<any[]>(await team.employee.get('/notifications')).some((n) => n.titleKey === 'raised.monthReport')).toBe(false);
+  });
+
+  it('alternative: past the first days of the month nothing goes out', async () => {
+    const { MonthReportMailService } = await import('../../src/operations/month-report-mail.service');
+    expect(await app.get(MonthReportMailService).send('2027-01-20')).toBe(0);
+  });
+});
+
+describe('M14 Чиглэлийг KPI-тай холбох (a directive measured by a KPI)', () => {
+  it('main: the boss ties an M&E indicator to a directive and both sides read where it stands', async () => {
+    const indicator = data(
+      await team.owner.post('/monitoring/indicators', { name: 'Scrap rate KPI', unit: '%', direction: 'lower', source: 'manual', targetPeriod: '2027-06', targetValue: 2 }),
+    );
+    await team.owner.put(`/monitoring/indicators/${indicator.id}/values/${today().slice(0, 7)}`, { value: 3.5 });
+    const directive = data(await team.owner.post('/directives', { title: 'Cut scrap KPI', assigneeId: team.managerId }));
+
+    expect(data<any[]>(await team.manager.get('/directives/indicators')).some((choice) => choice.id === indicator.id)).toBe(true);
+    // The manager cannot tie one before accepting; the boss can from the start.
+    expect((await team.manager.put(`/directives/${directive.id}/indicators/${indicator.id}`, { linked: true })).status).toBe(409);
+    const tied = data(await team.owner.put(`/directives/${directive.id}/indicators/${indicator.id}`, { linked: true }));
+    expect(tied.indicators).toEqual([
+      expect.objectContaining({ id: indicator.id, name: 'Scrap rate KPI', unit: '%', targetValue: 2, latest: { period: today().slice(0, 7), value: 3.5 } }),
+    ]);
+    expect(tied.indicators[0].status).not.toBe('no_data');
+
+    const managerList = data<any[]>(await team.manager.get('/directives')).find((row) => row.id === directive.id);
+    expect(managerList.indicators[0].name).toBe('Scrap rate KPI');
+
+    const untied = data(await team.owner.put(`/directives/${directive.id}/indicators/${indicator.id}`, { linked: false }));
+    expect(untied.indicators).toEqual([]);
+  });
+
+  it('refused: an employee, a KPI of nobody’s framework', async () => {
+    const directive = data(await team.owner.post('/directives', { title: 'Refusals KPI', assigneeId: team.managerId }));
+    expect((await team.employee.get('/directives/indicators')).status).toBe(403);
+    const missing = '00000000-0000-4000-8000-000000000000';
+    expect((await team.owner.put(`/directives/${directive.id}/indicators/${missing}`, { linked: true })).status).toBe(404);
+  });
+});
+
+describe('M13 Бүтцийн ноорог батлуулах (a map draft sent for approval)', () => {
+  it('main: a manager drafts a move, an administrator approves it and the person is moved', async () => {
+    const department = data(await team.owner.post('/departments', { name: 'Packing OC' }));
+    const sent = data(
+      await team.manager.post('/requests', { type: 'org_change', moves: [{ userId: team.employeeId, departmentId: department.id }], reason: 'Peak season' }),
+    );
+    expect(sent).toMatchObject({ type: 'org_change', status: 'submitted', approverId: team.ownerId });
+    expect(sent.subject).toMatch(/^1 move: /);
+    // Nothing moved yet.
+    const before = data<any[]>(await team.owner.get('/people/cards')).find((card) => card.userId === team.employeeId);
+    expect(before.department?.name).not.toBe('Packing OC');
+
+    expect(data(await team.owner.post(`/requests/${sent.id}/approve`)).status).toBe('approved');
+    const after = data<any[]>(await team.owner.get('/people/cards')).find((card) => card.userId === team.employeeId);
+    expect(after.department.name).toBe('Packing OC');
+    // Put back with the manager, as the later tests expect.
+    const quality = before.department?.id ?? null;
+    await team.owner.patch(`/org/people/${team.employeeId}`, { departmentId: quality });
+  });
+
+  it('refused: an employee drafting, a person of another organisation, an empty draft', async () => {
+    expect((await team.employee.post('/requests', { type: 'org_change', moves: [{ userId: team.employeeId }] })).status).toBe(403);
+    const stranger = '00000000-0000-4000-8000-000000000001';
+    expect((await team.manager.post('/requests', { type: 'org_change', moves: [{ userId: stranger }] })).status).toBe(400);
+    expect((await team.manager.post('/requests', { type: 'org_change', moves: [] })).status).toBe(400);
+  });
+});
+
+describe('M5/M7 Олон шаттай батлалт (a request decided in two steps)', () => {
+  // Earlier tests leave the employee wherever they last moved them: put them under the manager for these, and back after.
+  let employeeDepartment: string | null = null;
+  beforeAll(async () => {
+    const cards = data<any[]>(await team.owner.get('/people/cards'));
+    employeeDepartment = cards.find((c) => c.userId === team.employeeId)?.department?.id ?? null;
+    const managers = cards.find((c) => c.userId === team.managerId)?.department?.id;
+    await team.owner.patch(`/org/people/${team.employeeId}`, { departmentId: managers });
+  });
+  afterAll(async () => {
+    // Leave the organisation as the other tests expect: one step, the default matrix, the employee where they were.
+    await team.owner.put('/requests/steps', {});
+    await team.owner.put('/requests/matrix', { skill: 'own_department_manager' });
+    await team.owner.patch(`/org/people/${team.employeeId}`, { departmentId: employeeDepartment });
+  });
+
+  it('main: the manager recommends, then an administrator decides; only then does the change happen', async () => {
+    await team.owner.put('/requests/matrix', { skill: 'organization_admin' });
+    expect(data<any>(await team.owner.put('/requests/steps', { skill: 'own_department_manager', promotion: 'nobody' }))).toMatchObject({
+      skill: 'own_department_manager',
+      promotion: null,
+    });
+
+    const asked = data<any>(await team.employee.post('/requests', { type: 'skill', name: 'Rigging M5', level: 2 }));
+    expect(asked).toMatchObject({ approverId: team.managerId, stage: 0, chain: ['own_department_manager', 'organization_admin'] });
+    // Not yet the administrator's to decide.
+    expect(data<any>(await team.owner.get('/requests')).toMe.some((r: any) => r.id === asked.id)).toBe(false);
+
+    const passed = data<any>(await team.manager.post(`/requests/${asked.id}/approve`, { note: 'Ready for it' }));
+    expect(passed).toMatchObject({ status: 'submitted', stage: 1, approverId: team.ownerId });
+    expect(passed.trail).toEqual([expect.objectContaining({ approverId: team.managerId, note: 'Ready for it' })]);
+    // The skill is not on the profile until the last step.
+    const before = data<any[]>(await team.manager.get('/people/cards')).find((c) => c.userId === team.employeeId);
+    expect((before.skills ?? []).some((k: any) => k.name === 'Rigging M5')).toBe(false);
+    // The manager cannot decide it again.
+    expect((await team.manager.post(`/requests/${asked.id}/approve`)).status).toBe(404);
+
+    const done = data<any>(await team.owner.post(`/requests/${asked.id}/approve`));
+    expect(done).toMatchObject({ status: 'approved', decidedBy: team.ownerId });
+    expect(done.trail.map((step: any) => step.approverId)).toEqual([team.managerId, team.ownerId]);
+    const after = data<any[]>(await team.manager.get('/people/cards')).find((c) => c.userId === team.employeeId);
+    expect((after.skills ?? []).some((k: any) => k.name === 'Rigging M5')).toBe(true);
+  });
+
+  it('alternative: returned at the first step, it never reaches the second; an employee cannot set the steps', async () => {
+    const asked = data<any>(await team.employee.post('/requests', { type: 'skill', name: 'Rigging M5b', level: 3 }));
+    const returned = data<any>(await team.manager.post(`/requests/${asked.id}/return`, { note: 'Not yet, train first' }));
+    expect(returned).toMatchObject({ status: 'returned', stage: 0 });
+    expect(data<any>(await team.owner.get('/requests')).toMe.some((r: any) => r.id === asked.id)).toBe(false);
+    expect((await team.employee.put('/requests/steps', { skill: null })).status).toBe(403);
+  });
+});
+
+describe('M5 Ажлын байрны тодорхойлолтын загвар (the job description template)', () => {
+  afterAll(async () => {
+    await team.owner.put('/skills/description-template', { sections: [] });
+  });
+
+  it('main: the organisation sets the headings; each position says which its description lacks', async () => {
+    const saved = data<any>(await team.owner.put('/skills/description-template', { sections: [' Purpose ', 'Main duties', 'purpose'] }));
+    expect(saved).toEqual({ sections: ['Purpose', 'Main duties'] });
+    await team.owner.put('/skills/positions', { position: 'Welder M5T', description: 'Purpose: weld frames' });
+    const positions = data<any[]>(await team.manager.get('/skills/positions'));
+    expect(positions.find((p) => p.position === 'Welder M5T').missingSections).toEqual(['Main duties']);
+    expect(data<any>(await team.employee.get('/skills/description-template')).sections).toEqual(['Purpose', 'Main duties']);
+  });
+
+  it('refused: a manager changing the template', async () => {
+    expect((await team.manager.put('/skills/description-template', { sections: ['Mine'] })).status).toBe(403);
   });
 });

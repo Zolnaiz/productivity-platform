@@ -19,22 +19,42 @@ export const WIDGETS = [
 
 export type WidgetId = (typeof WIDGETS)[number];
 
+/** How many of three columns a widget spans on a wide screen (the server's WIDGET_SIZES); full width by default. */
+export const WIDGET_SIZES = [1, 2, 3] as const;
+export type WidgetSize = (typeof WIDGET_SIZES)[number];
+export const FULL_WIDTH: WidgetSize = 3;
+
 export interface WidgetPlace {
   id: WidgetId;
   hidden: boolean;
+  /** Missing in a layout saved before widths existed: read as full width. */
+  size?: WidgetSize;
 }
 
-export const defaultLayout = (): WidgetPlace[] => WIDGETS.map((id) => ({ id, hidden: false }));
+const sizeOf = (value: unknown): WidgetSize => (WIDGET_SIZES.includes(value as WidgetSize) ? (value as WidgetSize) : FULL_WIDTH);
+
+export const defaultLayout = (): WidgetPlace[] => WIDGETS.map((id) => ({ id, hidden: false, size: FULL_WIDTH }));
 
 /** Every known widget once: the saved places first, the rest after in the page's order (as the server does). */
-export const completeLayout = (saved: Array<{ id: string; hidden?: boolean }> | null | undefined): WidgetPlace[] => {
+export const completeLayout = (saved: Array<{ id: string; hidden?: boolean; size?: number }> | null | undefined): WidgetPlace[] => {
   const placed: WidgetPlace[] = [];
   for (const row of saved ?? []) {
     const id = row?.id as WidgetId;
-    if (WIDGETS.includes(id) && !placed.some((place) => place.id === id)) placed.push({ id, hidden: row.hidden === true });
+    if (WIDGETS.includes(id) && !placed.some((place) => place.id === id)) placed.push({ id, hidden: row.hidden === true, size: sizeOf(row.size) });
   }
-  return [...placed, ...WIDGETS.filter((id) => !placed.some((place) => place.id === id)).map((id) => ({ id, hidden: false }))];
+  const rest = WIDGETS.filter((id) => !placed.some((place) => place.id === id)).map((id) => ({ id, hidden: false, size: FULL_WIDTH }));
+  return [...placed, ...rest];
 };
+
+/** The grid classes for a width: stacked on a phone, its share of three columns from a large screen up. */
+export const SPAN_CLASS: Record<WidgetSize, string> = { 1: 'lg:col-span-1', 2: 'lg:col-span-2', 3: 'lg:col-span-3' };
+
+/** The width a widget is drawn at. */
+export const widthOf = (layout: WidgetPlace[], id: WidgetId): WidgetSize => sizeOf(layout.find((place) => place.id === id)?.size);
+
+/** Sets how many columns one widget spans. */
+export const resizeWidget = (layout: WidgetPlace[], id: WidgetId, size: WidgetSize): WidgetPlace[] =>
+  layout.map((place) => (place.id === id ? { ...place, size } : place));
 
 /**
  * The widgets to draw, in order: shown ones this person can have. Which they can have depends on the role (the

@@ -24,7 +24,11 @@ void main() {
         return jsonReply(envelope({}));
       }
       final waiting = [
-        {'id': 'r1', 'type': 'skill', 'status': 'submitted', 'subject': 'Welding 4/5', 'reason': 'Certificate'},
+        {
+          'id': 'r1', 'type': 'skill', 'status': 'submitted', 'subject': 'Welding 4/5', 'reason': 'Certificate',
+          // Decided in two steps; this is the first, a recommendation.
+          'chain': ['own_department_manager', 'organization_admin'], 'stage': 0,
+        },
         {'id': 'r2', 'type': 'cross_unit_task', 'status': 'submitted', 'subject': 'Calibrate the scale', 'reason': ''},
       ].where((row) => !decided.any((path) => path.contains('/${row['id']}/'))).toList();
       return jsonReply(envelope({'mine': [], 'toMe': waiting, 'waitingForMe': waiting.length}));
@@ -33,6 +37,8 @@ void main() {
     await tester.pumpWidget(host(RequestsScreen(api: api)));
     await settleUntil(tester, () => find.text('Welding 4/5').evaluate().isNotEmpty);
     expect(find.text('Work for your department'), findsOneWidget);
+    expect(find.text('Step 1 of 2: your recommendation passes it on'), findsOneWidget);
+    expect(find.byKey(const Key('step-r2')), findsNothing);
 
     await tester.tap(find.byKey(const Key('approve-r1')));
     await settleUntil(tester, () => find.text('Welding 4/5').evaluate().isEmpty);

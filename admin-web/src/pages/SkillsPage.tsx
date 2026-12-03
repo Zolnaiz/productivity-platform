@@ -47,6 +47,12 @@ const SkillsPage: React.FC = () => {
   const [found, setFound] = useState<Array<{ userId: string; level: number }> | null>(null);
   const [levels, setLevels] = useState<LevelStandard[]>([]);
   const canGrade = hasPermission('people:update');
+  // The job description template (M5): the organisation's headings, or this page's default until it sets its own.
+  const [sections, setSections] = useState<string[]>([]);
+  const [templateText, setTemplateText] = useState<string | null>(null);
+  const defaultSections = t('skills.jobDescription.defaultSections').split('|');
+  const templateSections = sections.length ? sections : defaultSections;
+  const draftDescription = () => templateSections.map((heading) => `${heading}:\n`).join('\n');
 
   const fail = useCallback((failure: unknown) => setError(apiErrorMessage(failure, t)), [t]);
 
@@ -56,6 +62,7 @@ const SkillsPage: React.FC = () => {
     skillsService.gaps().then(setGaps).catch(() => setGaps({ people: [], needs: [] }));
     peopleService.getMembers().then(setMembers).catch(() => undefined);
     skillsService.levels().then(setLevels).catch(() => undefined);
+    skillsService.descriptionTemplate().then((template) => setSections(template.sections)).catch(() => undefined);
   }, [fail]);
 
   const nameOf = (id: string) => {
@@ -82,6 +89,8 @@ const SkillsPage: React.FC = () => {
           minQLevel: position.minQLevel ?? null,
           minYears: position.minYears ?? null,
           minRating: position.minRating ?? null,
+          requiredCertificates: (position.requiredCertificates ?? []).map((name) => name.trim()).filter(Boolean),
+          requiredTrainings: (position.requiredTrainings ?? []).map((name) => name.trim()).filter(Boolean),
         }),
       (rows) => {
         setPositions(rows);
@@ -175,13 +184,43 @@ const SkillsPage: React.FC = () => {
                   <div className="font-medium text-gray-900 dark:text-white">{row.position}</div>
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     <Input label={t('skills.jobFamily')} value={editing.jobFamily ?? ''} onChange={(e) => setEditing({ ...editing, jobFamily: e.target.value })} />
-                    <Input label={t('skills.description')} value={editing.description ?? ''} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
                   </div>
+                  {/* The description, written under the template's headings; an empty one can start from them. */}
+                  <label className="mt-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {t('skills.description')}
+                    <textarea
+                      className="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm dark:border-gray-600 dark:bg-gray-800"
+                      rows={6}
+                      value={editing.description ?? ''}
+                      onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+                    />
+                  </label>
+                  {!(editing.description ?? '').trim() && (
+                    <Button type="button" size="sm" variant="outline" onClick={() => setEditing({ ...editing, description: draftDescription() })}>
+                      {t('skills.jobDescription.start')}
+                    </Button>
+                  )}
                   {/* What a promotion into this position asks besides skills (M7). */}
                   <div className="mt-2 grid gap-2 sm:grid-cols-3">
                     <Input label={t('skills.minQLevel')} type="number" min={1} max={5} value={editing.minQLevel ?? ''} onChange={(e) => setEditing({ ...editing, minQLevel: e.target.value === '' ? null : Number(e.target.value) })} />
                     <Input label={t('skills.minYears')} type="number" min={0} max={50} value={editing.minYears ?? ''} onChange={(e) => setEditing({ ...editing, minYears: e.target.value === '' ? null : Number(e.target.value) })} />
                     <Input label={t('skills.minRating')} type="number" min={1} max={5} value={editing.minRating ?? ''} onChange={(e) => setEditing({ ...editing, minRating: e.target.value === '' ? null : Number(e.target.value) })} />
+                  </div>
+                  {/* Certificates the promotion asks for, by name, comma separated; matched to people's certificates. */}
+                  <div className="mt-2">
+                    <Input
+                      label={t('skills.requiredCertificates')}
+                      value={(editing.requiredCertificates ?? []).join(', ')}
+                      onChange={(e) => setEditing({ ...editing, requiredCertificates: e.target.value.split(',').map((name) => name.trimStart()) })}
+                    />
+                  </div>
+                  {/* Trainings the promotion asks for, finished and verified; matched to people's formal development goals. */}
+                  <div className="mt-2">
+                    <Input
+                      label={t('skills.requiredTrainings')}
+                      value={(editing.requiredTrainings ?? []).join(', ')}
+                      onChange={(e) => setEditing({ ...editing, requiredTrainings: e.target.value.split(',').map((name) => name.trimStart()) })}
+                    />
                   </div>
                   {editing.requirements.map((requirement, index) => (
                     <div key={index} className="mt-2 flex items-center gap-2">
@@ -219,7 +258,10 @@ const SkillsPage: React.FC = () => {
                       {row.gradeBand && <span className="ml-2 rounded bg-indigo-50 px-1.5 py-0.5 text-xs text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200">{row.gradeBand}</span>}
                       {row.jobFamily && <span className="ml-2 text-xs font-normal text-gray-600 dark:text-gray-400">{row.jobFamily}</span>}
                     </div>
-                    {row.description && <p className="text-sm text-gray-700 dark:text-gray-300">{row.description}</p>}
+                    {row.description && <p className="whitespace-pre-line text-sm text-gray-700 dark:text-gray-300">{row.description}</p>}
+                    {sections.length > 0 && !!row.missingSections?.length && (
+                      <p className="text-xs text-amber-800 dark:text-amber-300">{t('skills.jobDescription.missing', { list: row.missingSections.join(', ') })}</p>
+                    )}
                     <div className="text-sm text-gray-700 dark:text-gray-300">
                       {row.requirements.length ? row.requirements.map((r) => `${r.name} ${r.level}/5`).join(' · ') : t('skills.noRequirements')}
                     </div>
@@ -228,7 +270,8 @@ const SkillsPage: React.FC = () => {
                     )}
                   </div>
                   {canEdit && (
-                    <Button type="button" size="sm" variant="outline" onClick={() => setEditing({ position: row.position, requirements: row.requirements.map((r) => ({ ...r })) })}>
+                    // Everything the position has, so saving keeps what was not changed (family, description, limits).
+                    <Button type="button" size="sm" variant="outline" onClick={() => setEditing({ ...row, requirements: row.requirements.map((r) => ({ ...r })) })}>
                       {t('skills.edit')}
                     </Button>
                   )}
@@ -237,6 +280,37 @@ const SkillsPage: React.FC = () => {
             )}
             {!positions.length && <li className="text-sm text-gray-600 dark:text-gray-400">{t('skills.noPositions')}</li>}
           </ul>
+          {canEdit && (
+            <section className="mt-6 border-t border-gray-200 pt-4 dark:border-gray-700" data-testid="description-template">
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('skills.jobDescription.title')}</h3>
+              <p className="text-xs text-gray-600 dark:text-gray-400">{t('skills.jobDescription.hint')}</p>
+              <textarea
+                className="mt-2 w-full max-w-md rounded-md border border-gray-300 p-2 text-sm dark:border-gray-600 dark:bg-gray-800"
+                rows={6}
+                aria-label={t('skills.jobDescription.title')}
+                value={templateText ?? templateSections.join('\n')}
+                onChange={(e) => setTemplateText(e.target.value)}
+              />
+              <div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() =>
+                    run(
+                      () => skillsService.setDescriptionTemplate((templateText ?? templateSections.join('\n')).split('\n')),
+                      (saved) => {
+                        setSections(saved.sections);
+                        setTemplateText(null);
+                        skillsService.positions().then(setPositions).catch(fail);
+                      },
+                    )
+                  }
+                >
+                  {t('skills.jobDescription.save')}
+                </Button>
+              </div>
+            </section>
+          )}
         </Card>
       )}
 

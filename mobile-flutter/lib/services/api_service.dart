@@ -668,6 +668,57 @@ class ApiService {
     return _lines((response.data as Map)['moves']);
   }
 
+  /// Where a person has worked (backend operations/assignment-history.ts): `{periods: {position, department, team}}`,
+  /// each a list of `{label, from, to, reason}`, newest first. One's own, or anybody's for people:update.
+  Future<Map<String, dynamic>> getAssignmentHistory(String userId) async {
+    final response = await _dio.get('/people/$userId/history');
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
+  /// My CV file (M4, backend operations/cv-file.service.ts): `{file: {id, fileName, mimeType, sizeBytes, createdAt}
+  /// | null, canChange}`. Personal data: only I and those who manage people may see it.
+  Future<Map<String, dynamic>> getMyCvFile() async {
+    final me = await getCurrentUser();
+    final id = '${(me['data'] is Map ? me['data'] as Map : me)['id']}';
+    final response = await _dio.get('/people/$id/cv-file');
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
+  /// Adds my CV file (PDF or Word), replacing the one before; answers as [getMyCvFile]. The server decides what the
+  /// bytes are from the bytes and refuses anything else (UNSUPPORTED_FILE_TYPE).
+  Future<Map<String, dynamic>> uploadCvFile(List<int> bytes, String fileName) async {
+    final form = FormData.fromMap({'file': MultipartFile.fromBytes(bytes, filename: fileName)});
+    final response = await _dio.post('/people/cv-file', data: form);
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
+  /// My CV file's bytes, to open on the phone (GET /people/:me/cv-file/:id).
+  Future<Uint8List> downloadMyCvFile(String id) async {
+    final me = await getCurrentUser();
+    final userId = '${(me['data'] is Map ? me['data'] as Map : me)['id']}';
+    final response = await _dio.get<List<int>>('/people/$userId/cv-file/$id',
+        options: Options(responseType: ResponseType.bytes));
+    return Uint8List.fromList(response.data ?? const []);
+  }
+
+  /// Removes my CV file; answers as [getMyCvFile].
+  Future<Map<String, dynamic>> removeCvFile(String id) async {
+    final response = await _dio.delete('/people/cv-file/$id');
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
+  /// My certificates (M4), each `{name, issuer, expiresOn, status}` with status valid, expiring, expired or
+  /// permanent: read from my own card among the people's cards (backend operations/people.service.ts).
+  Future<List<Map<String, dynamic>>> getMyCertificates() async {
+    final me = await getCurrentUser();
+    final id = '${(me['data'] is Map ? me['data'] as Map : me)['id']}';
+    final response = await _dio.get('/people/cards');
+    final cards = (response.data as List).whereType<Map>().map((card) => card.cast<String, dynamic>());
+    final mine = cards.where((card) => card['userId'] == id).toList();
+    if (mine.isEmpty) return const [];
+    return ((mine.first['certificates'] as List?) ?? const []).whereType<Map>().map((row) => row.cast<String, dynamic>()).toList();
+  }
+
   /// Monitoring and evaluation (backend operations/me.controller.ts, reports:close): pillars, indicators with their
   /// series and readings `{latest, change, expected, atTarget, status}`, and the composite index.
   Future<Map<String, dynamic>> getMonitoring() async {
@@ -684,6 +735,12 @@ class ApiService {
   /// One department's output for a month (YYYY-MM), in tögrög; typing it again replaces it.
   Future<void> saveDepartmentOutput(String departmentId, String period, double output) async {
     await _dio.put('/monitoring/outputs/$departmentId/$period', data: {'output': output});
+  }
+
+  /// A typed indicator's value for a month (YYYY-MM); typing it again replaces it. Only an indicator with source
+  /// `manual` takes one - the others are counted from the records (backend operations/me.service.ts saveValue).
+  Future<void> saveIndicatorValue(String indicatorId, String period, double value) async {
+    await _dio.put('/monitoring/indicators/$indicatorId/values/$period', data: {'value': value});
   }
 
   /// My personal notes (backend operations/notes.controller.ts): [{id, title, content, tag, pinned, remindOn, taskId}].

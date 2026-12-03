@@ -11,8 +11,8 @@ describe('dashboard layout', () => {
   it('keeps the chosen order and what is hidden, and puts the rest after it', () => {
     const layout = cleanLayout([{ id: 'actionCenter' }, { id: 'quickActions', hidden: true }]);
     expect(layout.slice(0, 2)).toEqual([
-      { id: 'actionCenter', hidden: false },
-      { id: 'quickActions', hidden: true },
+      { id: 'actionCenter', hidden: false, size: 3 },
+      { id: 'quickActions', hidden: true, size: 3 },
     ]);
     expect(layout.map((w) => w.id).sort()).toEqual([...WIDGETS].sort());
     expect(layout.slice(2).every((w) => !w.hidden)).toBe(true);
@@ -20,8 +20,14 @@ describe('dashboard layout', () => {
 
   it('drops unknown widgets and repeats, and anything that is not a true hidden', () => {
     const layout = cleanLayout([{ id: 'salary' }, { id: 'myDay', hidden: 'yes' }, { id: 'myDay', hidden: true }, 'recent', 7, null]);
-    expect(layout[0]).toEqual({ id: 'myDay', hidden: false });
-    expect(layout[1]).toEqual({ id: 'recent', hidden: false });
+    expect(layout[0]).toEqual({ id: 'myDay', hidden: false, size: 3 });
+    expect(layout[1]).toEqual({ id: 'recent', hidden: false, size: 3 });
     expect(layout).toHaveLength(WIDGETS.length);
+  });
+
+  it('keeps a width of one, two or three columns, and makes anything else full width', () => {
+    const layout = cleanLayout([{ id: 'myDay', size: 1 }, { id: 'recent', size: 2 }, { id: 'figures', size: 4 }, { id: 'setup', size: '1' }]);
+    expect(layout.slice(0, 4).map((w) => w.size)).toEqual([1, 2, 3, 3]);
+    expect(defaultLayout().every((w) => w.size === 3)).toBe(true);
   });
 });

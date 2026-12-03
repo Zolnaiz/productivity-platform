@@ -11,6 +11,8 @@ const career = (ready: boolean, extra: Record<string, unknown> = {}) => ({
   items: [
     { kind: 'skill', name: 'Leading', required: 3, current: ready ? 3 : 1, met: ready },
     { kind: 'q_level', name: '', required: 2, current: 2, met: true },
+    { kind: 'certificate', name: 'Crane', required: 1, current: 0, met: false },
+    { kind: 'training', name: 'Rigging course', required: 1, current: 1, met: true },
   ],
   ...extra,
 });
@@ -22,6 +24,8 @@ describe('CareerPanel', () => {
     render(<CareerPanel positions={positions} />);
     expect(await screen.findByText('Leading: 1 of 3')).toBeTruthy();
     expect(screen.getByText('Level Q2, needs Q2')).toBeTruthy();
+    expect(screen.getByText('Certificate in force: Crane')).toBeTruthy();
+    expect(screen.getByText('Training finished and verified: Rigging course')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ask for the promotion' })).toBeNull();
   });
 

@@ -1,5 +1,5 @@
 // Career (career.ts): the checklist against a target position, and when a promotion request may be sent.
-import { careerChecklist, cleanCareerLimits, readyToApply, yearsBetween } from './career';
+import { careerChecklist, cleanCareerLimits, cleanRequiredCertificates, MAX_REQUIRED_CERTIFICATES, readyToApply, yearsBetween } from './career';
 
 describe('career', () => {
   const target = {
@@ -27,6 +27,50 @@ describe('career', () => {
     expect(readyToApply(careerChecklist({ requirements: [] }, { skills: [], years: 0 }))).toBe(false);
     // No review yet: a rating requirement is not met.
     expect(careerChecklist({ requirements: [], minRating: 3 }, { skills: [], years: 0, lastRating: null })[0].met).toBe(false);
+  });
+
+  it('asks for certificates by name, held and not ended; one ending soon still counts', () => {
+    const wanted = { requirements: [], requiredCertificates: ['Forklift', 'First aid', 'Crane'] };
+    const items = careerChecklist(wanted, {
+      skills: [],
+      years: 0,
+      today: '2026-12-02',
+      certificates: [
+        { name: 'forklift ', expiresOn: '2026-12-20' },
+        { name: 'First aid', expiresOn: '2026-05-01' },
+      ],
+    });
+    expect(items).toEqual([
+      { kind: 'certificate', name: 'Forklift', required: 1, current: 1, met: true },
+      { kind: 'certificate', name: 'First aid', required: 1, current: 0, met: false },
+      { kind: 'certificate', name: 'Crane', required: 1, current: 0, met: false },
+    ]);
+    // A certificate without an end date always holds.
+    const lasting = careerChecklist({ requirements: [], requiredCertificates: ['Crane'] }, { skills: [], years: 0, certificates: [{ name: 'Crane', expiresOn: null }] });
+    expect(readyToApply(lasting)).toBe(true);
+  });
+
+  it('asks for trainings finished and verified, by what was done or the skill trained', () => {
+    const wanted = { requirements: [], requiredTrainings: ['Crane course', 'Rigging', 'First aid'] };
+    const goals = [
+      { kind: 'formal', status: 'done', verifiedAt: '2026-11-01', action: 'crane course', skill: 'Lifting' },
+      { kind: 'formal', status: 'done', verifiedAt: '2026-11-02', action: 'Week at the depot', skill: 'Rigging' },
+      // Not verified, not finished, or not a training: none counts.
+      { kind: 'formal', status: 'done', verifiedAt: null, action: 'First aid', skill: '' },
+      { kind: 'formal', status: 'in_progress', verifiedAt: '2026-11-03', action: 'First aid', skill: '' },
+      { kind: 'experience', status: 'done', verifiedAt: '2026-11-03', action: 'First aid', skill: '' },
+    ];
+    expect(careerChecklist(wanted, { skills: [], years: 0, goals }).map((item) => [item.kind, item.name, item.met])).toEqual([
+      ['training', 'Crane course', true],
+      ['training', 'Rigging', true],
+      ['training', 'First aid', false],
+    ]);
+  });
+
+  it('stores the certificates asked for once each, trimmed, and only so many', () => {
+    expect(cleanRequiredCertificates([' Forklift ', 'forklift', '', 7, 'Crane'])).toEqual(['Forklift', 'Crane']);
+    expect(cleanRequiredCertificates('Forklift')).toEqual([]);
+    expect(cleanRequiredCertificates(Array.from({ length: 15 }, (_, n) => `C${n}`))).toHaveLength(MAX_REQUIRED_CERTIFICATES);
   });
 
   it('counts whole years, and keeps limits in range', () => {

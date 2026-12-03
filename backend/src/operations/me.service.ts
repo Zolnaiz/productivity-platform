@@ -57,6 +57,18 @@ const fromReport: Partial<Record<IndicatorSource, (report: MonthlyReport) => num
   hours: (report) => (report.totals.totalHours > 0 ? Math.round(report.totals.totalHours * 10) / 10 : null),
 };
 
+/** One indicator as another module shows it (MeService.readings). */
+export interface IndicatorSummary {
+  id: string;
+  name: string;
+  unit: string;
+  direction: string;
+  targetValue: number | null;
+  targetPeriod: string | null;
+  latest: Point | null;
+  status: string;
+}
+
 @Injectable()
 export class MeService {
   constructor(
@@ -278,6 +290,47 @@ export class MeService {
       indicators: items.map(({ indicator, series: points }) => ({ ...indicator, series: points, reading: readIndicator(indicator, points) })),
       composite: compositeSeries(items, months),
     };
+  }
+
+  /**
+   * The organisation's indicators as a short list to choose from (directives, M14): no series, nothing computed.
+   */
+  async choices(user: CurrentUser) {
+    const organizationId = this.organizationOf(user);
+    const rows = await this.indicators.find({ where: { organizationId }, order: { name: 'ASC' } });
+    return rows.map((row) => ({ id: row.id, name: row.name, unit: row.unit }));
+  }
+
+  /**
+   * Where each of the given indicators stands now - latest measured month, target and status - as the framework
+   * would read it, for a module that refers to them (directives, M14). Unknown ids are left out.
+   */
+  async readings(user: CurrentUser, ids: string[]) {
+    const organizationId = this.organizationOf(user);
+    if (!ids.length) return new Map<string, IndicatorSummary>();
+    const { month } = await this.context(organizationId);
+    const rows = await this.indicators.find({ where: { organizationId, id: In(ids) } });
+    const months = seriesMonths(month);
+    const series = rows.length ? await this.seriesFor(user, organizationId, rows, months, month) : new Map<string, Point[]>();
+    return new Map<string, IndicatorSummary>(
+      rows.map((row) => {
+        const indicator = this.definition(row);
+        const reading = readIndicator(indicator, series.get(row.id) ?? []);
+        return [
+          row.id,
+          {
+            id: row.id,
+            name: row.name,
+            unit: row.unit,
+            direction: indicator.direction,
+            targetValue: indicator.targetValue ?? null,
+            targetPeriod: indicator.targetPeriod ?? null,
+            latest: reading.latest,
+            status: reading.status,
+          },
+        ];
+      }),
+    );
   }
 
   private async pillarIn(organizationId: string, id: string) {

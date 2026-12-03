@@ -51,6 +51,20 @@ export class ApprovalsController {
     return this.approvals.setMatrix(body ?? {}, req.user);
   }
 
+  @Get('steps')
+  @RequirePermission('requests:use')
+  @ApiOperation({ summary: 'The earlier step (a recommendation) of each kind of request, if any' })
+  steps(@Request() req) {
+    return this.approvals.getSteps(req.user);
+  }
+
+  @Put('steps')
+  @RequirePermission('org:update')
+  @ApiOperation({ summary: 'Set or clear the earlier step of each kind of request' })
+  setSteps(@Body() body: Record<string, unknown>, @Request() req) {
+    return this.approvals.setSteps(body ?? {}, req.user);
+  }
+
   @Post()
   @RequirePermission('requests:use')
   @ApiOperation({ summary: 'Ask for a skill on my profile, or for work past the organisation’s limit' })

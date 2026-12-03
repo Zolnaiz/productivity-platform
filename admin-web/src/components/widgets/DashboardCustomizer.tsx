@@ -1,6 +1,6 @@
 /**
- * "Arrange my home page" (PLAN_V2 M10): the widgets this person can have, each with a show/hide switch and up/down
- * buttons. Nothing changes on the page until Save; Default puts back the page's own order. The page passes which
+ * "Arrange my home page" (PLAN_V2 M10): the widgets this person can have, each with a show/hide switch, up/down
+ * buttons and a width (a third, two thirds or the full row of a wide screen). Nothing changes on the page until Save; Default puts back the page's own order. The page passes which
  * widgets the person can have (dashboardLayout.ts visibleWidgets) and saves through dashboardLayout.service.
  */
 import { useState } from 'react';
@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { apiErrorMessage } from '../../i18n/apiError';
 import Button from '../common/Button';
 import Card from '../common/Card';
-import { defaultLayout, moveWidget, toggleWidget, WidgetId, WidgetPlace } from './dashboardLayout';
+import { defaultLayout, moveWidget, resizeWidget, toggleWidget, WIDGET_SIZES, widthOf, WidgetId, WidgetPlace, WidgetSize } from './dashboardLayout';
 
 interface Props {
   layout: WidgetPlace[];
@@ -48,7 +48,19 @@ const DashboardCustomizer = ({ layout, available, onSave, onClose }: Props) => {
                 <input type="checkbox" checked={!place.hidden} onChange={() => setDraft(toggleWidget(draft, place.id))} />
                 {name}
               </label>
-              <span className="flex gap-1">
+              <span className="flex items-center gap-1">
+                <select
+                  className="rounded border border-gray-300 px-1 py-0.5 text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                  aria-label={t('dashboard.arrange.size', { name })}
+                  value={widthOf(draft, place.id)}
+                  onChange={(event) => setDraft(resizeWidget(draft, place.id, Number(event.target.value) as WidgetSize))}
+                >
+                  {WIDGET_SIZES.map((size) => (
+                    <option key={size} value={size}>
+                      {t(`dashboard.arrange.sizes.${size}`)}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
                   className="rounded border border-gray-300 px-2 py-0.5 text-gray-700 disabled:opacity-40 dark:border-gray-600 dark:text-gray-300"

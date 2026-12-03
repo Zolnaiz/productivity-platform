@@ -29,6 +29,7 @@ import { DirectivesService } from './directives.service';
 import { OperationsAuthGuard } from './guards/operations-auth.guard';
 import { OrgService } from './org.service';
 import { PeopleService, ProfileInput } from './people.service';
+import { AssignmentHistoryService } from './assignment-history.service';
 
 const uuid = new ParseUUIDPipe();
 
@@ -41,6 +42,7 @@ export class PeopleController {
     private readonly people: PeopleService,
     private readonly org: OrgService,
     private readonly directives: DirectivesService,
+    private readonly assignmentHistory: AssignmentHistoryService,
   ) {}
 
   @Get('people/cards')
@@ -48,6 +50,13 @@ export class PeopleController {
   @ApiOperation({ summary: "Every member's card: level, skills, workload and feeling as the viewer may see them" })
   cards(@Request() req) {
     return this.people.cards(req.user);
+  }
+
+  @Get('people/:userId/history')
+  @RequirePermission('people:read')
+  @ApiOperation({ summary: "Where a person has worked: positions, departments and teams over time (own, or people:update)" })
+  history(@Param('userId', uuid) userId: string, @Request() req) {
+    return this.assignmentHistory.forPerson(userId, req.user);
   }
 
   @Patch('people/:userId/profile')
@@ -122,6 +131,23 @@ export class PeopleController {
   @RequirePermission('directives:read')
   listDirectives(@Request() req) {
     return this.directives.list(req.user);
+  }
+
+  @Get('directives/indicators')
+  @RequirePermission('directives:read')
+  directiveIndicators(@Request() req) {
+    return this.directives.indicatorChoices(req.user);
+  }
+
+  @Put('directives/:id/indicators/:indicatorId')
+  @RequirePermission('directives:read')
+  linkIndicator(
+    @Param('id', uuid) id: string,
+    @Param('indicatorId', uuid) indicatorId: string,
+    @Body() body: { linked?: unknown },
+    @Request() req,
+  ) {
+    return this.directives.linkIndicator(id, indicatorId, body?.linked !== false, req.user);
   }
 
   @Post('directives')

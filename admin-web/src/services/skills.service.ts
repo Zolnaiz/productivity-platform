@@ -33,6 +33,12 @@ export interface PositionNeeds {
   minQLevel?: number | null;
   minYears?: number | null;
   minRating?: number | null;
+  /** Certificates a promotion into it asks for, held and not ended (backend career.ts). */
+  requiredCertificates?: string[];
+  /** Trainings a promotion into it asks for, finished and verified (backend career.ts). */
+  requiredTrainings?: string[];
+  /** The headings of the organisation's job description template this description lacks (backend job-description.ts). */
+  missingSections?: string[];
   /** The scored positions of the same family, highest first. */
   family?: Array<{ position: string; gradeScore: number | null; gradeBand: string | null }>;
 }
@@ -83,12 +89,27 @@ export const skillsService = {
   setPosition: (
     position: string,
     requirements: Requirement[],
-    extra: { jobFamily?: string | null; description?: string; minQLevel?: number | null; minYears?: number | null; minRating?: number | null } = {},
+    extra: {
+      jobFamily?: string | null;
+      description?: string;
+      minQLevel?: number | null;
+      minYears?: number | null;
+      minRating?: number | null;
+      requiredCertificates?: string[];
+      requiredTrainings?: string[];
+    } = {},
   ): Promise<PositionNeeds[]> => put<PositionNeeds[]>('/skills/positions', { position, requirements, ...extra }),
 
   /** Proposes a grade; it waits in the approval matrix (backend jobs.ts, approvals.ts job_grade). */
   proposeGrade: (position: string, factors: Record<string, number>): Promise<PositionNeeds[]> =>
     post<PositionNeeds[]>('/skills/positions/grade', { position, factors }),
+
+  /** The organisation's job description headings; empty when it has set none (the page then offers its default). */
+  descriptionTemplate: (): Promise<{ sections: string[] }> =>
+    isDemoMode() ? Promise.resolve({ sections: [] }) : get<{ sections: string[] }>('/skills/description-template'),
+
+  setDescriptionTemplate: (sections: string[]): Promise<{ sections: string[] }> =>
+    put<{ sections: string[] }>('/skills/description-template', { sections }),
 
   levels: (): Promise<LevelStandard[]> => (isDemoMode() ? Promise.resolve(demoLevels) : get<LevelStandard[]>('/skills/levels')),
 

@@ -76,6 +76,14 @@ export class PositionRequirement extends BaseEntity {
   @Column({ name: 'min_rating', type: 'smallint', nullable: true })
   minRating?: number | null;
 
+  /** Names of the certificates a promotion into it asks for, held and not ended (career.ts). */
+  @Column({ name: 'required_certificates', type: 'jsonb', default: [] })
+  requiredCertificates: string[];
+
+  /** Names of the trainings a promotion into it asks for, finished and verified (career.ts). */
+  @Column({ name: 'required_trainings', type: 'jsonb', default: [] })
+  requiredTrainings: string[];
+
   @Column({ name: 'updated_by', nullable: true })
   updatedBy?: string | null;
 }

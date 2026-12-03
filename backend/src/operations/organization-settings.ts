@@ -5,7 +5,7 @@
  * the workspace page saving the month-close day while somebody changed the assignment rule left one of the two
  * changes gone (seen in the live browser run, 11.27). `jsonb_set` changes the one key inside the database, so two
  * changes to different keys never undo each other. Used for the keys the operations module owns: `workload`
- * (workload.service.ts), `approvals` (approvals.service.ts), `people` (org.service.ts), `levels` (skills.service.ts), `pay` (pay.service.ts), `setup` (org-setup.service.ts) and `me` (me.service.ts, the sector for the benchmark).
+ * (workload.service.ts), `approvals` and `approvalSteps` (approvals.service.ts), `people` (org.service.ts), `levels` and `jobDescription` (skills.service.ts), `pay` (pay.service.ts), `setup` (org-setup.service.ts) and `me` (me.service.ts, the sector for the benchmark).
  */
 import { Repository } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
@@ -14,7 +14,7 @@ import { apiError, ErrorCode } from '../shared/errors/api-error';
 export const setOrganizationSetting = async (
   organizations: Repository<Organization>,
   organizationId: string,
-  key: 'workload' | 'approvals' | 'people' | 'levels' | 'pay' | 'setup' | 'me',
+  key: 'workload' | 'approvals' | 'approvalSteps' | 'people' | 'levels' | 'jobDescription' | 'pay' | 'setup' | 'me',
   value: unknown,
 ) => {
   const result = await organizations.query(

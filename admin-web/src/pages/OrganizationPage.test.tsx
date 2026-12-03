@@ -4,7 +4,13 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OrganizationPage from './OrganizationPage';
 
-const org = vi.hoisted(() => ({ map: vi.fn(), removeTeam: vi.fn(), movePerson: vi.fn(), updateProfile: vi.fn() }));
+const org = vi.hoisted(() => ({
+  map: vi.fn(),
+  removeTeam: vi.fn(),
+  movePerson: vi.fn(),
+  updateProfile: vi.fn(),
+  history: vi.fn(),
+}));
 const auth = vi.hoisted(() => ({ permissions: ['org:update', 'people:update'] as string[] }));
 
 vi.mock('../services/org.service', () => ({ orgService: org }));
@@ -67,6 +73,8 @@ describe('OrganizationPage', () => {
   beforeEach(() => {
     Object.values(org).forEach((fn) => fn.mockReset());
     org.map.mockResolvedValue(loaded);
+    // A person's history has its own test (AssignmentHistory.test.tsx); here it is empty.
+    org.history.mockResolvedValue({ userId: '', changes: 0, periods: { position: [], department: [], team: [] } });
     auth.permissions = ['org:update', 'people:update'];
   });
 

@@ -18,7 +18,12 @@ export enum AttachmentOwner {
   IDEA = 'idea',
   /** A task's work documents (deliverables.ts): added and removed only through /tasks/:id/deliverables. */
   WORK_TASK = 'work_task',
+  /** A person's CV file (cv-file.ts): personal data, reached only through /people/.../cv-file, never the general routes. */
+  PERSON_CV = 'person_cv',
 }
+
+/** Owners whose files the general attachment routes neither list, open, add nor remove. */
+export const PRIVATE_OWNERS: readonly AttachmentOwner[] = [AttachmentOwner.PERSON_CV];
 
 /**
  * What the photograph is for.
@@ -34,6 +39,8 @@ export enum AttachmentKind {
   STANDARD = 'standard',
   /** A document or photograph a task produced, kept in versions and reviewed (deliverables.ts). */
   DELIVERABLE = 'deliverable',
+  /** A person's CV (cv-file.ts). */
+  CV = 'cv',
 }
 
 @Entity('attachments')

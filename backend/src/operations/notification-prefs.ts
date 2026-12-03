@@ -30,6 +30,7 @@ export const categoryOf = (sourceType?: string | null, kind?: string | null): No
       return 'directives';
     case 'daily_digest':
     case 'team_digest':
+    case 'month_report':
       return 'digests';
     case 'audit_run':
     case 'red_tag':

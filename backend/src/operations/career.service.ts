@@ -15,10 +15,12 @@ import { User } from '../users/entities/user.entity';
 import { ApprovalsService } from './approvals.service';
 import { careerChecklist, readyToApply, yearsBetween } from './career';
 import { ApprovalRequest } from './entities/approval-request.entity';
+import { DevelopmentGoal } from './entities/development.entity';
 import { PersonProfile } from './entities/people.entity';
 import { PerformanceReview } from './entities/performance.entity';
 import { PositionRequirement } from './entities/skill.entity';
 import { positionKey } from './skills';
+import { AssignmentHistoryService } from './assignment-history.service';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 
@@ -30,8 +32,10 @@ export class CareerService {
     @InjectRepository(PositionRequirement) private readonly positions: Repository<PositionRequirement>,
     @InjectRepository(PerformanceReview) private readonly reviews: Repository<PerformanceReview>,
     @InjectRepository(ApprovalRequest) private readonly requests: Repository<ApprovalRequest>,
+    @InjectRepository(DevelopmentGoal) private readonly goals: Repository<DevelopmentGoal>,
     // approvals.service.ts reaches back here to apply an approved promotion: resolved late.
     @Inject(forwardRef(() => ApprovalsService)) private readonly approvals: ApprovalsService,
+    private readonly history: AssignmentHistoryService,
   ) {}
 
   private me(user: CurrentUser) {
@@ -54,9 +58,11 @@ export class CareerService {
     const target = profile?.targetPosition
       ? await this.positions.findOne({ where: { organizationId: me.organizationId, positionKey: positionKey(profile.targetPosition) } })
       : null;
-    const [lastReview, waiting] = await Promise.all([
+    const [lastReview, waiting, goals] = await Promise.all([
       this.reviews.findOne({ where: { organizationId: me.organizationId, userId: id, stage: 'approved' }, order: { approvedAt: 'DESC' } }),
       this.requests.findOne({ where: { organizationId: me.organizationId, requesterId: id, type: 'promotion', status: 'submitted' } }),
+      // Finished trainings: formal goals done and verified (career.ts trainingsDone picks them).
+      this.goals.find({ where: { organizationId: me.organizationId, userId: id, kind: 'formal', status: 'done' } }),
     ]);
     const today = new Date().toISOString().slice(0, 10);
     const started = profile?.hiredOn ?? new Date(member.createdAt).toISOString().slice(0, 10);
@@ -66,6 +72,9 @@ export class CareerService {
           qLevel: profile?.qLevel ?? null,
           years: yearsBetween(started, today),
           lastRating: lastReview?.finalRating ?? null,
+          certificates: profile?.certificates ?? [],
+          today,
+          goals,
         })
       : [];
     return {
@@ -113,6 +122,7 @@ export class CareerService {
     const member = await this.users.findOne({ where: { id: userId, organizationId: me.organizationId } });
     if (!member) throw apiError(ErrorCode.ResourceNotFound, 'User');
     await this.users.update({ id: member.id }, { position });
+    await this.history.record(me.organizationId, userId, { position: member.position ?? null }, { position }, me.id, 'promotion');
     const profile = await this.profileOf(me.organizationId, userId);
     if (profile) {
       profile.targetPosition = null;

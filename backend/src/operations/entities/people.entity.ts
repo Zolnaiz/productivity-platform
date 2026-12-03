@@ -9,6 +9,7 @@
  */
 import { Column, Entity, Index } from 'typeorm';
 import { BaseEntity } from '../../shared/entities/base.entity';
+import type { Certificate, Cv } from '../credentials';
 
 /** One person's work profile; created the first time anybody writes to it, defaults until then. */
 @Entity('person_profiles')
@@ -65,6 +66,14 @@ export class PersonProfile extends BaseEntity {
   /** When they started, for years of experience; the account's creation when not set. Set by a manager. */
   @Column({ name: 'hired_on', type: 'date', nullable: true })
   hiredOn?: string | null;
+
+  /** Certificates a manager recorded, each with the day it ends if it does (credentials.ts). */
+  @Column({ type: 'jsonb', default: [] })
+  certificates: Certificate[];
+
+  /** The CV the person wrote about themself; none until they do (credentials.ts cleanCv). */
+  @Column({ type: 'jsonb', nullable: true })
+  cv?: Cv | null;
 
   @Column({ name: 'updated_by', nullable: true })
   updatedBy?: string | null;
@@ -135,4 +144,8 @@ export class Directive extends BaseEntity {
   /** The projects it was broken into; its progress is theirs. */
   @Column({ type: 'jsonb', name: 'project_ids', default: [] })
   projectIds: string[];
+
+  /** The M&E indicators (me_indicators) it is measured by: its result, where the projects are its work. */
+  @Column({ type: 'jsonb', name: 'indicator_ids', default: [] })
+  indicatorIds: string[];
 }

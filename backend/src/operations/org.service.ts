@@ -20,6 +20,7 @@ import { WorkTask } from './entities/task.entity';
 import { buildOrgTree, cleanName, PersonSignal } from './org-structure';
 import { setOrganizationSetting } from './organization-settings';
 import { PeopleService } from './people.service';
+import { AssignmentHistoryService } from './assignment-history.service';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 
@@ -35,6 +36,7 @@ export class OrgService {
     @InjectRepository(WorkTask) private readonly tasks: Repository<WorkTask>,
     @InjectRepository(Organization) private readonly organizations: Repository<Organization>,
     private readonly people: PeopleService,
+    private readonly history: AssignmentHistoryService,
   ) {}
 
   private organizationOf(user: CurrentUser) {
@@ -165,13 +167,17 @@ export class OrgService {
 
     let departmentId = input?.departmentId ?? null;
     let teamId: string | null = null;
+    let teamName: string | null = null;
     if (input?.teamId) {
       const team = await this.own(this.teams, input.teamId, organizationId, 'Team');
       departmentId = team.departmentId;
       teamId = team.id;
+      teamName = team.name;
     } else if (departmentId && !(await this.departments.findOne({ where: { id: departmentId, organizationId } }))) {
       throw apiError(ErrorCode.ValidationFailed, 'departmentId');
     }
+    // Where they were, with the names of the day, for the assignment history.
+    const before = await this.placementOf(organizationId, member.departmentId ?? null, userId);
 
     // null clears the column; the entity types it as optional, not nullable.
     await this.users.update({ id: member.id }, { departmentId: departmentId as unknown as string });
@@ -181,7 +187,26 @@ export class OrgService {
     profile.teamId = teamId;
     profile.updatedBy = user.id;
     await this.profiles.save(profile);
+    const department = departmentId ? await this.departments.findOne({ where: { id: departmentId, organizationId } }) : null;
+    await this.history.record(
+      organizationId,
+      userId,
+      before,
+      { departmentId, departmentName: department?.name ?? null, teamId, teamName },
+      user.id as string,
+      'map',
+    );
     return this.map(user);
+  }
+
+  /** A person's department and team as they are now, by id and by name. */
+  private async placementOf(organizationId: string, departmentId: string | null, userId: string) {
+    const profile = await this.profiles.findOne({ where: { organizationId, userId } });
+    const [department, team] = await Promise.all([
+      departmentId ? this.departments.findOne({ where: { id: departmentId, organizationId } }) : null,
+      profile?.teamId ? this.teams.findOne({ where: { id: profile.teamId, organizationId } }) : null,
+    ]);
+    return { departmentId, departmentName: department?.name ?? null, teamId: profile?.teamId ?? null, teamName: team?.name ?? null };
   }
 
   /** Whether cards may show a person's age at all (each person still decides for themself). */

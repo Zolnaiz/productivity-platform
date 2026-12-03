@@ -283,7 +283,7 @@ export class DevelopmentService {
 
   /** Asks to spend credits on something (a course, a workshop); refused when the balance does not cover it. */
   async askToSpend(input: Record<string, unknown>, user: CurrentUser) {
-    const me = this.me(user);
+    this.me(user); // refuses a caller without an organisation
     const amount = Math.round(Number(input.amount));
     const title = typeof input.title === 'string' ? input.title.trim().slice(0, 160) : '';
     if (!title) throw apiError(ErrorCode.ValidationFailed, 'title');

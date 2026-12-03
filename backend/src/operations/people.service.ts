@@ -36,7 +36,9 @@ import {
 } from './people';
 import { todayIn } from './task-completion';
 import { cleanQLevel } from './jobs';
+import { certificatesWithStatus, cleanCertificates, cleanCv, EMPTY_CV } from './credentials';
 import { PersonWorkload, workloadByPerson } from './workload';
+import { AssignmentHistoryService } from './assignment-history.service';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 
@@ -49,10 +51,14 @@ export interface ProfileInput {
   showAge?: unknown;
   qLevel?: unknown;
   hiredOn?: unknown;
+  /** Set by a manager (people:update). */
+  certificates?: unknown;
+  /** Set by the person only. */
+  cv?: unknown;
 }
 
 /** The fields only the person may set about themselves; a manager sets the rest. */
-const OWN_FIELDS = new Set(['birthYear', 'showAge']);
+const OWN_FIELDS = new Set(['birthYear', 'showAge', 'cv']);
 
 @Injectable()
 export class PeopleService {
@@ -68,6 +74,7 @@ export class PeopleService {
     @InjectRepository(WeeklyCheckin) private readonly checkins: Repository<WeeklyCheckin>,
     @InjectRepository(Organization) private readonly organizations: Repository<Organization>,
     private readonly leave: LeaveService,
+    private readonly history: AssignmentHistoryService,
   ) {}
 
   private me(user: CurrentUser) {
@@ -186,6 +193,10 @@ export class PeopleService {
           auditRuns: auditsBy.get(member.id) ?? 0,
         }),
         skills: topSkills(profile?.skills, 12),
+        // Certificates are part of what everybody may know a colleague can do; whether each holds is worked out today.
+        certificates: certificatesWithStatus(profile?.certificates, today),
+        // The CV: the person and whoever assigns work.
+        cv: self || seesWorkload ? profile?.cv ?? EMPTY_CV : null,
         projects: projectNames,
         age: visibleAge(profile?.birthYear, year, showAge, !!profile?.showAge),
         // Workload and pressure: the person and whoever assigns work; nobody else ranks colleagues.
@@ -239,8 +250,10 @@ export class PeopleService {
 
     const profile =
       (await this.profiles.findOne({ where: { organizationId: me.organizationId, userId } })) ??
-      this.profiles.create({ organizationId: me.organizationId, userId, skills: [], showAge: false });
+      this.profiles.create({ organizationId: me.organizationId, userId, skills: [], certificates: [], showAge: false });
     const { today } = await this.organization(me.organizationId);
+    const teamBefore = profile.teamId ?? null;
+    let teamName: string | null = null;
 
     if (input.employeeNumber !== undefined) {
       const number = typeof input.employeeNumber === 'string' ? input.employeeNumber.trim().slice(0, 40) : '';
@@ -255,9 +268,20 @@ export class PeopleService {
         const team = await this.teams.findOne({ where: { id: String(input.teamId), organizationId: me.organizationId } });
         if (!team || team.departmentId !== member.departmentId) throw apiError(ErrorCode.ValidationFailed, 'teamId');
         profile.teamId = team.id;
+        teamName = team.name;
       }
     }
     if (input.qLevel !== undefined) profile.qLevel = cleanQLevel(input.qLevel);
+    if (input.certificates !== undefined) {
+      const certificates = cleanCertificates(input.certificates);
+      if (!certificates) throw apiError(ErrorCode.ValidationFailed, 'certificates');
+      profile.certificates = certificates;
+    }
+    if (input.cv !== undefined) {
+      const cv = cleanCv(input.cv);
+      if (!cv) throw apiError(ErrorCode.ValidationFailed, 'cv');
+      profile.cv = cv;
+    }
     if (input.hiredOn !== undefined) {
       profile.hiredOn = typeof input.hiredOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.hiredOn) ? input.hiredOn : null;
     }
@@ -265,6 +289,17 @@ export class PeopleService {
     if (input.showAge !== undefined) profile.showAge = input.showAge === true;
     profile.updatedBy = me.id;
     await this.profiles.save(profile);
+    if (input.teamId !== undefined && (profile.teamId ?? null) !== teamBefore) {
+      const old = teamBefore ? await this.teams.findOne({ where: { id: teamBefore, organizationId: me.organizationId } }) : null;
+      await this.history.record(
+        me.organizationId,
+        userId,
+        { teamId: teamBefore, teamName: old?.name ?? null },
+        { teamId: profile.teamId ?? null, teamName },
+        me.id,
+        'profile',
+      );
+    }
     return (await this.cards(user)).find((card) => card.userId === userId);
   }
 }

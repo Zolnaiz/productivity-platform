@@ -1,8 +1,9 @@
 // Monitoring and evaluation on the phone, for whoever runs others' work (reports:close on the server): the
 // composite index, each pillar's indicators with where they stand (latest value, status, the forecast at the
 // target month), and this month's output per department with a field to type it in - the one figure the
-// productivity accounts (backend operations/productivity-accounts.ts) cannot count by themselves.
-// Setting the framework up (pillars, indicators, targets) stays on the web; this screen only reads it.
+// productivity accounts (backend operations/productivity-accounts.ts) cannot count by themselves. An indicator
+// nobody counts automatically (source manual) is typed here for this month too.
+// Setting the framework up (pillars, indicators, targets) stays on the web.
 //
 // Data from GET /monitoring and GET /monitoring/productivity (backend operations/me.controller.ts). Needs a connection.
 
@@ -77,20 +78,20 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
     }
   }
 
-  /// Asks for one department's output this month and saves it; the accounts are read again after.
-  Future<void> _typeOutput(Map<String, dynamic> department, String month, Object? current) async {
+  /// Asks for one number, zero or more, under a title; null when cancelled. Used for an output and a typed value.
+  Future<double?> _askNumber(String title, Object? current, String suffix) {
     final strings = PhaseOneStrings(Localizations.localeOf(context));
     final controller = TextEditingController(text: current is num ? '$current' : '');
-    final value = await showDialog<double>(
+    return showDialog<double>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(strings.text('me.outputFor').replaceAll('{name}', '${department['name']}').replaceAll('{month}', month)),
+        title: Text(title),
         content: TextField(
           key: const Key('output-field'),
           controller: controller,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(suffixText: '₮'),
+          decoration: InputDecoration(suffixText: suffix.isEmpty ? null : suffix),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(dialog).pop(), child: Text(strings.text('cancel'))),
@@ -105,13 +106,32 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
         ],
       ),
     );
-    if (value == null) return;
+  }
+
+  /// Saves, then reads everything again so the readings, forecasts and index follow; a refusal shows on top.
+  Future<void> _saveThenReload(Future<void> Function() save) async {
     try {
-      await widget.api.saveDepartmentOutput('${department['id']}', month, value);
+      await save();
       await _load();
     } catch (error) {
       if (mounted) setState(() => _error = error);
     }
+  }
+
+  /// Asks for one department's output this month and saves it.
+  Future<void> _typeOutput(Map<String, dynamic> department, String month, Object? current) async {
+    final strings = PhaseOneStrings(Localizations.localeOf(context));
+    final title = strings.text('me.outputFor').replaceAll('{name}', '${department['name']}').replaceAll('{month}', month);
+    final value = await _askNumber(title, current, '₮');
+    if (value != null) await _saveThenReload(() => widget.api.saveDepartmentOutput('${department['id']}', month, value));
+  }
+
+  /// Asks for a typed indicator's value this month and saves it.
+  Future<void> _typeValue(Map<String, dynamic> indicator, String month, Object? current) async {
+    final strings = PhaseOneStrings(Localizations.localeOf(context));
+    final title = strings.text('me.outputFor').replaceAll('{name}', '${indicator['name']}').replaceAll('{month}', month);
+    final value = await _askNumber(title, current, '${indicator['unit'] ?? ''}');
+    if (value != null) await _saveThenReload(() => widget.api.saveIndicatorValue('${indicator['id']}', month, value));
   }
 
   @override
@@ -167,7 +187,8 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
         ]),
       );
 
-  /// One indicator: its name, the latest value and when, the status, and the forecast at the target month.
+  /// One indicator: its name, the latest value and when, the status, and the forecast at the target month. A typed
+  /// one (source manual) opens a field for this month's value; a counted one only reads.
   Widget _indicatorRow(Map<String, dynamic> indicator, PhaseOneStrings strings, ThemeData theme) {
     final reading = (indicator['reading'] as Map?)?.cast<String, dynamic>() ?? const {};
     final status = '${reading['status'] ?? 'no_data'}';
@@ -182,12 +203,17 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
             .replaceAll('{month}', '${indicator['targetPeriod']}')
             .replaceAll('{forecast}', meValue(reading['atTarget'], unit)),
     ];
+    final month = '${_framework?['month'] ?? ''}';
+    final typed = indicator['source'] == 'manual' && month.isNotEmpty;
+    final thisMonth = latest != null && latest['period'] == month ? latest['value'] : null;
+    if (typed) lines.add(strings.text('me.tapToType').replaceAll('{month}', month));
     return Card(
       key: Key('me-indicator-${indicator['id']}'),
       child: ListTile(
         title: Text('${indicator['name']}'),
         subtitle: lines.isEmpty ? null : Text(lines.join('\n')),
         trailing: Text(strings.text('me.status.$status'), style: TextStyle(color: statusColour(status), fontWeight: FontWeight.w600)),
+        onTap: typed ? () => _typeValue(indicator, month, thisMonth) : null,
       ),
     );
   }

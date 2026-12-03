@@ -2,7 +2,8 @@
  * The part of the home page that depends on who is looking (PLAN_V2 M14). One system, different first screens:
  *
  *   everybody          my card - level, points, workload against my capacity, work pressure, my feeling
- *   manager            + directives given to me: accept, link the projects I broke them into, mark done
+ *   manager            + directives given to me: accept, link the projects I broke them into, mark done; the KPIs
+ *                      (M&E indicators) each is measured by, with where they stand now
  *   boss (directives:create)   + the big picture: every building's state, how many people are over capacity or
  *                      late, and the directives I gave with their progress; and a form to give a new one
  *
@@ -24,16 +25,26 @@ import PersonCard from './PersonCard';
 
 const statusDot = { calm: 'bg-emerald-500', busy: 'bg-amber-500', strained: 'bg-red-600' };
 
+const kpiTone: Record<string, string> = {
+  achieved: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200',
+  on_track: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200',
+  at_risk: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200',
+  off_track: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
+};
+
 const DirectiveRow = ({
   directive,
   nameOf,
   projects,
+  indicatorChoices,
   mine,
   onChange,
 }: {
   directive: Directive;
   nameOf: (id: string) => string;
   projects: Project[];
+  /** The organisation's M&E indicators, to measure the directive by. */
+  indicatorChoices: Array<{ id: string; name: string; unit: string }>;
   /** The viewer is the manager it was given to. */
   mine: boolean;
   onChange: (next: Directive) => void;
@@ -53,6 +64,10 @@ const DirectiveRow = ({
     }
   };
   const unlinked = projects.filter((project) => !directive.projectIds.includes(project.id));
+  const kpis = directive.indicators ?? [];
+  const freeKpis = indicatorChoices.filter((choice) => !kpis.some((kpi) => kpi.id === choice.id));
+  // The boss ties KPIs on from the start; the manager once accepted; nobody once done (the server checks the same).
+  const canTieKpi = directive.status !== 'done' && (!mine || directive.status === 'accepted');
 
   return (
     <li className="rounded-lg border border-gray-200 p-3 dark:border-gray-700" data-testid={`directive-${directive.id}`}>
@@ -75,6 +90,35 @@ const DirectiveRow = ({
         {t('home.directiveProgress', { percent: directive.progress.percent, done: directive.progress.done, total: directive.progress.total })}
         {directive.projects.length > 0 && <> · {directive.projects.map((p) => p.name).join(', ')}</>}
       </p>
+      {kpis.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-2" aria-label={t('home.kpis')}>
+          {kpis.map((kpi) => (
+            <li key={kpi.id} data-testid="directive-kpi" className={`rounded px-2 py-0.5 text-xs ${kpiTone[kpi.status] ?? 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'}`}>
+              {kpi.name || t('home.kpiGone')}
+              {kpi.latest?.value !== null && kpi.latest?.value !== undefined && (
+                <>
+                  {': '}
+                  {kpi.latest.value} {kpi.unit}
+                  {typeof kpi.targetValue === 'number' && ` / ${kpi.targetValue}`}
+                </>
+              )}
+              {' · '}
+              {t(`home.kpiStatus.${kpi.status}`, { defaultValue: kpi.status })}
+              {canTieKpi && (
+                <button
+                  type="button"
+                  className="ml-1 underline"
+                  aria-label={t('home.untieKpi', { name: kpi.name })}
+                  disabled={busy}
+                  onClick={() => run(() => orgService.linkIndicator(directive.id, kpi.id, false))}
+                >
+                  ×
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {mine && directive.status === 'sent' && (
           <Button type="button" size="sm" disabled={busy} onClick={() => run(() => orgService.acceptDirective(directive.id))}>
@@ -92,6 +136,20 @@ const DirectiveRow = ({
             <option value="">{t('home.linkProject')}</option>
             {unlinked.map((project) => (
               <option key={project.id} value={project.id}>{project.name}</option>
+            ))}
+          </select>
+        )}
+        {canTieKpi && freeKpis.length > 0 && kpis.length < 5 && (
+          <select
+            className="rounded-md border border-gray-300 px-2 py-1 text-sm dark:border-gray-600 dark:bg-gray-800"
+            value=""
+            disabled={busy}
+            aria-label={t('home.tieKpi')}
+            onChange={(e) => e.target.value && run(() => orgService.linkIndicator(directive.id, e.target.value, true))}
+          >
+            <option value="">{t('home.tieKpi')}</option>
+            {freeKpis.map((choice) => (
+              <option key={choice.id} value={choice.id}>{choice.name}</option>
             ))}
           </select>
         )}
@@ -116,6 +174,7 @@ const RoleHome = () => {
   const [map, setMap] = useState<OrgMap | null>(null);
   const [directives, setDirectives] = useState<Directive[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [indicatorChoices, setIndicatorChoices] = useState<Array<{ id: string; name: string; unit: string }>>([]);
   const [draft, setDraft] = useState({ title: '', description: '', dueDate: '', assigneeId: '' });
   const [formError, setFormError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -138,6 +197,7 @@ const RoleHome = () => {
     }
     if (getsDirectives) {
       orgService.directives().then(setDirectives).catch(() => undefined);
+      orgService.directiveIndicators().then(setIndicatorChoices).catch(() => undefined);
       operationsService.getProjects().then((rows) => setProjects((rows ?? []).filter((p) => p.status !== 'completed' && p.status !== 'cancelled'))).catch(() => undefined);
     }
   }, [isBoss, getsDirectives, user?.id]);
@@ -239,11 +299,19 @@ const RoleHome = () => {
             )}
             <ul className="space-y-2">
               {(isBoss ? fromMe : forMe).map((directive) => (
-                <DirectiveRow key={directive.id} directive={directive} nameOf={nameOf} projects={projects} mine={directive.assigneeId === user?.id} onChange={replace} />
+                <DirectiveRow
+                  key={directive.id}
+                  directive={directive}
+                  nameOf={nameOf}
+                  projects={projects}
+                  indicatorChoices={indicatorChoices}
+                  mine={directive.assigneeId === user?.id}
+                  onChange={replace}
+                />
               ))}
               {isBoss &&
                 forMe.map((directive) => (
-                  <DirectiveRow key={directive.id} directive={directive} nameOf={nameOf} projects={projects} mine onChange={replace} />
+                  <DirectiveRow key={directive.id} directive={directive} nameOf={nameOf} projects={projects} indicatorChoices={indicatorChoices} mine onChange={replace} />
                 ))}
             </ul>
             {(isBoss ? fromMe.length + forMe.length : forMe.length) === 0 && <p className="text-sm text-gray-500">{t('home.noDirectives')}</p>}

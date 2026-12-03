@@ -17,9 +17,13 @@ import {
   directiveProgress,
   DirectiveRefusal,
   finishRefusal,
+  indicatorLinkRefusal,
   isLate,
   linkRefusal,
+  MAX_DIRECTIVE_INDICATORS,
 } from './directives';
+import { MeIndicator } from './entities/me.entity';
+import { MeService } from './me.service';
 import { Directive } from './entities/people.entity';
 import { Project } from './entities/project.entity';
 import { WorkTask } from './entities/task.entity';
@@ -41,6 +45,8 @@ export class DirectivesService {
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly notifications: NotificationsService,
     private readonly people: PeopleService,
+    @InjectRepository(MeIndicator) private readonly indicators: Repository<MeIndicator>,
+    private readonly monitoring: MeService,
   ) {}
 
   private me(user: CurrentUser) {
@@ -66,17 +72,43 @@ export class DirectivesService {
       order: { createdAt: 'DESC' },
     });
     const projectIds = [...new Set(rows.flatMap((row) => row.projectIds ?? []))];
-    const [projects, tasks, { today }] = await Promise.all([
+    const indicatorIds = [...new Set(rows.flatMap((row) => row.indicatorIds ?? []))];
+    const [projects, tasks, { today }, readings] = await Promise.all([
       projectIds.length ? this.projects.find({ where: { id: In(projectIds) }, select: ['id', 'name', 'status'] }) : [],
       projectIds.length ? this.tasks.find({ where: { projectId: In(projectIds) }, select: ['projectId', 'status'] }) : [],
       this.people.organization(me.organizationId),
+      this.monitoring.readings(user, indicatorIds),
     ]);
     return rows.map((row) => ({
       ...row,
       progress: directiveProgress(row.projectIds, tasks),
       late: isLate(row, today),
       projects: (row.projectIds ?? []).map((id) => projects.find((project) => project.id === id) ?? { id, name: '', status: 'gone' }),
+      // The KPIs it is measured by, where each stands now; one removed from the framework since shows as gone.
+      indicators: (row.indicatorIds ?? []).map((id) => readings.get(id) ?? { id, name: '', unit: '', status: 'gone', latest: null }),
     }));
+  }
+
+  /** The indicators a directive can be measured by, to choose from. */
+  indicatorChoices(user: CurrentUser) {
+    this.me(user);
+    return this.monitoring.choices(user);
+  }
+
+  /** Ties (or with `linked: false` unties) one of the organisation's indicators to the directive. */
+  async linkIndicator(id: string, indicatorId: string, linked: boolean, user: CurrentUser) {
+    const { me, directive } = await this.one(id, user);
+    const refusal = indicatorLinkRefusal(directive, me.id);
+    if (refusal) refuse(refusal);
+    const indicator = await this.indicators.findOne({ where: { id: indicatorId, organizationId: me.organizationId } });
+    if (!indicator) throw apiError(ErrorCode.ResourceNotFound, 'Indicator');
+    const ids = new Set(directive.indicatorIds ?? []);
+    if (linked) ids.add(indicator.id);
+    else ids.delete(indicator.id);
+    if (ids.size > MAX_DIRECTIVE_INDICATORS) throw apiError(ErrorCode.ValidationFailed, 'indicators');
+    directive.indicatorIds = [...ids];
+    await this.directives.save(directive);
+    return (await this.list(user)).find((row) => row.id === id);
   }
 
   async create(input: Record<string, unknown>, user: CurrentUser) {
@@ -90,7 +122,7 @@ export class DirectivesService {
     });
     if (!assignee || !hasPermission(assignee.role, 'directives:read')) throw apiError(ErrorCode.ValidationFailed, 'assigneeId');
     const saved = await this.directives.save(
-      this.directives.create({ ...draft, organizationId: me.organizationId, createdBy: me.id, status: 'sent', projectIds: [] }),
+      this.directives.create({ ...draft, organizationId: me.organizationId, createdBy: me.id, status: 'sent', projectIds: [], indicatorIds: [] }),
     );
     await this.tell(saved.assigneeId, saved, 'raised.directiveSent', `New directive: ${saved.title}`, me.id);
     return (await this.list(user)).find((row) => row.id === saved.id);

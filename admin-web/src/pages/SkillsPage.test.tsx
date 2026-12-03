@@ -15,6 +15,8 @@ const service = vi.hoisted(() => ({
   proposeGrade: vi.fn(),
   levels: vi.fn(),
   setLevels: vi.fn(),
+  descriptionTemplate: vi.fn(),
+  setDescriptionTemplate: vi.fn(),
 }));
 const auth = vi.hoisted(() => ({ permissions: ['org:update'] as string[] }));
 vi.mock('../services/skills.service', () => ({ skillsService: service }));
@@ -35,6 +37,7 @@ describe('SkillsPage', () => {
       needs: [{ name: 'Welding', people: ['u1'], totalGap: 2 }],
     });
     service.levels.mockResolvedValue([1, 2, 3, 4, 5].map((level) => ({ level, title: `Q${level}`, knowledge: '', duties: '', authority: '', responsibility: '' })));
+    service.descriptionTemplate.mockResolvedValue({ sections: [] });
     auth.permissions = ['org:update'];
   });
 
@@ -55,8 +58,43 @@ describe('SkillsPage', () => {
     fireEvent.change(screen.getByLabelText('Level'), { target: { value: '5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
-      expect(service.setPosition).toHaveBeenCalledWith('Welder', [{ name: 'Welding', level: 5 }], { jobFamily: null, description: '', minQLevel: null, minYears: null, minRating: null }),
+      expect(service.setPosition).toHaveBeenCalledWith('Welder', [{ name: 'Welding', level: 5 }], { jobFamily: null, description: '', minQLevel: null, minYears: null, minRating: null, requiredCertificates: [], requiredTrainings: [] }),
     );
+  });
+
+  it('keeps what a position has when only its skills are edited', async () => {
+    service.positions.mockResolvedValue([
+      { position: 'Welder', requirements: [{ name: 'Welding', level: 4 }], jobFamily: 'Production', description: 'Purpose: weld', minYears: 2, requiredCertificates: ['Crane'] },
+    ]);
+    service.setPosition.mockResolvedValue([]);
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Positions' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(service.setPosition).toHaveBeenCalledWith('Welder', [{ name: 'Welding', level: 4 }], {
+        jobFamily: 'Production', description: 'Purpose: weld', minQLevel: null, minYears: 2, minRating: null, requiredCertificates: ['Crane'], requiredTrainings: [],
+      }),
+    );
+  });
+
+  it('starts a description from the template, says what one lacks, and saves the headings', async () => {
+    service.descriptionTemplate.mockResolvedValue({ sections: ['Purpose', 'Main duties'] });
+    service.positions.mockResolvedValue([{ position: 'Welder', requirements: [], description: '', missingSections: ['Purpose', 'Main duties'] }]);
+    service.setDescriptionTemplate.mockResolvedValue({ sections: ['Purpose', 'Main duties', 'Requirements'] });
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Positions' }));
+    expect(await screen.findByText('Description lacks: Purpose, Main duties')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start from the template' }));
+    expect((screen.getByLabelText('Job description') as HTMLTextAreaElement).value).toBe('Purpose:\n\nMain duties:\n');
+
+    const template = within(screen.getByTestId('description-template')).getByRole('textbox') as HTMLTextAreaElement;
+    expect(template.value).toBe('Purpose\nMain duties');
+    fireEvent.change(template, { target: { value: 'Purpose\nMain duties\nRequirements' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
+    await waitFor(() => expect(service.setDescriptionTemplate).toHaveBeenCalledWith(['Purpose', 'Main duties', 'Requirements']));
   });
 
   it('shows gaps with training needs, and finds who can', async () => {

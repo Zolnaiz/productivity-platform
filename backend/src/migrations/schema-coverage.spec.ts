@@ -1,3 +1,4 @@
+import { readdirSync } from 'fs';
 import { liveTables, mappedColumns, readAll } from './entity-columns';
 
 /**
@@ -22,6 +23,17 @@ import { liveTables, mappedColumns, readAll } from './entity-columns';
  * to a real PostgreSQL and inspects the schema that results. This one stays
  * because it is fast and because it names the offending column directly.
  */
+
+describe('every migration is one the loader runs', () => {
+  // data-source.ts loads *Runtime* and *Operations* files only; anything else is skipped without a word, so the
+  // columns it adds exist in no database. Only the two legacy 1700000000xxx files are left out on purpose.
+  it('names every migration *Operations* or *Runtime*', () => {
+    const skipped = readdirSync(__dirname)
+      .filter((name) => /^\d+-.*\.ts$/.test(name) && !name.startsWith('1700000000'))
+      .filter((name) => !/Operations|Runtime/.test(name));
+    expect({ skippedByTheLoader: skipped }).toEqual({ skippedByTheLoader: [] });
+  });
+});
 
 describe('every mapped column has a migration', () => {
   const migrations = readAll('migrations', /^\d+-.*\.ts$/).join('\n');

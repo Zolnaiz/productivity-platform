@@ -2,7 +2,9 @@
  * /requests - "Requests to me" and "My requests" (PLAN_V2 M1). The approver approves (the change is made then, on the
  * server) or returns with a reason; the requester sees where each request stands and may take one back while it
  * waits. A request handed to a substitute or moved up says so. An administrator also sets who decides each kind of
- * request (the approval matrix). Everything is decided by the server (backend operations/approvals.ts).
+ * request (the approval matrix), and for any kind an earlier step - somebody who recommends before that person decides;
+ * such a request says which step it is at and who recommended it. Everything is decided by the server (backend
+ * operations/approvals.ts).
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +13,7 @@ import Card from '../components/common/Card';
 import { useAuth } from '../contexts/AuthContext';
 import { apiErrorMessage } from '../i18n/apiError';
 import { peopleService } from '../services/people.service';
-import { ApprovalRequest, ApproverRule, RequestLists, requestsService, RequestType } from '../services/requests.service';
+import { ApprovalRequest, ApproverRule, RequestLists, requestsService, RequestType, StepRules } from '../services/requests.service';
 import { memberName, TeamUser } from '../types/people.types';
 
 const statusTone: Record<ApprovalRequest['status'], string> = {
@@ -30,6 +32,7 @@ const RequestsPage: React.FC = () => {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [matrix, setMatrix] = useState<Record<RequestType, ApproverRule> | null>(null);
+  const [steps, setSteps] = useState<StepRules | null>(null);
 
   const load = useCallback(
     () =>
@@ -43,7 +46,10 @@ const RequestsPage: React.FC = () => {
   useEffect(() => {
     load();
     peopleService.getMembers().then(setMembers).catch(() => undefined);
-    if (canSetMatrix) requestsService.matrix().then(setMatrix).catch(() => undefined);
+    if (canSetMatrix) {
+      requestsService.matrix().then(setMatrix).catch(() => undefined);
+      requestsService.steps().then(setSteps).catch(() => undefined);
+    }
   }, [load, canSetMatrix]);
 
   const nameOf = (id?: string | null) => {
@@ -76,6 +82,20 @@ const RequestsPage: React.FC = () => {
             {request.submittedAt.slice(0, 10)}
             {request.originalApproverId && <> · {t('requests.movedFrom', { name: nameOf(request.originalApproverId) })}</>}
           </div>
+          {/* A request in more than one step: where it is, and who recommended it on the way. */}
+          {(request.chain?.length ?? 1) > 1 && (
+            <div className="text-xs text-gray-600 dark:text-gray-400" data-testid="request-steps">
+              {request.status === 'submitted' && t('requests.stepOf', { step: (request.stage ?? 0) + 1, of: request.chain!.length })}
+              {(request.trail ?? [])
+                .filter((entry) => entry.approverId !== request.decidedBy)
+                .map((entry) => (
+                  <span key={entry.approverId}>
+                    {' · '}
+                    {t('requests.recommendedBy', { name: nameOf(entry.approverId) })}
+                  </span>
+                ))}
+            </div>
+          )}
           {request.type !== 'skill' && typeof request.payload.assigneeId === 'string' && (
             <div className="text-sm text-gray-700 dark:text-gray-300">{t('requests.forPerson', { name: nameOf(request.payload.assigneeId) })}</div>
           )}
@@ -147,6 +167,23 @@ const RequestsPage: React.FC = () => {
                     <option key={rule} value={rule}>{t(`requests.matrix.${rule}`)}</option>
                   ))}
                 </select>
+                {steps && (
+                  <select
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-2 py-1.5 text-xs dark:border-gray-600 dark:bg-gray-800"
+                    aria-label={t('requests.matrix.stepFor', { type: t(`requests.type.${type}`) })}
+                    value={steps[type] ?? ''}
+                    onChange={(event) => {
+                      const next = { ...steps, [type]: (event.target.value || null) as ApproverRule | null };
+                      setSteps(next);
+                      requestsService.setSteps(next).then(setSteps).catch((saveError) => setError(apiErrorMessage(saveError, t)));
+                    }}
+                  >
+                    <option value="">{t('requests.matrix.noStep')}</option>
+                    {(['own_department_manager', 'target_department_manager', 'organization_admin'] as const).map((rule) => (
+                      <option key={rule} value={rule}>{t('requests.matrix.firstBy', { who: t(`requests.matrix.${rule}`) })}</option>
+                    ))}
+                  </select>
+                )}
               </label>
             ))}
           </div>

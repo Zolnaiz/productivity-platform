@@ -38,6 +38,13 @@ import { WorkloadController } from './workload.controller';
 import { WorkloadService } from './workload.service';
 import { ProjectPlanController } from './project-plan.controller';
 import { ProjectPlanService } from './project-plan.service';
+import { ProjectTemplatesController } from './project-templates.controller';
+import { ProjectTemplatesService } from './project-templates.service';
+import { TrashController } from './trash.controller';
+import { TrashService } from './trash.service';
+import { CertificateReminderService } from './certificate-reminder.service';
+import { MonthReportMailService } from './month-report-mail.service';
+import { ProjectTemplate } from './entities/project-template.entity';
 import { Directive, OrgBranch, OrgTeam, PersonProfile } from './entities/people.entity';
 import { PeopleController } from './people.controller';
 import { PeopleService } from './people.service';
@@ -63,10 +70,14 @@ import { ReportPrepService } from './report-prep.service';
 import { DepartmentOutput, MeIndicator, MePillar, MeValue } from './entities/me.entity';
 import { MeController } from './me.controller';
 import { MeService } from './me.service';
+import { AssignmentHistory } from './entities/assignment-history.entity';
+import { AssignmentHistoryService } from './assignment-history.service';
 import { DevelopmentController } from './development.controller';
 import { DevelopmentService } from './development.service';
 import { PayController } from './pay.controller';
 import { PayService } from './pay.service';
+import { CvFileController } from './cv-file.controller';
+import { CvFileService } from './cv-file.service';
 import { HrAnalyticsController } from './hr-analytics.controller';
 import { HrAnalyticsService } from './hr-analytics.service';
 import { MyCalendarController } from './my-calendar.controller';
@@ -119,6 +130,7 @@ import { NotificationsService } from './notifications.service';
     TypeOrmModule.forFeature([
       Project,
       ProjectPhase,
+      ProjectTemplate,
       WorkTask,
       TaskChecklistItem,
       PersonProfile,
@@ -138,6 +150,7 @@ import { NotificationsService } from './notifications.service';
       MeIndicator,
       MeValue,
       DepartmentOutput,
+      AssignmentHistory,
       CreditEntry,
       WorkLog,
       TimeEntry,
@@ -169,7 +182,7 @@ import { NotificationsService } from './notifications.service';
       Notification,
     ]),
   ],
-  controllers: [OperationsController, AttachmentsController, NotificationsController, ReportsController, IdeasController, CheckinsController, SusController, GembaController, AccountController, FeedbackController, NotesController, PersonalController, WorkloadController, DeliverablesController, ProjectPlanController, PeopleController, ApprovalsController, SkillsController, PerformanceController, CareerController, DevelopmentController, PayController, HrAnalyticsController, MyCalendarController, OrgSetupController, DashboardLayoutController, LeaveController, MeController],
+  controllers: [OperationsController, AttachmentsController, NotificationsController, ReportsController, IdeasController, CheckinsController, SusController, GembaController, AccountController, FeedbackController, NotesController, PersonalController, WorkloadController, DeliverablesController, ProjectPlanController, ProjectTemplatesController, TrashController, PeopleController, ApprovalsController, SkillsController, PerformanceController, CareerController, DevelopmentController, PayController, HrAnalyticsController, MyCalendarController, OrgSetupController, DashboardLayoutController, LeaveController, MeController, CvFileController],
   providers: [
     OperationsService,
     IdeasService,
@@ -180,6 +193,10 @@ import { NotificationsService } from './notifications.service';
     WorkloadService,
     DeliverablesService,
     ProjectPlanService,
+    ProjectTemplatesService,
+    TrashService,
+    CertificateReminderService,
+    MonthReportMailService,
     PeopleService,
     OrgService,
     DirectivesService,
@@ -189,12 +206,14 @@ import { NotificationsService } from './notifications.service';
     CareerService,
     DevelopmentService,
     PayService,
+    CvFileService,
     HrAnalyticsService,
     MyCalendarService,
     DashboardLayoutService,
     LeaveService,
     ReportPrepService,
     MeService,
+    AssignmentHistoryService,
     OrgSetupService,
     FeedbackService,
     NotesService,

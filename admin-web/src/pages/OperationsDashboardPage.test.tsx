@@ -91,7 +91,7 @@ describe('OperationsDashboardPage', () => {
 
     await waitFor(() => expect(layoutMocks.save).toHaveBeenCalled());
     const saved = layoutMocks.save.mock.calls[0][0] as Array<{ id: string; hidden: boolean }>;
-    expect(saved[0]).toEqual({ id: 'actionCenter', hidden: false });
+    expect(saved[0]).toMatchObject({ id: 'actionCenter', hidden: false });
     expect(await screen.findByText(/Action Center \(0\)/)).toBeTruthy();
   });
 });

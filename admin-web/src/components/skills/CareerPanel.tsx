@@ -30,8 +30,8 @@ const CareerPanel = ({ positions }: { positions: PositionNeeds[] }) => {
   };
 
   const describe = (item: Career['items'][number]) =>
-    item.kind === 'skill'
-      ? t('career.item.skill', { name: item.name, current: item.current, required: item.required })
+    item.kind === 'skill' || item.kind === 'certificate' || item.kind === 'training'
+      ? t(`career.item.${item.kind}`, { name: item.name, current: item.current, required: item.required })
       : t(`career.item.${item.kind}`, { current: item.current, required: item.required });
 
   return (

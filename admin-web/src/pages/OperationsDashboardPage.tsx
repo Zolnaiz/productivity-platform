@@ -10,7 +10,7 @@ import WeekReminder from '../components/widgets/WeekReminder';
 import SusReminder from '../components/widgets/SusReminder';
 import RoleHome from '../components/people/RoleHome';
 import DashboardCustomizer from '../components/widgets/DashboardCustomizer';
-import { completeLayout, visibleWidgets, WidgetId, WidgetPlace } from '../components/widgets/dashboardLayout';
+import { completeLayout, SPAN_CLASS, visibleWidgets, widthOf, WidgetId, WidgetPlace } from '../components/widgets/dashboardLayout';
 import { dashboardLayoutService } from '../services/dashboardLayout.service';
 import { runsOthersWork } from '../components/layout/navigation';
 import { useAuth } from '../contexts/AuthContext';
@@ -264,9 +264,15 @@ const OperationsDashboardPage: React.FC = () => {
         </Card>
       )}
 
-      {visibleWidgets(layout, available).map((id) => (
-        <React.Fragment key={id}>{widgets[id]}</React.Fragment>
-      ))}
+      {/* Stacked on a phone; from a large screen up each widget takes the share of three columns the person chose.
+          A widget with nothing to show today leaves no empty cell (empty:hidden). */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3" data-testid="dashboard-grid">
+        {visibleWidgets(layout, available).map((id) => (
+          <div key={id} className={`min-w-0 empty:hidden ${SPAN_CLASS[widthOf(layout, id)]}`}>
+            {widgets[id]}
+          </div>
+        ))}
+      </div>
     </div>
   );
 };
