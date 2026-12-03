@@ -7,6 +7,10 @@ export interface Note {
   content: string;
   tag?: string;
   createdAt: string;
+  /** A pin (PLAN_V2 M3): kept at the top, reminded on its day, and possibly turned into a task. */
+  pinned?: boolean;
+  remindOn?: string | null;
+  taskId?: string | null;
 }
 
 export interface DailyGoal {

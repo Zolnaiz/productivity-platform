@@ -49,6 +49,11 @@ export class CreateProjectDto extends OrganizationScopedDto {
   @IsNumber()
   @Min(0)
   budget?: number;
+
+  /** Steps finish only by approving their documents (project-plan.ts completionRefusal). */
+  @IsOptional()
+  @IsBoolean()
+  requiresApproval?: boolean;
 }
 
 export class UpdateProjectDto extends PartialType(CreateProjectDto) {}

@@ -1,8 +1,12 @@
 // Widget test for deliverables_sheet.dart: a photo of the finished work, sent for review, and a returned review.
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:productivity_mobile/screens/checklist_sheet.dart';
 import 'package:productivity_mobile/screens/deliverables_sheet.dart';
+import 'package:productivity_mobile/services/api_service.dart';
+import 'package:productivity_mobile/services/outbox.dart';
 
 import 'support/fake_api.dart';
 
@@ -87,5 +91,66 @@ void main() {
     await settleUntil(tester, () => find.byKey(const Key('docs-error')).evaluate().isNotEmpty);
 
     expect(find.textContaining('under review or approved'), findsOneWidget);
+  });
+
+  testWidgets('with no signal a photo is kept and goes later as the upload it would have been', (tester) async {
+    var online = false;
+    final (api, adapter, _) = await makeApi((request) {
+      if (!online && request.method == 'POST') {
+        throw DioException.connectionError(requestOptions: request, reason: 'offline');
+      }
+      return jsonReply(envelope(view('none', files: online ? [photoV1] : [])));
+    });
+    final outbox = Outbox(api);
+
+    await tester.pumpWidget(host(DeliverablesSheet(
+      api: api,
+      taskId: 't1',
+      outbox: outbox,
+      onStatus: (_) {},
+      pickPhoto: () async => (bytes: [0xff, 0xd8, 0xff, 0xe0], name: 'work.jpg'),
+    )));
+    await settleUntil(tester, () => find.text('Not sent').evaluate().isNotEmpty);
+    await tester.tap(find.byKey(const Key('docs-photo')));
+    await settleUntil(tester, () => find.byKey(const Key('docs-kept')).evaluate().isNotEmpty);
+
+    expect(outbox.keptPhotos, 1);
+    expect(find.byKey(const Key('docs-error')), findsNothing);
+
+    // Back online: the kept photo is sent as a multipart upload to the same place.
+    online = true;
+    await tester.runAsync(() => outbox.flush());
+    final upload = adapter.requests.last;
+    expect(upload.path, '/tasks/t1/deliverables');
+    expect(upload.data, isA<FormData>());
+    expect(outbox.pending, isEmpty);
+  });
+
+  test('a kept photo becomes a multipart body; any other kept change stays JSON', () {
+    final form = keptBody(keptPhoto([1, 2, 3], 'a.jpg'));
+    expect(form, isA<FormData>());
+    expect((form as FormData).files.single.value.filename, 'a.jpg');
+    expect(keptBody({'status': 'done'}), {'status': 'done'});
+  });
+
+  testWidgets('a checklist tick with no signal is shown at once and kept to send', (tester) async {
+    final (api, _, _) = await makeApi((request) {
+      if (request.method == 'PATCH') {
+        throw DioException.connectionError(requestOptions: request, reason: 'offline');
+      }
+      return jsonReply(envelope([
+        {'id': 'l1', 'text': 'Photograph the label', 'doneAt': null},
+      ]));
+    });
+    final outbox = Outbox(api);
+    await tester.pumpWidget(host(ChecklistSheet(api: api, taskId: 't1', outbox: outbox)));
+    await settleUntil(tester, () => find.text('Photograph the label').evaluate().isNotEmpty);
+    expect(find.text('0/1'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('line-l1')));
+    await settleUntil(tester, () => find.text('1/1').evaluate().isNotEmpty);
+
+    expect(outbox.pending.single.path, '/tasks/t1/checklist/l1');
+    expect(outbox.pending.single.data, {'done': true});
   });
 }

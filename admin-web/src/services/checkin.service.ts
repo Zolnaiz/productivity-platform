@@ -11,6 +11,9 @@ export interface WeeklyCheckin {
   progress: string;
   plans: string;
   problems: string;
+  /** 1 (bad) … 5 (good), only if the person wants to say; seen by them and, if shared, their manager. */
+  feeling?: number | null;
+  shareFeeling?: boolean;
   updatedAt?: string;
 }
 
@@ -52,7 +55,9 @@ export const checkinService = {
     return get<WeeklyCheckin | null>('/checkins/mine', { week });
   },
 
-  saveMine: async (checkin: Pick<WeeklyCheckin, 'week' | 'progress' | 'plans' | 'problems'>): Promise<WeeklyCheckin> => {
+  saveMine: async (
+    checkin: Pick<WeeklyCheckin, 'week' | 'progress' | 'plans' | 'problems'> & Partial<Pick<WeeklyCheckin, 'feeling' | 'shareFeeling'>>,
+  ): Promise<WeeklyCheckin> => {
     if (!isDemoMode()) return put<WeeklyCheckin>('/checkins/mine', checkin);
     const saved: WeeklyCheckin = { ...checkin, week: mondayOf(checkin.week), userId: 'u1', updatedAt: new Date().toISOString() };
     writeDemo([...readDemo().filter((item) => !(item.userId === 'u1' && item.week === saved.week)), saved]);

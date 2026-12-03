@@ -16,6 +16,8 @@ export interface ActionViewer {
 /** Documents waiting longer than this are urgent: the author cannot finish until somebody decides. */
 const REVIEW_URGENT_DAYS = 2;
 
+import { requestsService } from './requests.service';
+
 export const actionService = {
   getActionItems: async (viewer: ActionViewer = {}): Promise<ActionItem[]> => {
     const [projects, tasks, auditRuns, responses, expenses] = await Promise.all([
@@ -25,6 +27,8 @@ export const actionService = {
       assessmentService.getResponses(),
       financeService.getExpenses(),
     ]);
+    // Requests waiting for my decision (M1). Optional: the list stands without them.
+    const requests = await requestsService.list().catch(() => ({ toMe: [] as Array<never> }));
     // The reader's day, not UTC's: before 08:00 in Ulaanbaatar the UTC date
     // is still yesterday, and nothing due today would read as overdue.
     const today = localDay(new Date());
@@ -33,6 +37,20 @@ export const actionService = {
       since ? Math.floor((Date.now() - Date.parse(since)) / (24 * 60 * 60 * 1000)) : 0;
 
     return [
+      ...(requests.toMe ?? [])
+        .filter((request) => request.status === 'submitted')
+        .map<ActionItem>((request) => ({
+          id: `request-${request.id}`,
+          type: 'request',
+          title: 'Request to decide',
+          titleKey: 'actions.requestToDecide',
+          message: request.subject,
+          meta: `Sent ${request.submittedAt.slice(0, 10)}`,
+          metaKey: 'actions.sentOn',
+          metaParams: { date: request.submittedAt.slice(0, 10) },
+          path: '/requests',
+          priority: waitingDays(request.submittedAt) >= REVIEW_URGENT_DAYS ? 'high' : 'medium',
+        })),
       // Work documents sent for review, for whoever may decide - never one's own (the server refuses it too).
       ...(viewer.canReview
         ? tasks.filter((task) => task.reviewStatus === 'submitted' && task.assigneeId !== viewer.id)

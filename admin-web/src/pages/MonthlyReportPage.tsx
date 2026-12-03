@@ -20,6 +20,8 @@ import { scrollArea } from '../components/common/scrollArea';
 import MonthSummaryCard from '../components/reports/MonthSummaryCard';
 import MonthlyMeasurementsCard from '../components/reports/MonthlyMeasurementsCard';
 import WeeklyMeasurementsCard from '../components/reports/WeeklyMeasurementsCard';
+import ReportPrepCard from '../components/reports/ReportPrepCard';
+import RoomDensityCard from '../components/reports/RoomDensityCard';
 import MonthHistoryCard from '../components/reports/MonthHistoryCard';
 import Modal from '../components/common/Modal';
 import Textarea from '../components/common/Textarea';
@@ -379,7 +381,7 @@ const MonthlyReportPage: React.FC = () => {
           <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('monthlyReport.title')}</h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('monthlyReport.subtitle')}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="no-print flex flex-wrap items-center gap-3">
           <Input
             type="month"
             value={selectedMonth}
@@ -494,6 +496,9 @@ const MonthlyReportPage: React.FC = () => {
           />
 
           <WeeklyMeasurementsCard />
+
+          {/* K5: the time this report took, by hand before the pilot and with the system during it. */}
+          <ReportPrepCard month={selectedMonth} canRecord={may('reports:close')} />
 
           <MonthHistoryCard
             month={selectedMonth}
@@ -711,6 +716,9 @@ const MonthlyReportPage: React.FC = () => {
               </div>
             </Card>
           )}
+
+          {/* 5S per room and per m² of its floor (P3-26): hidden until zones carry their room. */}
+          <RoomDensityCard />
 
           <div className="grid gap-6 lg:grid-cols-3">
             <Card title={t('monthlyReport.completedTasks')}>

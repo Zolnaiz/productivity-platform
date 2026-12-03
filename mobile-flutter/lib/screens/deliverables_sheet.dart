@@ -1,11 +1,13 @@
 // A task's work documents on the phone (PLAN_V2 M2): the review state, the files newest version first, a photo of
 // the finished work straight from the camera, and "send for review". Approving and returning are done on the web
-// by whoever reviews; the server decides who may do what (backend operations/deliverables.ts). A photo needs a
-// connection: unlike status changes it is not kept in the outbox, so a failed upload says so and can be retried.
+// by whoever reviews; the server decides who may do what (backend operations/deliverables.ts). A photo taken
+// without a connection is kept in the outbox (at most outbox.dart maxKeptPhotos) and uploaded when the network is
+// back; sending for review still needs the connection, and the files the server has.
 
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import '../services/outbox.dart';
 import '../utils/phase_one_strings.dart';
 import 'five_s_screen.dart' show PhotoPicker, takePhoto;
 
@@ -14,12 +16,13 @@ Future<void> showDeliverablesSheet(BuildContext context,
         {required ApiService api,
         required String taskId,
         required void Function(String status) onStatus,
-        PhotoPicker? pickPhoto}) =>
+        PhotoPicker? pickPhoto,
+        Outbox? outbox}) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (_) => DeliverablesSheet(
-          api: api, taskId: taskId, onStatus: onStatus, pickPhoto: pickPhoto),
+          api: api, taskId: taskId, onStatus: onStatus, pickPhoto: pickPhoto, outbox: outbox),
     );
 
 class DeliverablesSheet extends StatefulWidget {
@@ -28,13 +31,17 @@ class DeliverablesSheet extends StatefulWidget {
       required this.api,
       required this.taskId,
       required this.onStatus,
-      this.pickPhoto});
+      this.pickPhoto,
+      this.outbox});
   final ApiService api;
   final String taskId;
   final void Function(String status) onStatus;
 
   /// Where photographs come from; the camera unless a test says otherwise.
   final PhotoPicker? pickPhoto;
+
+  /// Where a photo goes when the server cannot be reached; none means "say it failed".
+  final Outbox? outbox;
 
   @override
   State<DeliverablesSheet> createState() => _DeliverablesSheetState();
@@ -77,11 +84,29 @@ class _DeliverablesSheetState extends State<DeliverablesSheet> {
       .map((file) => file.cast<String, dynamic>())
       .toList();
 
+  String get _path => '/tasks/${widget.taskId}/deliverables';
+
   Future<void> _photo() async {
     final photo = await (widget.pickPhoto ?? takePhoto)();
     if (photo == null) return;
-    await _run(() =>
-        widget.api.uploadDeliverable(widget.taskId, photo.bytes, photo.name));
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final next = await widget.api.uploadDeliverable(widget.taskId, photo.bytes, photo.name);
+      if (mounted) setState(() => _state = next);
+    } catch (error) {
+      final outbox = widget.outbox;
+      if (outbox != null && unanswered(error) && outbox.keptPhotos < maxKeptPhotos) {
+        // No signal: kept, and uploaded with the network (outbox.dart).
+        await outbox.keep(method: 'POST', path: _path, kind: 'photo', data: keptPhoto(photo.bytes, photo.name));
+      } else if (mounted) {
+        setState(() => _error = outbox != null && unanswered(error) ? 'docs.tooManyKept' : error);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -133,10 +158,17 @@ class _DeliverablesSheetState extends State<DeliverablesSheet> {
                 subtitle: Text(
                     '${((file['sizeBytes'] as num? ?? 0) / 1024).ceil()} KB'),
               ),
+            if ((widget.outbox?.keptPhotosFor(_path) ?? 0) > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                    strings.text('docs.keptOffline').replaceAll('{{count}}', '${widget.outbox!.keptPhotosFor(_path)}'),
+                    key: const Key('docs-kept')),
+              ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(strings.error(_error!),
+                child: Text(_error == 'docs.tooManyKept' ? strings.text('docs.tooManyKept') : strings.error(_error!),
                     key: const Key('docs-error'),
                     style: TextStyle(color: theme.colorScheme.error)),
               ),

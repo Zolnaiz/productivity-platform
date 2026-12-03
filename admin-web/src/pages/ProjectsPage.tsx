@@ -16,6 +16,8 @@ import { Project, TimeEntry, WorkLog, WorkTask } from '../types/operations.types
 import { isProjectLate, summariseProject } from '../components/projects/projectProgress';
 import { localDay } from '../utils/localDay';
 import { useAuth } from '../contexts/AuthContext';
+import { FromTemplateButton } from '../components/projects/ProjectTemplates';
+import TrashPanel from '../components/projects/TrashPanel';
 
 const statusKey: Record<string, string> = {
   planned: 'projects.statusPlanned',
@@ -43,6 +45,8 @@ const ProjectsPage: React.FC = () => {
   // The server refuses these to anybody else, so they are offered only where they would work.
   const canUpdate = hasPermission('projects:update');
   const canDelete = hasPermission('projects:delete');
+  const canCreate = hasPermission('projects:create');
+  const canSeeTrash = hasPermission('tasks:delete');
   const [show, setShow] = useState<Show>('open');
   const { t } = useTranslation();
   const [projects, setProjects] = useState<Project[]>([]);
@@ -164,6 +168,17 @@ const ProjectsPage: React.FC = () => {
     }
   };
 
+  /** After something comes back from the trash: the projects and tasks are read again, so its card shows. */
+  const reloadAfterRestore = async () => {
+    try {
+      const [data, taskData] = await Promise.all([operationsService.getProjects(), operationsService.getTasks()]);
+      setProjects(data);
+      setTasks(taskData);
+    } catch {
+      setError(t('projects.loadFailed'));
+    }
+  };
+
   const deleteProject = async (project: Project) => {
     setError(null);
     const previousProjects = projects;
@@ -189,9 +204,12 @@ const ProjectsPage: React.FC = () => {
           <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('projects.title')}</h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('projects.subtitle')}</p>
         </div>
-        <Button icon={Plus} type="button" onClick={() => setCreateOpen(true)}>
-          {t('projects.newProject')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {canCreate && <FromTemplateButton />}
+          <Button icon={Plus} type="button" onClick={() => setCreateOpen(true)}>
+            {t('projects.newProject')}
+          </Button>
+        </div>
       </div>
 
       <div role="radiogroup" aria-label={t('projects.show.label')} className="flex flex-wrap gap-2">
@@ -383,12 +401,21 @@ const ProjectsPage: React.FC = () => {
                 project's work used to mean leaving the project and hoping to
                 remember which one it was.
               */}
-              <Link
-                to={`/tasks?project=${project.id}`}
-                className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-300"
-              >
-                {t('projects.planWork')}
-              </Link>
+              <div className="flex flex-wrap gap-4">
+                {/* The plan: phases, steps in order, what waits for what (PLAN_V2 M2). */}
+                <Link
+                  to={`/projects/${project.id}/plan`}
+                  className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-300"
+                >
+                  {t('projects.openPlan')}
+                </Link>
+                <Link
+                  to={`/tasks?project=${project.id}`}
+                  className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-300"
+                >
+                  {t('projects.planWork')}
+                </Link>
+              </div>
               {canDelete && (
                 <button
                   type="button"
@@ -404,6 +431,8 @@ const ProjectsPage: React.FC = () => {
           );
         })}
       </div>
+
+      {canSeeTrash && <TrashPanel canRestoreProjects={canDelete} onRestored={reloadAfterRestore} />}
 
       <Modal isOpen={createOpen} onClose={() => setCreateOpen(false)} title={t('projects.newProject')}>
         <form id="new-project-form" onSubmit={handleCreate} className="space-y-4">

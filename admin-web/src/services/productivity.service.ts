@@ -149,6 +149,17 @@ export const productivityService = {
     if (!hasRealAccessToken()) return create<Note>('notes', data);
     return fromServer(unwrap(await post<Note>('/notes', { title: data.title, content: data.content, ...(data.tag ? { tag: data.tag } : {}) })));
   },
+  /** Pins or unpins, sets or clears the reminder day. Only for notes kept on the server. */
+  updateNote: async (id: string, change: { pinned?: boolean; remindOn?: string | null }) => {
+    if (!hasRealAccessToken()) {
+      const notes = read<Note>('notes').map((note) => (note.id === id ? { ...note, ...change } : note));
+      write<Note>('notes', notes);
+      return notes.find((note) => note.id === id)!;
+    }
+    return fromServer(unwrap(await patch<Note>(`/notes/${id}`, change)));
+  },
+  /** Turns a note into the author's own task (server only). */
+  noteToTask: async (id: string) => unwrap(await post<{ taskId: string }>(`/notes/${id}/task`, {})),
   deleteNote: async (id: string) => {
     if (!hasRealAccessToken()) {
       write<Note>('notes', read<Note>('notes').filter((note) => note.id !== id));

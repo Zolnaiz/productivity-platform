@@ -1,9 +1,13 @@
 /**
  * /tasks - the task board: filter, create, assign, move through statuses; shows where each task came from.
  */
+import { apiErrorMessage, errorCodeOf } from '../i18n/apiError';
+import { requestsService } from '../services/requests.service';
 import React, { useEffect, useMemo, useState } from 'react';
 import AssigneeLoad from '../components/workload/AssigneeLoad';
 import TaskDeliverables from '../components/deliverables/TaskDeliverables';
+import TaskChecklist from '../components/projects/TaskChecklist';
+import TaskReceipts from '../components/notifications/TaskReceipts';
 import { LoadWarning } from '../components/workload/workload';
 import { Check, Columns3, List, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -112,6 +116,9 @@ const TasksPage: React.FC = () => {
   const projectFilter = searchParams.get('project') ?? '';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Said after a change the server turned into a request (M1), and the offer to ask past the limit (M12).
+  const [notice, setNotice] = useState<string | null>(null);
+  const [overLimit, setOverLimit] = useState<typeof emptyDraft | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
 
@@ -252,9 +259,34 @@ const TasksPage: React.FC = () => {
       // The server's copy replaces the placeholder. Keeping the local id meant
       // the next change to this task was sent for a task that did not exist.
       setTasks((current) => current.map((item) => (item.id === localId ? { ...item, ...saved } : item)));
-    } catch {
+      // Work for another department was asked for rather than given (M1).
+      if ((saved as { assignmentRequest?: unknown })?.assignmentRequest) setNotice(t('tasks.requestSent'));
+    } catch (createError) {
       setTasks((current) => current.filter((item) => item.id !== localId));
-      setError(t('tasks.saveFailed'));
+      if (errorCodeOf(createError) === 'ASSIGNMENT_OVER_LIMIT') {
+        setError(apiErrorMessage(createError, t));
+        setOverLimit(fields);
+      } else {
+        setError(t('tasks.saveFailed'));
+      }
+    }
+  };
+
+  /** Past the limit: the task is made with nobody on it, and an administrator is asked to give it (M1, M12). */
+  const askAdministrator = async () => {
+    const fields = overLimit;
+    if (!fields) return;
+    setOverLimit(null);
+    setError(null);
+    try {
+      const saved = await operationsService.createTask({ ...fields, title: fields.title.trim(), assigneeId: undefined, estimatedHours: Number(fields.estimatedHours || 0), status: 'todo' } as Partial<WorkTask>);
+      if (saved?.id) {
+        setTasks((current) => [saved, ...current]);
+        await requestsService.askOverLimit(saved.id, fields.assigneeId);
+        setNotice(t('tasks.requestSent'));
+      }
+    } catch (askError) {
+      setError(apiErrorMessage(askError, t));
     }
   };
 
@@ -286,9 +318,10 @@ const TasksPage: React.FC = () => {
     try {
       const saved = await operationsService.updateTask(task.id, changes);
       if (saved) setTasks((current) => current.map((item) => (item.id === task.id ? { ...item, ...saved } : item)));
-    } catch {
+      if ((saved as { assignmentRequest?: unknown })?.assignmentRequest) setNotice(t('tasks.requestSent'));
+    } catch (updateError) {
       setTasks((current) => current.map((item) => (item.id === task.id ? task : item)));
-      setError(t(failureKey));
+      setError(errorCodeOf(updateError) === 'ASSIGNMENT_OVER_LIMIT' ? apiErrorMessage(updateError, t) : t(failureKey));
     }
   };
 
@@ -407,12 +440,24 @@ const TasksPage: React.FC = () => {
         </div>
       )}
 
+      {notice && (
+        <div role="status" className="flex items-start justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100">
+          <span>{notice}</span>
+          <button type="button" className="text-xs underline" onClick={() => setNotice(null)}>{t('common.close')}</button>
+        </div>
+      )}
+
       {error && (
         <div
           role="alert"
           className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300"
         >
           {error}
+          {overLimit && (
+            <button type="button" className="ml-3 font-medium underline" onClick={askAdministrator}>
+              {t('tasks.askAdmin')}
+            </button>
+          )}
         </div>
       )}
 
@@ -744,6 +789,27 @@ const TasksPage: React.FC = () => {
                 </dd>
               </div>
             </dl>
+            {/* Whether the person given the work has read the notice (§2), for whoever gives out work. */}
+            {canAssign && (
+              <TaskReceipts
+                key={`receipts-${openTask.id}`}
+                taskId={openTask.id}
+                nameOf={(userId) => {
+                  const member = members.find((candidate) => candidate.id === userId);
+                  return member ? memberName(member) : t('weekly.someone');
+                }}
+              />
+            )}
+            {/* The step's checklist (PLAN_V2 M2): its own lines, ticked by whoever does the work. */}
+            <TaskChecklist
+              key={`checklist-${openTask.id}`}
+              taskId={openTask.id}
+              canEdit={canAssign || openTask.assigneeId === user?.id}
+              nameOf={(userId) => {
+                const member = members.find((candidate) => candidate.id === userId);
+                return member ? memberName(member) : undefined;
+              }}
+            />
             <TaskDeliverables
               key={openTask.id}
               taskId={openTask.id}

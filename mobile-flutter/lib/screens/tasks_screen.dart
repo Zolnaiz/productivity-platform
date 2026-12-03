@@ -9,8 +9,15 @@ import '../providers/auth_provider.dart';
 import '../providers/task_provider.dart';
 import '../services/api_service.dart';
 import '../utils/phase_one_strings.dart';
+import 'calendar_screen.dart';
+import 'checklist_sheet.dart';
 import 'deliverables_sheet.dart';
+import 'goals_screen.dart';
+import 'notes_screen.dart';
+import 'org_screen.dart';
 import 'profile_screen.dart';
+import 'monitoring_screen.dart';
+import 'team_workload_screen.dart';
 
 class TasksScreen extends StatefulWidget {
   const TasksScreen({super.key});
@@ -168,11 +175,22 @@ class _TaskCard extends StatelessWidget {
                     showDeliverablesSheet(context,
                         api: tasks.api,
                         taskId: task.id,
+                        outbox: tasks.outbox,
                         onStatus: (status) =>
                             tasks.setReviewStatus(task.id, status));
                   },
                   icon: const Icon(Icons.attach_file),
                   label: Text(strings.text('docs')),
+                ),
+                // The step's checklist (PLAN_V2 M2); ticks are kept offline like a status change.
+                TextButton.icon(
+                  key: Key('checklist-${task.id}'),
+                  onPressed: () {
+                    final tasks = context.read<TaskProvider>();
+                    showChecklistSheet(context, api: tasks.api, taskId: task.id, outbox: tasks.outbox);
+                  },
+                  icon: const Icon(Icons.checklist),
+                  label: Text(strings.text('checklist.title')),
                 ),
                 if (task.reviewStatus != null && task.reviewStatus != 'none')
                   Text(strings.text('docs.status.${task.reviewStatus}'),
@@ -197,6 +215,19 @@ class AccountMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = PhaseOneStrings(Localizations.localeOf(context));
+    final screens = <String, Widget Function()>{
+      'goals': () => GoalsScreen(api: api),
+      'calendar': () => CalendarScreen(api: api),
+      'notes': () => NotesScreen(api: api),
+      'org': () => OrgScreen(api: api),
+      'workload': () => TeamWorkloadScreen(api: api),
+      'monitoring': () => MonitoringScreen(api: api),
+    };
+    // The team's workload only for those who give out work; others would be refused by the server.
+    String? role;
+    try {
+      role = context.read<AuthProvider>().user?.role;
+    } catch (_) {}
     return PopupMenuButton<String>(
       key: const Key('account-menu'),
       tooltip: strings.text('account'),
@@ -206,12 +237,24 @@ class AccountMenu extends StatelessWidget {
           context.read<AuthProvider>().logout();
         } else if (choice == 'profile') {
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(api: api)));
+        } else if (screens.containsKey(choice)) {
+          // My calendar, notes and today's goals (M3), and the organisation as a list (M13).
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => screens[choice]!()));
         } else {
           _requestDeletion(context, api);
         }
       },
       itemBuilder: (_) => [
         PopupMenuItem(value: 'profile', child: Text(strings.text('profile'))),
+        PopupMenuItem(value: 'goals', child: Text(strings.text('goals.title'))),
+        PopupMenuItem(value: 'calendar', child: Text(strings.text('calendar.title'))),
+        PopupMenuItem(value: 'notes', child: Text(strings.text('notes.title'))),
+        PopupMenuItem(value: 'org', child: Text(strings.text('org.title'))),
+        if (plannerRoles.contains(role))
+          PopupMenuItem(value: 'workload', child: Text(strings.text('workload.title'))),
+        // Monitoring and evaluation: the same roles hold reports:close on the server.
+        if (plannerRoles.contains(role))
+          PopupMenuItem(value: 'monitoring', child: Text(strings.text('me.title'))),
         PopupMenuItem(value: 'logout', child: Text(strings.text('logout'))),
         PopupMenuItem(value: 'delete', child: Text(strings.text('deleteAccount'))),
       ],

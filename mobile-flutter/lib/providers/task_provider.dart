@@ -1,6 +1,7 @@
 // The user's tasks: loads them (falling back to the read cache offline) and keeps status changes in the outbox
 // when there is no network.
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/task_model.dart';
@@ -46,7 +47,11 @@ class TaskProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whose list was last read, so a clash can read it again.
+  String? _assigneeId;
+
   Future<void> load({required String? assigneeId}) async {
+    _assigneeId = assigneeId;
     loading = true;
     error = null;
     notifyListeners();
@@ -61,7 +66,8 @@ class TaskProvider extends ChangeNotifier {
             .toList();
       });
       tasks = [
-        for (final task in mine) Task.fromJson(Map<String, dynamic>.from(task as Map))
+        for (final task in mine)
+          Task.fromJson(Map<String, dynamic>.from(task as Map))
       ];
       offlineSince = savedAt;
     } catch (e) {
@@ -80,7 +86,10 @@ class TaskProvider extends ChangeNotifier {
     ];
     notifyListeners();
     try {
-      final updated = await _api.updateTask(task.id, {'status': status});
+      // The status this screen showed: if somebody moved the task meanwhile, the server says so (EDIT_CONFLICT)
+      // instead of this change quietly undoing theirs.
+      final updated = await _api.updateTask(task.id, {'status': status},
+          expected: {'status': task.status});
       tasks = [
         for (final item in tasks)
           item.id == task.id ? Task.fromJson(updated) : item
@@ -95,11 +104,20 @@ class TaskProvider extends ChangeNotifier {
             method: 'PATCH',
             path: '/tasks/${task.id}',
             kind: 'task',
-            data: {'status': status});
+            data: {'status': status},
+            expected: {'status': task.status});
         error = null;
       } else {
+        // Refused - a clash included: the old status comes back, and a clash reads the list again so the person
+        // sees what stands now.
         tasks = before;
         error = e;
+        if (e is DioException &&
+            errorCodeOf(e) == 'EDIT_CONFLICT' &&
+            _assigneeId != null) {
+          await load(assigneeId: _assigneeId);
+          error = e;
+        }
       }
     }
     notifyListeners();

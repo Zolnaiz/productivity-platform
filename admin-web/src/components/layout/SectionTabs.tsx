@@ -23,7 +23,7 @@ const SectionTabs: React.FC = () => {
     <nav
       aria-label={t(here.section.labelKey)}
       data-testid="section-tabs"
-      className="mb-6 overflow-x-auto border-b border-gray-200 dark:border-gray-700"
+      className="no-print mb-6 overflow-x-auto border-b border-gray-200 dark:border-gray-700"
     >
       <ul className="flex min-w-max gap-1">
         {here.section.pages.map((page) => {

@@ -1,6 +1,7 @@
 // All user-visible text of the mobile app (Mongolian and English) and the Mongolian Material/Cupertino
 // localisation delegates.
 
+import '../models/five_s_model.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -76,12 +77,16 @@ class PhaseOneStrings {
 
   /// After answering the questionnaire: what the ten answers come to.
   String susThanks(num score) {
-    final shown = score == score.roundToDouble() ? score.toInt().toString() : '$score';
-    return mn ? 'Баярлалаа. Таны хариулт 100-аас $shown оноо.' : 'Thank you. Your answers come to $shown out of 100.';
+    final shown =
+        score == score.roundToDouble() ? score.toInt().toString() : '$score';
+    return mn
+        ? 'Баярлалаа. Таны хариулт 100-аас $shown оноо.'
+        : 'Thank you. Your answers come to $shown out of 100.';
   }
 
   /// What a screen reader says for one of the five answers to a statement.
-  String susChoice(int item, int value) => mn ? 'S$item өгүүлбэрт $value' : '$value for statement S$item';
+  String susChoice(int item, int value) =>
+      mn ? 'S$item өгүүлбэрт $value' : '$value for statement S$item';
 
   String hoursValue(double hours) {
     final shown =
@@ -114,7 +119,8 @@ class PhaseOneStrings {
 
   String scoreSoFar(int score) => mn ? 'Оноо: $score%' : 'Score: $score%';
 
-  String gembaStep(int number) => mn ? 'Дараагийн алхам $number' : 'Follow-up $number';
+  String gembaStep(int number) =>
+      mn ? 'Дараагийн алхам $number' : 'Follow-up $number';
 
   String dueOn(String day) => mn ? 'Дуусах: $day' : 'Due $day';
 
@@ -149,9 +155,27 @@ class PhaseOneStrings {
       ? 'Сүлжээгүй. ${sentAt(at, now)}-д уншсан мэдээллийг харуулж байна.'
       : 'Offline. Showing what was read ${sentAt(at, now).toLowerCase()}.';
 
-  String keptRefused(int count) => mn
-      ? 'Хадгалсан $count зүйлийг сервер хүлээж авсангүй.'
-      : 'The server did not take $count kept change${count == 1 ? '' : 's'}.';
+  /// [conflicts] of the [count] were refused because somebody else changed the same thing first.
+  /// The room an area stands in, its floor, and its open red tags per 100 m² (P3-26).
+  String roomLine(ZoneRoom room, double? perHundred) {
+    String number(num value) => value % 1 == 0 ? value.toInt().toString() : value.toStringAsFixed(1);
+    final name = room.name.trim().isNotEmpty ? room.name.trim() : (mn ? 'Нэргүй өрөө' : 'Unnamed room');
+    final area = '${number(room.areaSquareMetres)} ${mn ? 'м²' : 'm²'}';
+    if (perHundred == null) return '$name · $area';
+    return mn
+        ? '$name · $area · 100 м² тутамд ${number(perHundred)} нээлттэй шошго'
+        : '$name · $area · ${number(perHundred)} open red tags per 100 m²';
+  }
+
+  String keptRefused(int count, {int conflicts = 0}) {
+    final base = mn
+        ? 'Хадгалсан $count зүйлийг сервер хүлээж авсангүй.'
+        : 'The server did not take $count kept change${count == 1 ? '' : 's'}.';
+    if (conflicts == 0) return base;
+    return mn
+        ? '$base Үүнээс $conflicts нь энэ хооронд өөр хүн өөрчилсөн зүйл байсан - одоогийн байдлыг харна уу.'
+        : '$base $conflicts of them had been changed by somebody else in the meantime - look at them as they are now.';
+  }
 
   String taskTitle(
       {required String title,
@@ -173,6 +197,21 @@ const _raisedMn = {
   'raised.deliverableSubmitted': 'Хянах баримт ирлээ: {{title}}',
   'raised.deliverableApproved': 'Таны баримт батлагдлаа: {{title}}',
   'raised.deliverableReturned': 'Таны баримтыг буцаалаа: {{title}}',
+  'raised.stepReady': 'Өмнөх алхам дууслаа, эхэлж болно: {{title}}',
+  'raised.directiveSent': 'Шинэ чиглэл ирлээ: {{title}}',
+  'raised.directiveAccepted': 'Чиглэлийг хүлээн авлаа: {{title}}',
+  'raised.directiveDone': 'Чиглэл биеллээ: {{title}}',
+  'raised.requestReceived': 'Шийдвэрлэх хүсэлт ирлээ: {{title}}',
+  'raised.requestApproved': 'Таны хүсэлтийг баталлаа: {{title}}',
+  'raised.requestReturned': 'Таны хүсэлтийг буцаалаа: {{title}}',
+  'raised.requestReminder': 'Таны шийдвэрийг хүлээж байна: {{title}}',
+  'raised.requestEscalated': 'Хүсэлт танд шилжлээ: {{title}}',
+  'raised.reviewToRate': 'Үнэлэх гүйцэтгэлийн үнэлгээ ирлээ: {{title}}',
+  'raised.reviewApproved': 'Таны гүйцэтгэлийн үнэлгээ бэлэн боллоо: {{title}}',
+  'raised.reviewDisputed': 'Гүйцэтгэлийн үнэлгээнд гомдол гаргалаа: {{title}}',
+  'raised.pinDue': 'Сануулга: {{title}}',
+  'raised.certificateExpiring': 'Гэрчилгээний хугацаа {{date}}-нд дуусна: {{title}} ({{name}})',
+  'raised.monthReport': '{{month}}-ын тайлан: хугацаандаа {{onTime}}%, хоцорсон {{late}}, 5S {{audit}}, тайлан бичсэн {{checkins}}%',
   'raised.ideaDeclined': 'Таны санааг одоохондоо хэрэгжүүлэхгүй: {{title}}',
   'raised.ideaDone': 'Таны санаа хэрэгжлээ: {{title}}',
   'raised.tierAuditDue': '{{layer}}-ын 5S аудитын хугацаа болсон: {{place}}',
@@ -204,6 +243,21 @@ const _raisedEn = {
   'raised.deliverableSubmitted': 'Documents to review: {{title}}',
   'raised.deliverableApproved': 'Your documents were approved: {{title}}',
   'raised.deliverableReturned': 'Your documents were returned: {{title}}',
+  'raised.stepReady': 'You can start: {{title}}',
+  'raised.directiveSent': 'New directive: {{title}}',
+  'raised.directiveAccepted': 'Directive accepted: {{title}}',
+  'raised.directiveDone': 'Directive done: {{title}}',
+  'raised.requestReceived': 'Request to decide: {{title}}',
+  'raised.requestApproved': 'Your request was approved: {{title}}',
+  'raised.requestReturned': 'Your request was returned: {{title}}',
+  'raised.requestReminder': 'Still waiting for your decision: {{title}}',
+  'raised.requestEscalated': 'A request moved to you: {{title}}',
+  'raised.reviewToRate': 'A performance review to rate: {{title}}',
+  'raised.reviewApproved': 'Your performance review is ready: {{title}}',
+  'raised.reviewDisputed': 'A performance review was objected to: {{title}}',
+  'raised.pinDue': 'Reminder: {{title}}',
+  'raised.certificateExpiring': 'Certificate ends {{date}}: {{title}} ({{name}})',
+  'raised.monthReport': 'Report for {{month}}: on time {{onTime}}%, late {{late}}, 5S {{audit}}, check-ins {{checkins}}%',
   'raised.ideaDeclined': 'Your idea was not taken up: {{title}}',
   'raised.ideaDone': 'Your idea is in place: {{title}}',
   'raised.tierAuditDue': '{{layer}} 5S audit due: {{place}}',
@@ -252,7 +306,8 @@ const _en = {
   'redTagSaved': 'Red tag added.',
   'takePhoto': 'Photograph it',
   'photoSaved': 'Photograph added.',
-  'shortfallPrompt': 'Where it fell short. A photograph of each shows what has to change.',
+  'shortfallPrompt':
+      'Where it fell short. A photograph of each shows what has to change.',
   'walkDone': 'Done',
   'inboxEmpty':
       'Nothing here yet. Work given to you and the morning reminder arrive here.',
@@ -264,7 +319,8 @@ const _en = {
   'forProject': 'For which project (optional)',
   'noProject': 'Not for a particular project',
   'taskProject': 'Task’s project',
-  'workLinksUnavailable': 'Some project or task choices could not be refreshed. Try again or record work without a link.',
+  'workLinksUnavailable':
+      'Some project or task choices could not be refreshed. Try again or record work without a link.',
   'noTask': 'Not for a particular task',
   'blockers': 'Anything in the way',
   'saveLog': 'Save',
@@ -280,13 +336,176 @@ const _en = {
   'docs.empty': 'No documents yet. Take a photo of the finished work.',
   'docs.photo': 'Take a photo',
   'docs.submit': 'Send for review',
-  'docs.waiting': 'Sent for review. The files cannot change until it is decided.',
+  'docs.waiting':
+      'Sent for review. The files cannot change until it is decided.',
   'docs.locked': 'Approved. The documents are locked.',
   'docs.returned': 'Returned for changes:',
   'docs.status.none': 'Not sent',
   'docs.status.submitted': 'Under review',
   'docs.status.approved': 'Approved',
   'docs.status.returned': 'Returned',
+  'docs.keptOffline':
+      '{{count}} photo(s) taken offline: sent when the phone is back online.',
+  'docs.tooManyKept':
+      'No connection, and the phone already holds 5 photos to send. Send those first.',
+  'feeling.label': 'How did this week feel? (optional)',
+  'feeling.1': 'Very hard',
+  'feeling.2': 'Hard',
+  'feeling.3': 'All right',
+  'feeling.4': 'Good',
+  'feeling.5': 'Very good',
+  'feeling.share': 'Let my department manager see it',
+  'feeling.hint':
+      'Only you see it otherwise. It is never used to judge your work.',
+  'requests.title': 'Requests to me',
+  'requests.none': 'Nothing waiting for your decision.',
+  'requests.stepRecommend': 'Step {step} of {of}: your recommendation passes it on',
+  'requests.stepLast': 'Step {step} of {of}: the final decision',
+  'requests.approve': 'Approve',
+  'requests.return': 'Return',
+  'requests.reason': 'Why? (at least 3 letters)',
+  'requests.type.cross_unit_task': 'Work for your department',
+  'requests.type.skill': 'Skill',
+  'requests.type.over_limit': 'Work past the limit',
+  'requests.type.job_grade': 'Job grade',
+  'requests.type.promotion': 'Promotion',
+  'workload.title': 'Team workload',
+  'workload.hint':
+      "Hours of open work this week against each person's own capacity; leave lowers it.",
+  'workload.none': 'Nobody has work assigned yet.',
+  'workload.level.free': 'Has room',
+  'workload.level.busy': 'Busy',
+  'workload.level.over': 'Over capacity',
+  'workload.hours': '{hours} of {capacity} h ({percent}%)',
+  'workload.open': '{count} open',
+  'workload.late': '{count} late',
+  'workload.moves': 'Suggested moves',
+  'workload.moveLine':
+      '{hours} h from {from} ({fromPercent}% after) to {to} ({toPercent}% after)',
+  'workload.move': 'Give it to {name}',
+  'workload.moveAsk': 'Give this task to {name}?',
+  'certificates.title': 'Certificates',
+  'certificates.valid': 'valid to {date}',
+  'certificates.expiring': 'ends {date}',
+  'certificates.expired': 'ended {date}',
+  'certificates.permanent': 'no end date',
+  'cv.title': 'My CV file',
+  'cv.none': 'No CV file yet.',
+  'cv.add': 'Add a CV file',
+  'cv.replace': 'Replace the CV file',
+  'cv.hint': 'PDF or Word. Only you and those who manage people can open it.',
+  'cv.remove': 'Remove',
+  'cv.open': 'Open',
+  'cv.noApp': 'No app on this phone opens this file.',
+  'cv.removeAsk': 'Remove your CV file? This cannot be undone.',
+  'history.title': 'Where I have worked',
+  'history.none': 'No moves recorded yet.',
+  'history.since': 'since {from}',
+  'history.until': 'until {to}',
+  'history.field.position': 'Position',
+  'history.field.department': 'Department',
+  'history.field.team': 'Team',
+  'me.title': 'Monitoring and evaluation',
+  'me.composite': 'Composite index',
+  'me.compositeHint': 'Every indicator against its baseline (= 100), weighted.',
+  'me.empty': 'No indicators yet. They are set up on the web.',
+  'me.noPillar': 'Not in a pillar',
+  'me.index': 'Index {value}',
+  'me.latest': '{value} in {month}',
+  'me.target': 'Target {value} by {month} · forecast {forecast}',
+  'me.status.achieved': 'Achieved',
+  'me.status.on_track': 'On track',
+  'me.status.at_risk': 'At risk',
+  'me.status.off_track': 'Off track',
+  'me.status.no_target': 'No target',
+  'me.status.no_data': 'No data',
+  'me.outputs': 'Output in {month}',
+  'me.outputsHint': 'Tap a department to type what it produced this month.',
+  'me.outputFor': '{name}, {month}',
+  'me.perHour': '{value} per hour',
+  'me.noOutput': 'Not typed yet',
+  'me.tapToType': 'Tap to type {month}',
+  'me.save': 'Save',
+  'calendar.title': 'My calendar',
+  'calendar.none': 'Nothing dated in the coming month.',
+  'calendar.late': 'Late',
+  'calendar.done': 'Done',
+  'calendar.until': 'until {day}',
+  'calendar.kind.task': 'Task',
+  'calendar.kind.directive': 'Directive',
+  'calendar.kind.goal': 'Development goal',
+  'calendar.kind.pin': 'Pinned note',
+  'calendar.kind.leave': 'Leave',
+  'notes.title': 'My notes',
+  'notes.new': 'New note',
+  'notes.none': 'No notes yet. Only you can see them.',
+  'notes.titleLabel': 'Title',
+  'notes.content': 'Note',
+  'notes.save': 'Save',
+  'notes.pin': 'Pin',
+  'notes.unpin': 'Unpin',
+  'notes.remind': 'Remind me on a day',
+  'notes.remindOn': 'Reminder on {day}',
+  'notes.toTask': 'Make it a task',
+  'notes.madeTask': 'The note is now a task of yours.',
+  'notes.isTask': 'Made into a task',
+  'notes.delete': 'Delete',
+  'notes.deleteAsk': 'Delete this note?',
+  'goals.title': "Today's goals",
+  'goals.add': 'Add a goal for today',
+  'goals.none': 'No goals for today yet.',
+  'goals.progress': '{done} of {all} done',
+  'org.title': 'Organisation',
+  'org.search': 'Search people, positions, skills',
+  'org.noneFound': 'Nobody matches that.',
+  'org.status.calm': 'Calm',
+  'org.status.busy': 'Busy',
+  'org.status.strained': 'Strained',
+  'org.people': '{count} people',
+  'org.over': '{count} over capacity',
+  'org.late': '{count} with late work',
+  'org.noDepartment': 'Not in a department',
+  'org.projectTeams': 'Project teams',
+  'org.empty': 'Nobody here yet.',
+  'org.manager': 'Manager',
+  'org.level': 'Level {level}',
+  'org.age': '{age} years',
+  'org.workload': 'This week',
+  'org.hours': '{hours} of {capacity} hours',
+  'org.skills': 'Skills',
+  'org.projects': 'Projects',
+  'leave.title': 'My leave',
+  'leave.hint':
+      'Days away lower your hours for the week, and your approvals go to a substitute.',
+  'leave.none': 'No leave coming up.',
+  'leave.from': 'From',
+  'leave.to': 'To',
+  'leave.kindLabel': 'Kind',
+  'leave.note': 'Note (optional)',
+  'leave.add': 'Record leave',
+  'leave.remove': 'Remove',
+  'leave.saved': 'Leave recorded.',
+  'leave.kind.vacation': 'Vacation',
+  'leave.kind.sick': 'Sick leave',
+  'leave.kind.training': 'Training',
+  'leave.kind.other': 'Other',
+  'leave.kind.away': 'Away',
+  'requests.type.credit_spend': 'Spending credits',
+  'requests.type.org_change': 'Map draft',
+  'emailChoices.title': 'E-mail notifications',
+  'emailChoices.hint':
+      'Everything always reaches your inbox in the app. Choose what also comes by e-mail.',
+  'emailChoices.locked': 'Always: must reach you',
+  'emailChoices.tasks': 'Work given to me',
+  'emailChoices.reviews': 'My documents reviewed',
+  'emailChoices.requests': 'Requests for my decision',
+  'emailChoices.directives': 'Directives',
+  'emailChoices.digests': 'Morning summary',
+  'emailChoices.quality': '5S, audits and ideas',
+  'emailChoices.other': 'Everything else',
+  'checklist.title': 'Checklist',
+  'checklist.empty': 'No lines yet.',
+  'checklist.add': 'Add a line',
   'group.late': 'Late',
   'group.today': 'Due today',
   'group.week': 'This week',
@@ -306,7 +525,8 @@ const _en = {
   'account': 'Account',
   'cancel': 'Cancel',
   'deleteAccount': 'Request account deletion',
-  'deleteAccountExplain': 'Your organization’s administrators will be asked to delete your account. Your work records belong to the organization and may be kept as its records say.',
+  'deleteAccountExplain':
+      'Your organization’s administrators will be asked to delete your account. Your work records belong to the organization and may be kept as its records say.',
   'deleteAccountSend': 'Send the request',
   'deleteAccountSent': 'Your request was sent to the administrators.',
   'myWeek': 'My week',
@@ -337,13 +557,17 @@ const _en = {
   'scanLabel': 'Scan a label',
   'scanHint': 'Point the camera at the QR code on an area’s 5S label.',
   'notALabel': 'That code is not a 5S area label.',
-  'labelUnknown': 'This label names an area that is not on your organization’s plans.',
-  'cameraUnavailable': 'The camera could not be opened. Allow it in the phone’s settings.',
+  'labelUnknown':
+      'This label names an area that is not on your organization’s plans.',
+  'cameraUnavailable':
+      'The camera could not be opened. Allow it in the phone’s settings.',
   'keptNow': 'No network. Kept on this phone to send later.',
   'susTitle': 'Usability questionnaire',
-  'susReminder': 'The usability questionnaire is open: ten statements, about two minutes.',
+  'susReminder':
+      'The usability questionnaire is open: ten statements, about two minutes.',
   'susAnswer': 'Answer',
-  'susScaleHint': 'For each statement, choose from 1 (strongly disagree) to 5 (strongly agree).',
+  'susScaleHint':
+      'For each statement, choose from 1 (strongly disagree) to 5 (strongly agree).',
   'susDisagree': 'Strongly disagree',
   'susAgree': 'Strongly agree',
   'susAnswerAll': 'Answer all ten statements to send.',
@@ -351,22 +575,28 @@ const _en = {
   'sus.s1': 'I think that I would like to use this system frequently.',
   'sus.s2': 'I found the system unnecessarily complex.',
   'sus.s3': 'I thought the system was easy to use.',
-  'sus.s4': 'I think that I would need the support of a technical person to be able to use this system.',
-  'sus.s5': 'I found the various functions in this system were well integrated.',
+  'sus.s4':
+      'I think that I would need the support of a technical person to be able to use this system.',
+  'sus.s5':
+      'I found the various functions in this system were well integrated.',
   'sus.s6': 'I thought there was too much inconsistency in this system.',
-  'sus.s7': 'I would imagine that most people would learn to use this system very quickly.',
+  'sus.s7':
+      'I would imagine that most people would learn to use this system very quickly.',
   'sus.s8': 'I found the system very cumbersome to use.',
   'sus.s9': 'I felt very confident using the system.',
-  'sus.s10': 'I needed to learn a lot of things before I could get going with this system.',
+  'sus.s10':
+      'I needed to learn a lot of things before I could get going with this system.',
   'signIn': 'Sign in',
   'appName': 'Бүтээмж',
   'signInHint': 'Sign in with your organization account',
   'server': 'Server',
   'serverChange': 'Change',
   'serverAddress': 'Your organization’s server',
-  'serverAddressHint': 'The address your organization gave you, e.g. work.example.com',
+  'serverAddressHint':
+      'The address your organization gave you, e.g. work.example.com',
   'serverUse': 'Use',
-  'serverUnreachable': 'No Productivity Platform server answered at this address. Check it and the network, and try again.',
+  'serverUnreachable':
+      'No Productivity Platform server answered at this address. Check it and the network, and try again.',
   'logout': 'Sign out',
   'todayTitle': 'Today',
   'todayScan': 'Check an area by QR',
@@ -404,10 +634,25 @@ const _en = {
   'review': 'In review',
   'done': 'Done',
   'error.AUTH_INVALID_CREDENTIALS': 'Email or password is incorrect.',
-  'error.DELIVERABLE_LOCKED': 'These documents are under review or approved and cannot be changed.',
-  'error.DELIVERABLE_STATE': 'That step does not apply to the documents now. Reload and try again.',
-  'error.DELIVERABLE_NO_FILES': 'Add at least one document before sending it for review.',
+  'error.DELIVERABLE_LOCKED':
+      'These documents are under review or approved and cannot be changed.',
+  'error.DELIVERABLE_STATE':
+      'That step does not apply to the documents now. Reload and try again.',
+  'error.DELIVERABLE_NO_FILES':
+      'Add at least one document before sending it for review.',
   'error.SELF_REVIEW': 'Nobody approves or returns their own work.',
+  'error.REQUEST_STATE': 'This request has already been decided or taken back.',
+  'error.NO_APPROVER':
+      'Nobody in the organisation can decide this request right now.',
+  'error.NOT_ENOUGH_CREDITS': 'There are not enough credits for this.',
+  'error.LEAVE_OVERLAP':
+      'This person is already on leave on some of these days.',
+  'error.EDIT_CONFLICT':
+      'Somebody else changed this in the meantime. Look at it as it is now and try again.',
+  'error.ASSIGNMENT_OVER_LIMIT':
+      'This person is past the organisation’s limit for open work.',
+  'error.APPROVAL_REQUIRED':
+      'In this project a step is finished by approving its documents. Send them for review.',
   'error.AUTH_ACCOUNT_INACTIVE':
       'This account has been deactivated. Contact your workspace admin.',
   'error.AUTH_EMAIL_TAKEN':
@@ -465,7 +710,8 @@ const _mn = {
   'redTagSaved': 'Улаан шошго нэмэгдлээ.',
   'takePhoto': 'Зураг авах',
   'photoSaved': 'Зураг нэмэгдлээ.',
-  'shortfallPrompt': 'Шаардлага хангаагүй хэсгүүд. Тус бүрийн зураг юуг өөрчлөхийг харуулна.',
+  'shortfallPrompt':
+      'Шаардлага хангаагүй хэсгүүд. Тус бүрийн зураг юуг өөрчлөхийг харуулна.',
   'walkDone': 'Болсон',
   'inboxEmpty': 'Одоогоор алга. Танд оноосон ажил, өглөөний сануулга энд ирнэ.',
   'whatDidYouDo': 'Юу хийсэн бэ?',
@@ -476,7 +722,8 @@ const _mn = {
   'forProject': 'Аль төсөлд (заавал биш)',
   'noProject': 'Тодорхой төсөлд хамаарахгүй',
   'taskProject': 'Ажлын төсөл',
-  'workLinksUnavailable': 'Төсөл эсвэл ажлын жагсаалтыг шинэчилж чадсангүй. Дахин оролдох эсвэл холбоосгүй бүртгэж болно.',
+  'workLinksUnavailable':
+      'Төсөл эсвэл ажлын жагсаалтыг шинэчилж чадсангүй. Дахин оролдох эсвэл холбоосгүй бүртгэж болно.',
   'noTask': 'Тодорхой ажилд хамаарахгүй',
   'blockers': 'Саад болж буй зүйл',
   'saveLog': 'Хадгалах',
@@ -492,13 +739,176 @@ const _mn = {
   'docs.empty': 'Баримт алга. Хийсэн ажлынхаа зургийг авна уу.',
   'docs.photo': 'Зураг авах',
   'docs.submit': 'Хянуулахаар илгээх',
-  'docs.waiting': 'Хянуулахаар илгээсэн. Шийдэх хүртэл файлыг өөрчлөх боломжгүй.',
+  'docs.waiting':
+      'Хянуулахаар илгээсэн. Шийдэх хүртэл файлыг өөрчлөх боломжгүй.',
   'docs.locked': 'Батлагдсан. Баримт түгжигдсэн.',
   'docs.returned': 'Засуулахаар буцаасан:',
   'docs.status.none': 'Илгээгээгүй',
   'docs.status.submitted': 'Хянагдаж байна',
   'docs.status.approved': 'Батлагдсан',
   'docs.status.returned': 'Буцаагдсан',
+  'docs.keptOffline':
+      'Сүлжээгүй үед {{count}} зураг авсан: сүлжээ орж ирэхэд илгээгдэнэ.',
+  'docs.tooManyKept':
+      'Сүлжээ алга, утсанд илгээх 5 зураг хүлээж байна. Эхлээд тэднийг илгээнэ үү.',
+  'feeling.label': 'Энэ долоо хоног ямар санагдав? (заавал биш)',
+  'feeling.1': 'Маш хэцүү',
+  'feeling.2': 'Хэцүү',
+  'feeling.3': 'Дажгүй',
+  'feeling.4': 'Сайн',
+  'feeling.5': 'Маш сайн',
+  'feeling.share': 'Хэлтсийн даргадаа харуулах',
+  'feeling.hint':
+      'Эс бөгөөс зөвхөн та харна. Ажлыг тань дүгнэхэд хэзээ ч ашиглахгүй.',
+  'requests.title': 'Надад ирсэн хүсэлт',
+  'requests.none': 'Таны шийдвэр хүлээж буй хүсэлт алга.',
+  'requests.stepRecommend': '{of} шатны {step}-р шат: таны санал дараагийн шат руу дамжина',
+  'requests.stepLast': '{of} шатны {step}-р шат: эцсийн шийдвэр',
+  'requests.approve': 'Батлах',
+  'requests.return': 'Буцаах',
+  'requests.reason': 'Яагаад? (3-аас доошгүй үсэг)',
+  'requests.type.cross_unit_task': 'Танай хэлтсийн ажил',
+  'requests.type.skill': 'Ур чадвар',
+  'requests.type.over_limit': 'Хязгаараас хэтэрсэн ажил',
+  'requests.type.job_grade': 'Ажлын байрны зэрэглэл',
+  'requests.type.promotion': 'Дэвших',
+  'workload.title': 'Багийн ачаалал',
+  'workload.hint':
+      'Энэ долоо хоногийн нээлттэй ажлын цагийг хүн бүрийн өөрийн хүчин чадалтай харьцуулна; чөлөө үүнийг бууруулна.',
+  'workload.none': 'Одоогоор хэнд ч ажил оноогоогүй байна.',
+  'workload.level.free': 'Сул',
+  'workload.level.busy': 'Ачаалалтай',
+  'workload.level.over': 'Хэтэрсэн',
+  'workload.hours': '{capacity} цагаас {hours} ({percent}%)',
+  'workload.open': '{count} нээлттэй',
+  'workload.late': '{count} хоцорсон',
+  'workload.moves': 'Шилжүүлэх санал',
+  'workload.moveLine':
+      '{hours} цаг: {from} ({fromPercent}% болно) → {to} ({toPercent}% болно)',
+  'workload.move': 'Өгөх: {name}',
+  'workload.moveAsk': 'Энэ ажлыг шилжүүлэх үү? Авах хүн: {name}',
+  'certificates.title': 'Гэрчилгээ',
+  'certificates.valid': '{date} хүртэл хүчинтэй',
+  'certificates.expiring': '{date}-нд дуусна',
+  'certificates.expired': '{date}-нд дууссан',
+  'certificates.permanent': 'хугацаагүй',
+  'cv.title': 'Миний намтрын файл',
+  'cv.none': 'Намтрын файл алга.',
+  'cv.add': 'Намтрын файл нэмэх',
+  'cv.replace': 'Намтрын файлыг солих',
+  'cv.hint': 'PDF эсвэл Ворд. Зөвхөн та болон хүний нөөц хариуцсан хүн нээнэ.',
+  'cv.remove': 'Устгах',
+  'cv.open': 'Нээх',
+  'cv.noApp': 'Энэ файлыг нээх програм утсанд алга.',
+  'cv.removeAsk': 'Намтрын файлаа устгах уу? Буцаах боломжгүй.',
+  'history.title': 'Ажилласан түүх',
+  'history.none': 'Шилжилт бүртгэгдээгүй.',
+  'history.since': '{from}-аас',
+  'history.until': '{to} хүртэл',
+  'history.field.position': 'Албан тушаал',
+  'history.field.department': 'Хэлтэс',
+  'history.field.team': 'Баг',
+  'me.title': 'Хяналт-үнэлгээ',
+  'me.composite': 'Нийлмэл индекс',
+  'me.compositeHint': 'Шалгуур бүрийг суурь түвшинтэй нь (= 100) харьцуулж жинлэсэн.',
+  'me.empty': 'Шалгуур үзүүлэлт алга. Вэбээс тохируулна.',
+  'me.noPillar': 'Тулгуургүй',
+  'me.index': 'Индекс {value}',
+  'me.latest': '{month}: {value}',
+  'me.target': 'Зорилт {month}: {value} · таамаг {forecast}',
+  'me.status.achieved': 'Хүрсэн',
+  'me.status.on_track': 'Хэвийн',
+  'me.status.at_risk': 'Эрсдэлтэй',
+  'me.status.off_track': 'Хоцорсон',
+  'me.status.no_target': 'Зорилтгүй',
+  'me.status.no_data': 'Мэдээлэлгүй',
+  'me.outputs': '{month}-ийн бүтээгдэхүүн',
+  'me.outputsHint': 'Хэлтэс дээр дарж энэ сард үйлдвэрлэснийг оруулна.',
+  'me.outputFor': '{name}, {month}',
+  'me.perHour': 'Цагт {value}',
+  'me.noOutput': 'Оруулаагүй',
+  'me.tapToType': '{month}-ийн утгыг оруулахын тулд дарна уу',
+  'me.save': 'Хадгалах',
+  'calendar.title': 'Миний календарь',
+  'calendar.none': 'Ирэх сард огноотой зүйл алга.',
+  'calendar.late': 'Хоцорсон',
+  'calendar.done': 'Дууссан',
+  'calendar.until': '{day} хүртэл',
+  'calendar.kind.task': 'Ажил',
+  'calendar.kind.directive': 'Чиглэл',
+  'calendar.kind.goal': 'Хөгжлийн зорилго',
+  'calendar.kind.pin': 'Пин',
+  'calendar.kind.leave': 'Чөлөө',
+  'notes.title': 'Миний тэмдэглэл',
+  'notes.new': 'Шинэ тэмдэглэл',
+  'notes.none': 'Тэмдэглэл алга. Зөвхөн та харна.',
+  'notes.titleLabel': 'Гарчиг',
+  'notes.content': 'Тэмдэглэл',
+  'notes.save': 'Хадгалах',
+  'notes.pin': 'Пин хийх',
+  'notes.unpin': 'Пинийг авах',
+  'notes.remind': 'Тодорхой өдөр сануулах',
+  'notes.remindOn': 'Сануулах өдөр: {day}',
+  'notes.toTask': 'Ажил болгох',
+  'notes.madeTask': 'Тэмдэглэл таны ажил боллоо.',
+  'notes.isTask': 'Ажил болгосон',
+  'notes.delete': 'Устгах',
+  'notes.deleteAsk': 'Энэ тэмдэглэлийг устгах уу?',
+  'goals.title': 'Өнөөдрийн зорилго',
+  'goals.add': 'Өнөөдрийн зорилго нэмэх',
+  'goals.none': 'Өнөөдөр зорилго алга.',
+  'goals.progress': 'Дууссан: {done}/{all}',
+  'org.title': 'Байгууллага',
+  'org.search': 'Хүн, албан тушаал, ур чадвараар хайх',
+  'org.noneFound': 'Тохирох хүн олдсонгүй.',
+  'org.status.calm': 'Тайван',
+  'org.status.busy': 'Ачаалалтай',
+  'org.status.strained': 'Хэт ачаалалтай',
+  'org.people': '{count} хүн',
+  'org.over': '{count} нь хүчин чадлаасаа хэтэрсэн',
+  'org.late': '{count} нь хоцорсон ажилтай',
+  'org.noDepartment': 'Хэлтэсгүй',
+  'org.projectTeams': 'Төслийн багууд',
+  'org.empty': 'Энд одоогоор хүн алга.',
+  'org.manager': 'Удирдлага',
+  'org.level': 'Түвшин {level}',
+  'org.age': '{age} настай',
+  'org.workload': 'Энэ долоо хоног',
+  'org.hours': '{capacity} цагаас {hours}',
+  'org.skills': 'Ур чадвар',
+  'org.projects': 'Төслүүд',
+  'leave.title': 'Миний чөлөө',
+  'leave.hint':
+      'Чөлөөтэй өдрүүд долоо хоногийн цагийг тань бууруулж, таны шийдвэрлэх хүсэлтүүд орлогчид шилжинэ.',
+  'leave.none': 'Ойрын чөлөө алга.',
+  'leave.from': 'Эхлэх',
+  'leave.to': 'Дуусах',
+  'leave.kindLabel': 'Төрөл',
+  'leave.note': 'Тэмдэглэл (заавал биш)',
+  'leave.add': 'Чөлөө бүртгэх',
+  'leave.remove': 'Устгах',
+  'leave.saved': 'Чөлөө бүртгэгдлээ.',
+  'leave.kind.vacation': 'Ээлжийн амралт',
+  'leave.kind.sick': 'Өвчний чөлөө',
+  'leave.kind.training': 'Сургалт',
+  'leave.kind.other': 'Бусад',
+  'leave.kind.away': 'Эзгүй',
+  'requests.type.credit_spend': 'Оноо зарцуулах',
+  'requests.type.org_change': 'Бүтцийн ноорог',
+  'emailChoices.title': 'Имэйл мэдэгдэл',
+  'emailChoices.hint':
+      'Бүх мэдэгдэл апп доторх хайрцагт заавал ирнэ. Алийг нь имэйлээр ч авахаа сонгоно уу.',
+  'emailChoices.locked': 'Заавал: танд хүрэх ёстой',
+  'emailChoices.tasks': 'Надад өгсөн ажил',
+  'emailChoices.reviews': 'Миний баримтын хяналт',
+  'emailChoices.requests': 'Миний шийдвэр хүлээж буй хүсэлт',
+  'emailChoices.directives': 'Удирдлагын чиглэл',
+  'emailChoices.digests': 'Өглөөний тойм',
+  'emailChoices.quality': '5S, аудит, санаа',
+  'emailChoices.other': 'Бусад',
+  'checklist.title': 'Шалгах жагсаалт',
+  'checklist.empty': 'Мөр алга.',
+  'checklist.add': 'Мөр нэмэх',
   'group.late': 'Хоцорсон',
   'group.today': 'Өнөөдөр дуусах',
   'group.week': 'Энэ долоо хоногт',
@@ -518,7 +928,8 @@ const _mn = {
   'account': 'Бүртгэл',
   'cancel': 'Болих',
   'deleteAccount': 'Бүртгэл устгах хүсэлт',
-  'deleteAccountExplain': 'Таны байгууллагын админуудаас таны бүртгэлийг устгахыг хүснэ. Ажлын бүртгэлүүд тань байгууллагын өмч тул байгууллагын журмын дагуу хадгалагдаж магадгүй.',
+  'deleteAccountExplain':
+      'Таны байгууллагын админуудаас таны бүртгэлийг устгахыг хүснэ. Ажлын бүртгэлүүд тань байгууллагын өмч тул байгууллагын журмын дагуу хадгалагдаж магадгүй.',
   'deleteAccountSend': 'Хүсэлт илгээх',
   'deleteAccountSent': 'Таны хүсэлт админуудад илгээгдлээ.',
   'myWeek': 'Миний долоо хоног',
@@ -553,9 +964,11 @@ const _mn = {
   'cameraUnavailable': 'Камер нээгдсэнгүй. Утасны тохиргооноос зөвшөөрнө үү.',
   'keptNow': 'Сүлжээ алга. Утсанд хадгаллаа, дараа нь илгээнэ.',
   'susTitle': 'Хэрэглэхэд хялбар байдлын асуулга',
-  'susReminder': 'Хэрэглэхэд хялбар байдлын асуулга нээлттэй байна: арван өгүүлбэр, 2 минут орчим.',
+  'susReminder':
+      'Хэрэглэхэд хялбар байдлын асуулга нээлттэй байна: арван өгүүлбэр, 2 минут орчим.',
   'susAnswer': 'Хариулах',
-  'susScaleHint': 'Өгүүлбэр бүрт 1 (огт санал нийлэхгүй)-ээс 5 (бүрэн санал нийлнэ) хүртэл сонгоно уу.',
+  'susScaleHint':
+      'Өгүүлбэр бүрт 1 (огт санал нийлэхгүй)-ээс 5 (бүрэн санал нийлнэ) хүртэл сонгоно уу.',
   'susDisagree': 'Огт санал нийлэхгүй',
   'susAgree': 'Бүрэн санал нийлнэ',
   'susAnswerAll': 'Илгээхийн тулд арван өгүүлбэрт бүгдэд нь хариулна уу.',
@@ -563,13 +976,15 @@ const _mn = {
   'sus.s1': 'Би энэ системийг байнга ашиглах хүсэлтэй байна гэж бодож байна.',
   'sus.s2': 'Систем шаардлагагүй төвөгтэй санагдсан.',
   'sus.s3': 'Системийг ашиглахад хялбар гэж бодсон.',
-  'sus.s4': 'Энэ системийг ашиглахын тулд техникийн хүний тусламж хэрэгтэй болно гэж бодож байна.',
+  'sus.s4':
+      'Энэ системийг ашиглахын тулд техникийн хүний тусламж хэрэгтэй болно гэж бодож байна.',
   'sus.s5': 'Системийн янз бүрийн боломжууд хоорондоо сайн уялдсан санагдсан.',
   'sus.s6': 'Системд нэг мөр бус, зөрүүтэй зүйл хэт олон байна гэж бодсон.',
   'sus.s7': 'Ихэнх хүн энэ системийг маш хурдан сурна гэж бодож байна.',
   'sus.s8': 'Системийг ашиглахад их төвөгтэй, болхи санагдсан.',
   'sus.s9': 'Системийг ашиглахдаа өөртөө итгэлтэй байсан.',
-  'sus.s10': 'Энэ системийг ашиглаж эхлэхээс өмнө их зүйл сурах шаардлагатай байсан.',
+  'sus.s10':
+      'Энэ системийг ашиглаж эхлэхээс өмнө их зүйл сурах шаардлагатай байсан.',
   'signIn': 'Нэвтрэх',
   'appName': 'Бүтээмж',
   'signInHint': 'Байгууллагынхаа бүртгэлээр нэвтэрнэ үү',
@@ -578,7 +993,8 @@ const _mn = {
   'serverAddress': 'Байгууллагын сервер',
   'serverAddressHint': 'Байгууллагаас өгсөн хаяг, жишээ нь work.example.com',
   'serverUse': 'Ашиглах',
-  'serverUnreachable': 'Энэ хаяг дээр платформын сервер хариу өгсөнгүй. Хаяг болон сүлжээгээ шалгаад дахин оролдоно уу.',
+  'serverUnreachable':
+      'Энэ хаяг дээр платформын сервер хариу өгсөнгүй. Хаяг болон сүлжээгээ шалгаад дахин оролдоно уу.',
   'logout': 'Гарах',
   'todayTitle': 'Өнөөдөр',
   'todayScan': 'QR-аар 5S аудит хийх',
@@ -616,10 +1032,24 @@ const _mn = {
   'review': 'Хянаж байна',
   'done': 'Дууссан',
   'error.AUTH_INVALID_CREDENTIALS': 'И-мэйл эсвэл нууц үг буруу байна.',
-  'error.DELIVERABLE_LOCKED': 'Баримт хянагдаж эсвэл батлагдсан тул өөрчлөх боломжгүй.',
-  'error.DELIVERABLE_STATE': 'Баримтын одоогийн төлөвт энэ алхам хамаарахгүй. Шинэчлээд дахин оролдоно уу.',
-  'error.DELIVERABLE_NO_FILES': 'Хянуулахаас өмнө дор хаяж нэг баримт нэмнэ үү.',
+  'error.DELIVERABLE_LOCKED':
+      'Баримт хянагдаж эсвэл батлагдсан тул өөрчлөх боломжгүй.',
+  'error.DELIVERABLE_STATE':
+      'Баримтын одоогийн төлөвт энэ алхам хамаарахгүй. Шинэчлээд дахин оролдоно уу.',
+  'error.DELIVERABLE_NO_FILES':
+      'Хянуулахаас өмнө дор хаяж нэг баримт нэмнэ үү.',
   'error.SELF_REVIEW': 'Өөрийн ажлыг өөрөө батлах, буцаах боломжгүй.',
+  'error.REQUEST_STATE': 'Энэ хүсэлт аль хэдийн шийдэгдсэн эсвэл буцааж авсан.',
+  'error.NO_APPROVER': 'Одоогоор энэ хүсэлтийг шийдэх хүн байгууллагад алга.',
+  'error.NOT_ENOUGH_CREDITS': 'Үүнд хүрэлцэх оноо алга.',
+  'error.LEAVE_OVERLAP':
+      'Энэ хүн эдгээр өдрүүдийн заримд аль хэдийн чөлөөтэй байна.',
+  'error.EDIT_CONFLICT':
+      'Энэ хооронд өөр хүн үүнийг өөрчилсөн байна. Одоогийн байдлыг харж байгаад дахин оролдоно уу.',
+  'error.ASSIGNMENT_OVER_LIMIT':
+      'Энэ хүн байгууллагын тогтоосон ачааллын хязгаараас хэтэрсэн.',
+  'error.APPROVAL_REQUIRED':
+      'Энэ төсөлд алхам баримт нь батлагдсанаар дуусна. Баримтаа хянуулахаар илгээнэ үү.',
   'error.AUTH_ACCOUNT_INACTIVE':
       'Энэ бүртгэлийг идэвхгүй болгосон байна. Байгууллагынхаа админтай холбогдоно уу.',
   'error.AUTH_EMAIL_TAKEN':

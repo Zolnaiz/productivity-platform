@@ -45,7 +45,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             : null;
     if (tab == null) return;
     if (tab == 0) {
-      context.read<TaskProvider>().load(assigneeId: context.read<AuthProvider>().user?.id);
+      context
+          .read<TaskProvider>()
+          .load(assigneeId: context.read<AuthProvider>().user?.id);
     }
     setState(() => _tab = tab);
   }
@@ -105,8 +107,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// copy read offline. Each provider is optional, as in [_offlineSince].
   List<Future<void> Function()> _reloadsForOfflineTabs() {
     final loads = <Future<void> Function()>[];
-    void add<T extends ChangeNotifier>(
-        DateTime? Function(T provider) since, Future<void> Function(T provider) load) {
+    void add<T extends ChangeNotifier>(DateTime? Function(T provider) since,
+        Future<void> Function(T provider) load) {
       try {
         final provider = context.read<T>();
         if (since(provider) != null) loads.add(() => load(provider));
@@ -126,8 +128,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final messenger = ScaffoldMessenger.of(context);
     await outbox.flush();
     if (outbox.refused > 0) {
-      messenger.showSnackBar(
-          SnackBar(content: Text(strings.keptRefused(outbox.refused))));
+      messenger.showSnackBar(SnackBar(
+          content: Text(strings.keptRefused(outbox.refused,
+              conflicts: outbox.conflicts))));
       outbox.acknowledgeRefused();
     }
   }
@@ -184,7 +187,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 child: Row(children: [
                   const Icon(Icons.wifi_off),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(strings.readOffline(readAt, DateTime.now()))),
+                  Expanded(
+                      child: Text(strings.readOffline(readAt, DateTime.now()))),
                 ]),
               ),
             ),
@@ -213,26 +217,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   .colorScheme
                                   .onTertiaryContainer))),
                   TextButton(
-                      onPressed: _refresh, child: Text(strings.text('sendNow'))),
+                      onPressed: _refresh,
+                      child: Text(strings.text('sendNow'))),
                 ]),
               ),
             ),
           ),
         // All kept alive, so a half-typed entry survives a look at the tasks.
         Expanded(
-          child: IndexedStack(
-              index: _tab,
-              children: [
-                TodayScreen(
-                  onScan: _scanFromToday,
-                  onWriteLog: () => setState(() => _tab = 1),
-                  onOpenInbox: () => setState(() => _tab = 4),
-                ),
-                const WorkLogScreen(),
-                FiveSScreen(scanRequests: _scanRequests),
-                const IdeasScreen(),
-                InboxScreen(onOpen: _open)
-              ]),
+          child: IndexedStack(index: _tab, children: [
+            TodayScreen(
+              onScan: _scanFromToday,
+              onWriteLog: () => setState(() => _tab = 1),
+              onOpenInbox: () => setState(() => _tab = 4),
+            ),
+            const WorkLogScreen(),
+            FiveSScreen(scanRequests: _scanRequests),
+            const IdeasScreen(),
+            InboxScreen(onOpen: _open)
+          ]),
         ),
       ]),
       bottomNavigationBar: NavigationBar(
@@ -242,7 +245,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           NavigationDestination(
               icon: const Icon(Icons.today), label: strings.text('today')),
           NavigationDestination(
-              icon: const Icon(Icons.edit_note), label: strings.text('workLogTab')),
+              icon: const Icon(Icons.edit_note),
+              label: strings.text('workLogTab')),
           NavigationDestination(
               icon: const Icon(Icons.fact_check_outlined),
               label: strings.text('fiveS')),

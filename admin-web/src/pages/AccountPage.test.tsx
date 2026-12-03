@@ -13,6 +13,10 @@ const mocks = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
 }));
 
+// E-mail choices have their own test (EmailChoices.test.tsx).
+vi.mock('../components/notifications/EmailChoices', () => ({ default: () => null }));
+// Leave has its own test (LeavePanel.test.tsx); here it would only reach for a server.
+vi.mock('../components/people/LeavePanel', () => ({ default: () => null }));
 vi.mock('../services/auth.service', () => ({
   authService: {
     updateOwnProfile: mocks.updateOwnProfile,

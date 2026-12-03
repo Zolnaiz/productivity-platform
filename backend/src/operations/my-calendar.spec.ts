@@ -1,0 +1,47 @@
+// The personal calendar (my-calendar.ts): one list from tasks, directives, goals and pins.
+import { myCalendar } from './my-calendar';
+
+describe('my calendar', () => {
+  it('merges everything dated in the range, by day, and marks late and done', () => {
+    const items = myCalendar(
+      {
+        tasks: [
+          { id: 't1', title: 'Weld frame', dueDate: '2026-11-26', status: 'todo' },
+          { id: 't2', title: 'Paint', dueDate: '2026-11-28', status: 'done' },
+          { id: 't3', title: 'No date', dueDate: null, status: 'todo' },
+          { id: 't4', title: 'Too far', dueDate: '2027-01-01', status: 'todo' },
+        ],
+        directives: [{ id: 'd1', title: 'Halve late work', dueDate: '2026-11-28', status: 'accepted' }],
+        goals: [{ id: 'g1', skill: 'Welding', dueDate: '2026-11-30', status: 'planned' }],
+        pins: [
+          { id: 'p1', title: 'Call supplier', remindOn: '2026-11-28', taskId: null },
+          { id: 'p2', title: 'Became a task', remindOn: '2026-11-28', taskId: 't9' },
+        ],
+      },
+      '2026-11-20',
+      '2026-12-31',
+      '2026-11-27',
+    );
+    expect(items.map((i) => [i.date, i.kind, i.title])).toEqual([
+      ['2026-11-26', 'task', 'Weld frame'],
+      ['2026-11-28', 'task', 'Paint'],
+      ['2026-11-28', 'directive', 'Halve late work'],
+      ['2026-11-28', 'pin', 'Call supplier'],
+      ['2026-11-30', 'goal', 'Welding'],
+    ]);
+    expect(items[0]).toMatchObject({ late: true, done: false, path: '/tasks' });
+    expect(items[1]).toMatchObject({ late: false, done: true });
+  });
+
+  it('shows leave once, on its first day inside the period, until its last day, never late', () => {
+    const items = myCalendar(
+      { tasks: [], directives: [], goals: [], pins: [], leave: [{ id: 'l1', kind: 'vacation', startsOn: '2026-11-20', endsOn: '2026-12-02' }] },
+      '2026-11-25',
+      '2026-12-31',
+      '2026-11-28',
+    );
+    expect(items).toEqual([
+      { id: 'leave-l1', kind: 'leave', date: '2026-11-25', title: 'vacation', done: false, late: false, path: '/account', until: '2026-12-02' },
+    ]);
+  });
+});

@@ -125,6 +125,10 @@ export const envValidationSchema = Joi.object({
   JWT_REFRESH_EXPIRES_IN: Joi.string().default('7d'),
   ENABLE_SWAGGER: Joi.boolean().truthy('true').falsy('false').default(false),
   ENABLE_METRICS: Joi.boolean().truthy('true').falsy('false').default(false),
+  // Where the operator hears that something broke (shared/alerts): a chat webhook (Telegram sendMessage, Slack,
+  // Discord, Mattermost) and/or an address mailed through SMTP. Both empty: alerts are only logged.
+  ALERT_WEBHOOK_URL: Joi.string().uri({ scheme: ['https', 'http'] }).allow('').default(''),
+  ALERT_EMAIL: Joi.string().email().allow('').default(''),
   ALLOW_PUBLIC_OPERATIONS: Joi.boolean()
     .truthy('true')
     .falsy('false')

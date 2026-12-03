@@ -1,8 +1,9 @@
 /**
- * /notes - personal notes.
+ * /notes - personal notes, and pins (PLAN_V2 M3): pinned notes stay at the top, may carry a day to be reminded on
+ * (the server sends the reminder that morning), and become one's own task with one click.
  */
 import React, { useEffect, useState } from 'react';
-import { Plus, StickyNote } from 'lucide-react';
+import { Pin, Plus, StickyNote } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
@@ -42,6 +43,28 @@ const NotesPage: React.FC = () => {
     setNotes((current) => [note, ...current]);
     setDraft({ title: '', content: '', tag: 'work' });
     setCreateOpen(false);
+  };
+
+  const change = async (note: Note, update: { pinned?: boolean; remindOn?: string | null }) => {
+    try {
+      const saved = await productivityService.updateNote(note.id, update);
+      setNotes((current) =>
+        [...current.map((candidate) => (candidate.id === note.id ? { ...candidate, ...saved } : candidate))].sort(
+          (a, b) => Number(!!b.pinned) - Number(!!a.pinned),
+        ),
+      );
+    } catch (error) {
+      saveFailed(error);
+    }
+  };
+
+  const makeTask = async (note: Note) => {
+    try {
+      const { taskId } = await productivityService.noteToTask(note.id);
+      setNotes((current) => current.map((candidate) => (candidate.id === note.id ? { ...candidate, taskId, pinned: false } : candidate)));
+    } catch (error) {
+      saveFailed(error);
+    }
   };
 
   const deleteNote = async (note: Note) => {
@@ -105,6 +128,32 @@ const NotesPage: React.FC = () => {
                   <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{note.content}</p>
                 </div>
                 <span className="w-fit rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-700">{note.tag}</span>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
+                <button
+                  type="button"
+                  aria-pressed={!!note.pinned}
+                  className={`inline-flex items-center gap-1 rounded px-2 py-1 ${note.pinned ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100' : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'}`}
+                  onClick={() => change(note, { pinned: !note.pinned })}
+                >
+                  <Pin className="h-3.5 w-3.5" aria-hidden="true" /> {note.pinned ? t('notes.pinned') : t('notes.pin')}
+                </button>
+                <label className="inline-flex items-center gap-1 text-gray-700 dark:text-gray-300">
+                  {t('notes.remindOn')}
+                  <input
+                    type="date"
+                    className="rounded border border-gray-300 px-1 py-0.5 dark:border-gray-600 dark:bg-gray-800"
+                    value={note.remindOn ?? ''}
+                    onChange={(event) => change(note, { remindOn: event.target.value || null })}
+                  />
+                </label>
+                {note.taskId ? (
+                  <span className="text-green-700 dark:text-green-400">{t('notes.isTask')}</span>
+                ) : (
+                  <button type="button" className="rounded px-2 py-1 text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950" onClick={() => makeTask(note)}>
+                    {t('notes.makeTask')}
+                  </button>
+                )}
               </div>
               <div className="mt-3 flex items-center justify-between text-xs text-gray-500">
                 <span>{note.createdAt}</span>

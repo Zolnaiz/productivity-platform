@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { FiveSZone } from '../../types/fiveS.types';
 import { Room } from './floorPlanWalls';
 import { DEFAULT_METRES_PER_UNIT } from './floorPlanScale';
-import { summariseRooms, zonesInNoRoom } from './floorPlanRoomSummary';
+import { summariseRooms, withRooms, zonesInNoRoom } from './floorPlanRoomSummary';
+import { FiveSLayoutPlan } from '../../types/fiveS.types';
 
 /** Two rooms side by side: a 12 m × 8 m hall and a 6 m × 8 m store. */
 const hall: Room = {
@@ -159,5 +160,30 @@ describe('what each room adds up to', () => {
     const outside = zone({ id: 'stray', x: 600, y: 600 });
 
     expect(zonesInNoRoom([hall, store], [zone({}), outside]).map((item) => item.id)).toEqual(['stray']);
+  });
+});
+
+describe('withRooms', () => {
+  // A 200 x 160 unit room, 55.6 m² at the default scale (24 units a metre), named, and a zone inside it and one outside.
+  const corners = [
+    { id: 'a', x: 0, y: 0 },
+    { id: 'b', x: 200, y: 0 },
+    { id: 'c', x: 200, y: 160 },
+    { id: 'd', x: 0, y: 160 },
+  ];
+  const walls = ['ab', 'bc', 'cd', 'da'].map((pair) => ({ id: pair, from: pair[0], to: pair[1], thickness: 6 }));
+  const plan = {
+    id: 'plan-1',
+    zones: [zone({ id: 'in', x: 20, y: 20, width: 40, height: 40 }), zone({ id: 'out', x: 400, y: 400, room: { key: 'old', name: 'Gone', areaSquareMetres: 9 } })],
+    corners,
+    walls,
+    roomLabels: [{ id: 'l1', x: 100, y: 80, name: 'Tool crib' }],
+  } as unknown as FiveSLayoutPlan;
+
+  it('writes the room a zone stands in onto it, and takes a stale one off a zone in no room', () => {
+    const [inside, outside] = withRooms(plan).zones;
+    expect(inside.room).toEqual({ key: 'a+b+c+d', name: 'Tool crib', areaSquareMetres: 55.6 });
+    expect(outside.room).toBeUndefined();
+    expect('room' in outside).toBe(false);
   });
 });

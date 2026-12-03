@@ -25,7 +25,7 @@ import { AttachmentsService, UploadedAttachment } from './attachments.service';
 import { OperationsAuthGuard } from './guards/operations-auth.guard';
 import { MAX_ATTACHMENT_BYTES, parseAttachmentPart, parseAttachmentTarget } from './attachment-storage';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
-import { AttachmentOwner } from './entities/attachment.entity';
+import { AttachmentOwner, PRIVATE_OWNERS } from './entities/attachment.entity';
 import { RequirePermission } from '../shared/decorators/permissions.decorator';
 import { PermissionsGuard } from '../shared/guards/permissions.guard';
 
@@ -56,7 +56,8 @@ export class AttachmentsController {
     };
     const caption = typeof body.caption === 'string' ? body.caption : undefined;
     // A task's work documents go through /tasks/:id/deliverables, which knows whether the review has locked them.
-    if (target.ownerType === AttachmentOwner.WORK_TASK) throw apiError(ErrorCode.AccessDenied);
+    // A CV goes through /people/cv-file, which knows whose it is.
+    if (target.ownerType === AttachmentOwner.WORK_TASK || PRIVATE_OWNERS.includes(target.ownerType)) throw apiError(ErrorCode.AccessDenied);
 
     return this.attachments.upload(file, target, caption, request.user ?? {});
   }
@@ -72,6 +73,7 @@ export class AttachmentsController {
     @Query('part') part?: string,
   ) {
     const target = parseAttachmentTarget(ownerType, ownerId, undefined);
+    if (PRIVATE_OWNERS.includes(target.ownerType)) throw apiError(ErrorCode.AccessDenied);
     const only = part === undefined ? undefined : (parseAttachmentPart(part) ?? null);
 
     return this.attachments.findForOwner(target.ownerType, target.ownerId, request.user ?? {}, only);

@@ -31,6 +31,9 @@ class _WeeklyCheckinScreenState extends State<WeeklyCheckinScreen> {
   final _problems = TextEditingController();
   late final String _week = mondayOf((widget.clock ?? DateTime.now)());
   bool _loaded = false;
+  // How the week felt, 1-5, and whether the department manager may see it (PLAN_V2 M12). Optional.
+  int? _feeling;
+  bool _shareFeeling = false;
   bool _saving = false;
 
   @override
@@ -46,6 +49,8 @@ class _WeeklyCheckinScreenState extends State<WeeklyCheckinScreen> {
         _progress.text = mine['progress'] as String? ?? '';
         _plans.text = mine['plans'] as String? ?? '';
         _problems.text = mine['problems'] as String? ?? '';
+        _feeling = (mine['feeling'] as num?)?.toInt();
+        _shareFeeling = mine['shareFeeling'] == true;
       }
     } catch (_) {
       // Offline or refused: start empty; saving says what happened.
@@ -62,6 +67,8 @@ class _WeeklyCheckinScreenState extends State<WeeklyCheckinScreen> {
       'progress': _progress.text.trim(),
       'plans': _plans.text.trim(),
       'problems': _problems.text.trim(),
+      'feeling': _feeling,
+      'shareFeeling': _shareFeeling,
     };
     setState(() => _saving = true);
     try {
@@ -119,12 +126,40 @@ class _WeeklyCheckinScreenState extends State<WeeklyCheckinScreen> {
                   maxLines: 2,
                   decoration: InputDecoration(labelText: strings.text('weekProblems'))),
               const SizedBox(height: 16),
-              FilledButton(
-                key: const Key('week-save'),
-                onPressed: _saving ? null : _save,
-                child: Text(strings.text('weekSave')),
+              Text(strings.text('feeling.label')),
+              const SizedBox(height: 4),
+              Wrap(spacing: 6, children: [
+                for (final value in [1, 2, 3, 4, 5])
+                  ChoiceChip(
+                    key: Key('feeling-$value'),
+                    label: Text(['😞', '🙁', '😐', '🙂', '😄'][value - 1]),
+                    tooltip: strings.text('feeling.$value'),
+                    selected: _feeling == value,
+                    onSelected: (on) => setState(() => _feeling = on ? value : null),
+                  ),
+              ]),
+              SwitchListTile(
+                key: const Key('feeling-share'),
+                contentPadding: EdgeInsets.zero,
+                value: _shareFeeling,
+                onChanged: (on) => setState(() => _shareFeeling = on),
+                title: Text(strings.text('feeling.share')),
+                subtitle: Text(strings.text('feeling.hint')),
               ),
             ]),
+      // Always in reach, however long the form: the feeling below the three parts pushed it off small screens.
+      bottomNavigationBar: !_loaded
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: FilledButton(
+                  key: const Key('week-save'),
+                  onPressed: _saving ? null : _save,
+                  child: Text(strings.text('weekSave')),
+                ),
+              ),
+            ),
     );
   }
 }

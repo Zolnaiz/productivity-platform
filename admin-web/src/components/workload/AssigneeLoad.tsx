@@ -73,14 +73,12 @@ function AssigneeLoad<M extends Member>({
       clearTimeout(timer);
     };
     // memberKey stands for members: a new array with the same people is not a new question.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memberKey, dueDate, estimatedHours, taskId]);
 
   const chosen = rows?.find((row) => row.userId === selectedId);
   const chosenWarnings = chosen?.warnings.join(',') ?? '';
   useEffect(() => {
     onWarnings(chosen?.warnings ?? []);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, chosenWarnings]);
 
   // Not knowing the load is no reason to stop anybody assigning work.

@@ -6,6 +6,7 @@ import Card from '../components/common/Card';
 import EmptyState from '../components/common/EmptyState';
 import { raisedTitle } from '../components/common/raisedText';
 import { operationsService } from '../services/operations.service';
+import MyCalendar from '../components/calendar/MyCalendar';
 
 /** A dated item, as keys and parts; the English is the fallback. */
 interface CalendarEvent {
@@ -46,6 +47,9 @@ const CalendarPage: React.FC = () => {
         <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('calendar.title')}</h1>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('calendar.subtitle')}</p>
       </div>
+
+      {/* Everything dated that is mine (M3): tasks, directives, development goals, pins. */}
+      <MyCalendar />
 
       <Card title={t('calendar.upcomingTimeline')} loading={loading}>
         <div className="space-y-5">

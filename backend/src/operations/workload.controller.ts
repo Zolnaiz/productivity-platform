@@ -1,8 +1,10 @@
 /**
- * GET /workload (each person's load) and GET /workload/preview (what giving one more task would do), for
- * whoever assigns work (workload:read). Rules in workload.ts; queries in WorkloadService.
+ * For whoever assigns work (workload:read): GET /workload (each person's load and the organisation's rule),
+ * GET /workload/preview (what giving one more task would do), GET /workload/suggestions (unstarted work that could
+ * move from the overloaded to the free; moving it is an ordinary PATCH /tasks/:id). PUT /workload/policy sets the
+ * rule (org:update). Rules in workload.ts; queries in WorkloadService.
  */
-import { BadRequestException, Controller, Get, Query, Request, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Post, Put, Query, Request, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermission } from '../shared/decorators/permissions.decorator';
 import { PermissionsGuard } from '../shared/guards/permissions.guard';
@@ -24,6 +26,27 @@ export class WorkloadController {
   @ApiOperation({ summary: 'Each person’s open work, hours this week and load level' })
   team(@Request() req) {
     return this.workload.team(req.user);
+  }
+
+  @Get('suggestions')
+  @RequirePermission('workload:read')
+  @ApiOperation({ summary: 'Unstarted work that could move from somebody over capacity to somebody with room' })
+  suggestions(@Request() req) {
+    return this.workload.suggestions(req.user);
+  }
+
+  @Post('what-if')
+  @RequirePermission('workload:read')
+  @ApiOperation({ summary: 'The week as it is beside the week with work moved or capacity changed; nothing is saved' })
+  whatIf(@Body() body: Record<string, unknown>, @Request() req) {
+    return this.workload.whatIf(body ?? {}, req.user);
+  }
+
+  @Put('policy')
+  @RequirePermission('org:update')
+  @ApiOperation({ summary: 'Warn, or refuse past a limit, when work is given out' })
+  setPolicy(@Body() body: Record<string, unknown>, @Request() req) {
+    return this.workload.setPolicy(body ?? {}, req.user);
   }
 
   @Get('preview')

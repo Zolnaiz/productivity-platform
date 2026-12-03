@@ -93,4 +93,16 @@ describe('HttpExceptionFilter', () => {
       expect.objectContaining({ errorCode: 'VALIDATION_FAILED' }),
     );
   });
+
+  it('tells the operator about a failure of ours (5xx), not about a caller’s mistake (4xx)', () => {
+    const alerts = { serverError: jest.fn() };
+    const filter = new HttpExceptionFilter(alerts);
+
+    filter.catch(new BadRequestException('Invalid payload'), createHost().host);
+    expect(alerts.serverError).not.toHaveBeenCalled();
+
+    const failure = new Error('boom');
+    filter.catch(failure, createHost({ 'x-request-id': 'request-9' }).host);
+    expect(alerts.serverError).toHaveBeenCalledWith(expect.objectContaining({ status: 500, error: failure, requestId: 'request-9' }));
+  });
 });

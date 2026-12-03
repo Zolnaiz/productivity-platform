@@ -15,6 +15,8 @@ export interface Project {
   startDate?: string;
   dueDate?: string;
   budget?: number;
+  /** Steps finish only by approving their documents (backend project-plan.ts completionRefusal). */
+  requiresApproval?: boolean;
 }
 
 /** What produced a task that was not typed by hand. */
@@ -62,6 +64,14 @@ export interface WorkTask extends RaisedTitle {
   reviewStatus?: 'submitted' | 'approved' | 'returned' | null;
   reviewNote?: string | null;
   submittedAt?: string | null;
+  /** Its place in the project's plan (projectPlan.service): phase, order in it, the step it waits for. */
+  phaseId?: string | null;
+  position?: number;
+  dependsOnTaskId?: string | null;
+  /** Who changed it last; set by the server. */
+  updatedBy?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface WorkLog {

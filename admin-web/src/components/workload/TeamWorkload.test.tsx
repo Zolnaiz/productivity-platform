@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TeamWorkload from './TeamWorkload';
 import { PersonWorkload } from './workload';
 
-const service = vi.hoisted(() => ({ team: vi.fn() }));
+const service = vi.hoisted(() => ({ team: vi.fn(), suggestions: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../services/workload.service', () => ({ workloadService: service }));
 
 const person = (userId: string, percent: number, overdue = 0): PersonWorkload => ({

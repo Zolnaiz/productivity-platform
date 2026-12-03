@@ -2,6 +2,7 @@
  * Main operations routes: summary, projects, tasks, work logs, time entries, 5S (zones, red tags, layouts,
  * guidelines), audits and departments. Every route names its permission; all work goes to OperationsService.
  */
+import { EXPECTED_HEADER, parseExpected } from '../shared/concurrency/expected';
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { OperationsService } from './operations.service';
@@ -122,7 +123,8 @@ export class OperationsController {
   @Patch('tasks/:id')
   @RequirePermission('tasks:update')
   updateTask(@Param('id') id: string, @Body() body: UpdateTaskDto, @Request() req) {
-    return this.operationsService.updateTask(id, body, req.user);
+    // A client that may be behind (a change kept offline) says what it saw: shared/concurrency/expected.ts.
+    return this.operationsService.updateTask(id, body, req.user, parseExpected(req.headers?.[EXPECTED_HEADER]));
   }
 
   @Post('tasks/:id/sign-off')
@@ -192,6 +194,13 @@ export class OperationsController {
   @RequirePermission('zones:read')
   findFiveSLayouts(@Request() req) {
     return this.operationsService.findFiveSLayouts(req.user);
+  }
+
+  /** Every room with 5S zones in it, read per square metre of its floor, worst first (five-s-rooms.ts). */
+  @Get('five-s-rooms')
+  @RequirePermission('zones:read')
+  findFiveSRooms(@Request() req) {
+    return this.operationsService.findFiveSRooms(req.user);
   }
 
   @Post('five-s-layouts')

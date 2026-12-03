@@ -52,6 +52,16 @@ export const ErrorCode = {
   DeliverableState: 'DELIVERABLE_STATE',
   DeliverableNoFiles: 'DELIVERABLE_NO_FILES',
   SelfReview: 'SELF_REVIEW',
+  ApprovalRequired: 'APPROVAL_REQUIRED',
+  PlanChanged: 'PLAN_CHANGED',
+  StepDependency: 'STEP_DEPENDENCY',
+  DirectiveState: 'DIRECTIVE_STATE',
+  AssignmentOverLimit: 'ASSIGNMENT_OVER_LIMIT',
+  RequestState: 'REQUEST_STATE',
+  NoApprover: 'NO_APPROVER',
+  NotEnoughCredits: 'NOT_ENOUGH_CREDITS',
+  LeaveOverlap: 'LEAVE_OVERLAP',
+  EditConflict: 'EDIT_CONFLICT',
   IdempotencyKeyReused: 'IDEMPOTENCY_KEY_REUSED',
   AiNotConfigured: 'AI_NOT_CONFIGURED',
   AiFailed: 'AI_FAILED',
@@ -188,6 +198,46 @@ const definitions: Record<ErrorCode, ErrorDefinition> = {
   [ErrorCode.SelfReview]: {
     exception: ForbiddenException,
     message: 'Nobody approves or returns their own work',
+  },
+  [ErrorCode.ApprovalRequired]: {
+    exception: ConflictException,
+    message: 'In this project a step is finished by approving its documents',
+  },
+  [ErrorCode.PlanChanged]: {
+    exception: ConflictException,
+    message: 'The plan has changed since it was loaded; reload it and try again',
+  },
+  [ErrorCode.RequestState]: {
+    exception: ConflictException,
+    message: 'The request has already been decided or taken back',
+  },
+  [ErrorCode.EditConflict]: {
+    exception: ConflictException,
+    message: 'Somebody else changed this since it was read',
+  },
+  [ErrorCode.LeaveOverlap]: {
+    exception: ConflictException,
+    message: 'This person is already on leave on some of these days',
+  },
+  [ErrorCode.NotEnoughCredits]: {
+    exception: ConflictException,
+    message: 'There are not enough credits for this',
+  },
+  [ErrorCode.NoApprover]: {
+    exception: ConflictException,
+    message: 'Nobody in the organisation can decide this request',
+  },
+  [ErrorCode.AssignmentOverLimit]: {
+    exception: ConflictException,
+    message: 'This person is past the organisation’s limit for open work; give it to somebody else or ask an administrator',
+  },
+  [ErrorCode.DirectiveState]: {
+    exception: ConflictException,
+    message: 'The directive is not in a state this step applies to',
+  },
+  [ErrorCode.StepDependency]: {
+    exception: BadRequestException,
+    message: 'A step can wait only for another step of the same project, and never in a loop',
   },
   [ErrorCode.SurveyRoundOpen]: {
     exception: ConflictException,

@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
 import '../utils/phase_one_strings.dart';
+import 'email_choices.dart';
+import 'certificates_section.dart';
+import 'cv_file_section.dart';
+import 'history_section.dart';
+import 'leave_section.dart';
 
 /// A person's own details: name, phone, language and password. Reached from
 /// the account menu rather than a tab of its own.
@@ -156,6 +161,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   key: const Key('profile-change-password'),
                   onPressed: _savePassword,
                   child: Text(strings.text('profilePassword'))),
+              const Divider(height: 40),
+              // My days away (M12): they lower my hours for the week and pass my approvals on.
+              LeaveSection(api: widget.api),
+              const Divider(height: 40),
+              // Which notifications also come by e-mail (§2).
+              EmailChoices(api: widget.api),
+              const Divider(height: 40),
+              // Where I have worked (M1, M13): read only.
+              HistorySection(api: widget.api),
+              const SizedBox(height: 16),
+              // My certificates and whether each still holds (M4): read only.
+              CertificatesSection(api: widget.api),
+              const SizedBox(height: 16),
+              // My CV as a PDF or Word file (M4): kept private, one at a time.
+              CvFileSection(api: widget.api),
             ]),
     );
   }

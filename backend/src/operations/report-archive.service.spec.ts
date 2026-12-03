@@ -310,7 +310,7 @@ describe('the report routes', () => {
       listClosed: jest.fn(),
       monthHistory: jest.fn(),
     };
-    const controller = new ReportsController(archive as never, {} as never);
+    const controller = new ReportsController(archive as never, {} as never, {} as never);
     const req = { user: manager };
 
     controller.monthlyReport(req, '2026-06');
@@ -368,7 +368,7 @@ describe('the weekly measurements', () => {
 
   it('is reached through its route with the caller and the days', () => {
     const archive = { weeklyMeasurements: jest.fn() };
-    const controller = new ReportsController(archive as never, {} as never);
+    const controller = new ReportsController(archive as never, {} as never, {} as never);
 
     controller.weeklyMeasurements({ user: manager }, '2026-10-05', '2026-10-18');
 

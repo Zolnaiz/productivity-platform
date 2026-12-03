@@ -17,7 +17,7 @@ import { peopleService } from '../services/people.service';
 import { WorkTask } from '../types/operations.types';
 import { TeamUser, memberName } from '../types/people.types';
 
-const empty = { progress: '', plans: '', problems: '' };
+const empty = { progress: '', plans: '', problems: '', feeling: null as number | null, shareFeeling: false };
 
 /**
  * The week, in three parts: what got done, what is next, what is in the way.
@@ -56,7 +56,17 @@ const WeeklyCheckinPage: React.FC = () => {
       .getMine(week)
       .then((checkin) => {
         if (!active) return;
-        setMine(checkin ? { progress: checkin.progress, plans: checkin.plans, problems: checkin.problems } : empty);
+        setMine(
+          checkin
+            ? {
+                progress: checkin.progress,
+                plans: checkin.plans,
+                problems: checkin.problems,
+                feeling: checkin.feeling ?? null,
+                shareFeeling: !!checkin.shareFeeling,
+              }
+            : empty,
+        );
         setSavedAt(checkin?.updatedAt ?? null);
       })
       .catch(() => active && setMine(empty))
@@ -181,6 +191,40 @@ const WeeklyCheckinPage: React.FC = () => {
               )}
             </div>
           ))}
+          {/*
+            How the week felt (PLAN_V2 M12): optional, the person's own, kept apart from the work pressure the
+            system works out. Nobody else sees it unless they tick "share"; it is never used to judge their work.
+          */}
+          <fieldset className="space-y-2" disabled={loadedWeek !== week}>
+            <legend className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('weekly.feeling.label')}</legend>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('weekly.feeling.label')}>
+              {[1, 2, 3, 4, 5].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={mine.feeling === value}
+                  aria-label={t(`weekly.feeling.${value}`)}
+                  title={t(`weekly.feeling.${value}`)}
+                  onClick={() => setMine((current) => ({ ...current, feeling: current.feeling === value ? null : value }))}
+                  className={`rounded-full border px-3 py-1 text-lg ${
+                    mine.feeling === value ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/40' : 'border-gray-300 dark:border-gray-600'
+                  }`}
+                >
+                  {['😞', '🙁', '😐', '🙂', '😄'][value - 1]}
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+              <input
+                type="checkbox"
+                checked={mine.shareFeeling}
+                onChange={(event) => setMine((current) => ({ ...current, shareFeeling: event.target.checked }))}
+              />
+              {t('weekly.feeling.share')}
+            </label>
+            <p className="text-xs text-gray-500">{t('weekly.feeling.hint')}</p>
+          </fieldset>
           <Button type="submit" disabled={saving || loadedWeek !== week}>
             {t('weekly.save')}
           </Button>

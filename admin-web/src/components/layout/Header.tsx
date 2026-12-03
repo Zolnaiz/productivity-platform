@@ -42,6 +42,13 @@ const pageEntries: Array<{ key: string; subtitleKey?: string; path: string; role
   { key: 'progressBoard', subtitleKey: 'progressBoard.subtitle', path: '/progress' },
   { key: 'monthPlan', subtitleKey: 'monthPlan.subtitle', path: '/plan' },
   { key: 'projects', subtitleKey: 'projects.subtitle', path: '/projects' },
+  { key: 'organization', subtitleKey: 'org.subtitle', path: '/organization' },
+  { key: 'requests', subtitleKey: 'requests.subtitle', path: '/requests' },
+  { key: 'skills', subtitleKey: 'skills.subtitle', path: '/skills' },
+  { key: 'performance', subtitleKey: 'performance.subtitle', path: '/performance' },
+  { key: 'development', subtitleKey: 'development.subtitle', path: '/development' },
+  { key: 'pay', subtitleKey: 'pay.subtitle', path: '/pay' },
+  { key: 'hrAnalytics', subtitleKey: 'hr.subtitle', path: '/hr-analytics' },
   { key: 'tasks', subtitleKey: 'tasks.subtitle', path: '/tasks' },
   { key: 'calendar', subtitleKey: 'calendar.subtitle', path: '/calendar' },
   { key: 'workLogs', subtitleKey: 'workLogs.subtitle', path: '/work-logs' },
@@ -231,7 +238,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   };
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-gray-200 bg-white px-4 dark:border-gray-800 dark:bg-gray-900 sm:px-6 lg:px-8">
+    <header className="no-print sticky top-0 z-40 flex h-16 items-center justify-between border-b border-gray-200 bg-white px-4 dark:border-gray-800 dark:bg-gray-900 sm:px-6 lg:px-8">
       <div className="flex min-w-0 flex-1 items-center gap-4">
         <button
           type="button"

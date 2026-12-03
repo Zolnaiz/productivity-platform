@@ -1,17 +1,20 @@
 /**
  * In-app notifications (and optional e-mail) for assignments, reviews and reminders. Other services call
- * notify(); wording comes from raised-wording so web and mail say the same thing.
+ * notify(); wording comes from raised-wording so web and mail say the same thing. The inbox gets everything; e-mail
+ * follows each person's choices (notification-prefs.ts). Also: who was told about a task, and when they read it.
  */
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, Like, Repository } from 'typeorm';
 import { Notification, NotificationKind } from './entities/notification.entity';
 import { User } from '../users/entities/user.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { MAILER, Mailer } from '../shared/mail/mailer';
 import { mailLanguageOf } from '../shared/mail/wording';
 import { wordRaised } from './raised-wording';
+import { PersonProfile } from './entities/people.entity';
+import { categoryOf, cleanPrefs, describePrefs, emailWanted } from './notification-prefs';
 
 type CurrentUser = { id?: string; organizationId?: string } | undefined;
 
@@ -69,7 +72,70 @@ export class NotificationsService {
     @Optional()
     @InjectRepository(Organization)
     private readonly organizations?: Repository<Organization>,
+    // Each person's e-mail choices; optional so the hand-built service in the specs can leave it out.
+    @Optional()
+    @InjectRepository(PersonProfile)
+    private readonly profiles?: Repository<PersonProfile>
   ) {}
+
+  private async emailChoices(userId: string) {
+    if (!this.profiles) return {};
+    const profile = await this.profiles.findOne({
+      where: { userId },
+      select: ['notificationEmail'],
+    });
+    return profile?.notificationEmail ?? {};
+  }
+
+  /** My e-mail choices, every category with whether it can be changed. */
+  async preferences(user: CurrentUser) {
+    if (!user?.id) return [];
+    return describePrefs(await this.emailChoices(user.id));
+  }
+
+  /** Changes my e-mail choices; must-reach categories are ignored (notification-prefs.ts cleanPrefs). */
+  async setPreferences(input: unknown, user: CurrentUser) {
+    if (!user?.id || !user.organizationId || !this.profiles) return [];
+    const profile =
+      (await this.profiles.findOne({
+        where: { organizationId: user.organizationId, userId: user.id },
+      })) ??
+      this.profiles.create({
+        organizationId: user.organizationId,
+        userId: user.id,
+        skills: [],
+        showAge: false,
+      });
+    profile.notificationEmail = { ...(profile.notificationEmail ?? {}), ...cleanPrefs(input) };
+    await this.profiles.save(profile);
+    return describePrefs(profile.notificationEmail);
+  }
+
+  /**
+   * Who was told about a task and whether they have read it (PLAN_V2 §2 "хэн хэзээ уншсан"), for whoever gives out
+   * work: one row per notification about that task, oldest first.
+   */
+  async receiptsForTask(taskId: string, user: CurrentUser) {
+    if (!user?.organizationId) return [];
+    const organizationId = user.organizationId;
+    // The assignment notice carries the task's id; "you can start" carries it before a colon (task:prerequisite).
+    const [told, ready] = await Promise.all([
+      this.notifications.find({
+        where: { organizationId, sourceType: 'work_task', sourceId: taskId },
+      }),
+      this.notifications.find({
+        where: { organizationId, sourceType: 'work_task_ready', sourceId: Like(`${taskId}:%`) },
+      }),
+    ]);
+    return [...told, ...ready]
+      .sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt))
+      .map((row) => ({
+        userId: row.userId,
+        kind: row.sourceType,
+        toldAt: row.createdAt,
+        readAt: row.readAt ?? null,
+      }));
+  }
 
   /** The organization's language, or none - and then the English sentence. */
   private async languageFor(organizationId?: string) {
@@ -93,6 +159,15 @@ export class NotificationsService {
    */
   private async alsoByEmail(notification: Notification) {
     try {
+      // The person's own choice for this kind; requests and directives always go (notification-prefs.ts).
+      if (
+        !emailWanted(
+          await this.emailChoices(notification.userId),
+          categoryOf(notification.sourceType, notification.kind)
+        )
+      )
+        return;
+
       const recipient = await this.users.findOne({ where: { id: notification.userId } });
 
       if (!recipient?.email) return;
@@ -105,7 +180,12 @@ export class NotificationsService {
 
       await this.mailer.send({
         to: recipient.email,
-        subject: wordRaised(notification.titleKey, notification.titleParams, language, notification.title),
+        subject: wordRaised(
+          notification.titleKey,
+          notification.titleParams,
+          language,
+          notification.title
+        ),
         body: [
           notification.body || notification.bodyKey
             ? wordRaised(notification.bodyKey, notification.bodyParams, language, notification.body)
@@ -221,7 +301,7 @@ export class NotificationsService {
 
     const result = await this.notifications.update(
       { userId: user.id, readAt: IsNull() },
-      { readAt: new Date() },
+      { readAt: new Date() }
     );
 
     return { read: result.affected ?? 0 };

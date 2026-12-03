@@ -9,6 +9,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { changeLanguage } from '../i18n';
 import { apiErrorMessage } from '../i18n/apiError';
 import { authService } from '../services/auth.service';
+import EmailChoices from '../components/notifications/EmailChoices';
+import LeavePanel from '../components/people/LeavePanel';
 
 /**
  * UC-07: a person's own name, phone, language and password, and (FR-21) the
@@ -143,6 +145,12 @@ const AccountPage: React.FC = () => {
           <Button type="submit">{t('account.changePassword')}</Button>
         </form>
       </Card>
+
+      {/* Which notifications also come by e-mail (§2). */}
+      <EmailChoices />
+
+      {/* My leave (M12): it lowers my hours for the week, so nobody hands me work while I am away. */}
+      <LeavePanel canRecord />
 
       <Card>
         <div className="space-y-4">

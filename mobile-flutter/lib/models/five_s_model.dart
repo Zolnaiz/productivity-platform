@@ -115,6 +115,28 @@ class FiveSRedTag {
       );
 }
 
+/// The room a zone stands in, as the web floor-plan editor worked it out from the walls when it saved the plan
+/// (admin-web floorPlanRoomSummary.ts withRooms; backend operations/five-s-rooms.ts). STATUS P3-26.
+class ZoneRoom {
+  const ZoneRoom(
+      {required this.key, this.name = '', required this.areaSquareMetres});
+
+  final String key;
+  final String name;
+  final num areaSquareMetres;
+
+  /// Null for a zone in no room, or a plan saved before rooms were recorded.
+  static ZoneRoom? fromJson(Object? json) {
+    if (json is! Map ||
+        json['key'] is! String ||
+        json['areaSquareMetres'] is! num) return null;
+    return ZoneRoom(
+        key: json['key'] as String,
+        name: json['name'] as String? ?? '',
+        areaSquareMetres: json['areaSquareMetres'] as num);
+  }
+}
+
 class FiveSZone {
   const FiveSZone(
       {required this.id,
@@ -123,7 +145,8 @@ class FiveSZone {
       this.lastAuditScore,
       this.lastAuditAt,
       this.lastCleanedAt,
-      this.redTags = const []});
+      this.redTags = const [],
+      this.room});
 
   final String id;
   final String code;
@@ -132,6 +155,7 @@ class FiveSZone {
   final String? lastAuditAt;
   final String? lastCleanedAt;
   final List<FiveSRedTag> redTags;
+  final ZoneRoom? room;
 
   List<FiveSRedTag> get openRedTags =>
       redTags.where((redTag) => redTag.isOpen).toList();
@@ -151,6 +175,7 @@ class FiveSZone {
             if (redTag is Map)
               FiveSRedTag.fromJson(redTag.cast<String, dynamic>())
         ],
+        room: ZoneRoom.fromJson(json['room']),
       );
 }
 
@@ -172,6 +197,16 @@ class FiveSPlan {
 
   String get heading =>
       [name, site, floor].where((part) => part.trim().isNotEmpty).join(' · ');
+
+  /// Open red tags per 100 m² of a room, over every zone of this plan in it, as the server and the monthly report
+  /// count them: ten tags in a 40 m² crib are a different finding from ten in a 2 000 m² hall. Null without a floor.
+  double? tagsPerHundred(ZoneRoom room) {
+    if (room.areaSquareMetres <= 0) return null;
+    final open = zones
+        .where((zone) => zone.room?.key == room.key)
+        .fold<int>(0, (total, zone) => total + zone.openRedTags.length);
+    return (open * 1000 / room.areaSquareMetres).round() / 10;
+  }
 
   factory FiveSPlan.fromJson(Map<String, dynamic> json) => FiveSPlan(
         id: json['id'] as String? ?? '',

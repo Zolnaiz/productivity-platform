@@ -34,8 +34,13 @@ describe('translations', () => {
       'ideas.byWhen',
       // Two dates and a dash.
       'weekly.range',
+      // Two dates and a dash on a person's work history.
+      'org.history.between',
       // The method's name, written the same way in Mongolian.
       'huddle.fiveS',
+      // "KPI" is the term in Mongolian workplaces too.
+      'performance.columns.kpi',
+      'performance.kpiTitle',
     ];
 
     const untranslated = flatten(en)

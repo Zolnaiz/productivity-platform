@@ -63,6 +63,23 @@ class FiveSRedTagDto {
   holdUntil?: string;
 }
 
+/** The room a zone stands in, as the floor-plan editor worked it out from the walls when it saved (five-s-rooms.ts). */
+class FiveSZoneRoomDto {
+  @IsString()
+  @MaxLength(400)
+  key: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  name?: string;
+
+  @IsNumber()
+  @Min(0)
+  @Max(1_000_000)
+  areaSquareMetres: number;
+}
+
 class FiveSZoneDto {
   @IsString()
   id: string;
@@ -110,6 +127,12 @@ class FiveSZoneDto {
   @IsNumber()
   @Min(0)
   areaSquareMetres?: number;
+
+  /** Absent on a zone in no room, or on a plan saved before rooms were recorded. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => FiveSZoneRoomDto)
+  room?: FiveSZoneRoomDto;
 
   @IsIn(['sort', 'set_in_order', 'shine', 'standardize', 'sustain'])
   stage: 'sort' | 'set_in_order' | 'shine' | 'standardize' | 'sustain';

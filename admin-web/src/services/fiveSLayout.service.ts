@@ -2,6 +2,7 @@
  * API client for the floor plan, zones, red tags and plan versions; in the demo workspace keeps the plan in
  * demoPlanStore.
  */
+import { withRooms } from '../components/fives/floorPlanRoomSummary';
 import { FiveSLayoutPlan, FiveSRedTag, FiveSZone, FloorPlanObject, FloorPlanObjectType } from '../types/fiveS.types';
 import { withSyncedRedTags } from '../components/fives/floorPlanRules';
 import { pruneOpenings } from '../components/fives/floorPlanOpenings';
@@ -788,7 +789,9 @@ export const fiveSLayoutService = {
    * into a plan nobody else will ever see. It did exactly that while every
    * save of an audited plan was being refused.
    */
-  savePlan: async (plan: FiveSLayoutPlan) => {
+  savePlan: async (unstamped: FiveSLayoutPlan) => {
+    // Each zone saved with the room it stands in, for everything that reads per m² (floorPlanRoomSummary.ts).
+    const plan = withRooms(unstamped);
     if (!hasRealAccessToken()) return savePlan(plan);
 
     // By id when the plan has one, so a building with several floors saves

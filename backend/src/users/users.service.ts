@@ -15,6 +15,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { MoreThan, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User } from './entities/user.entity';
+import { AssignmentHistory } from '../operations/entities/assignment-history.entity';
+import { historyRows } from '../operations/assignment-history.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserRole, PaginationParams } from '../shared/constants';
@@ -32,6 +34,8 @@ export class UsersService {
     // the system by, as the reset mail's does. Optional so a unit test can
     // build the service from a repository alone.
     @Optional() private readonly config?: ConfigService,
+    // Where a changed title is written down (operations/assignment-history.ts); optional for the same reason.
+    @Optional() @InjectRepository(AssignmentHistory) private readonly history?: Repository<AssignmentHistory>,
   ) {}
 
   async create(createUserDto: CreateUserDto, organizationId?: string) {
@@ -184,7 +188,8 @@ export class UsersService {
     'profileImageUrl',
   ] as const;
 
-  private async applyEdit(user: User, updateUserDto: UpdateUserDto) {
+  private async applyEdit(user: User, updateUserDto: UpdateUserDto, actorId?: string) {
+    const positionBefore = user.position ?? null;
     if (updateUserDto.email && updateUserDto.email !== user.email) {
       const existingUser = await this.findByEmail(updateUserDto.email);
       if (existingUser && existingUser.id !== user.id) {
@@ -203,13 +208,19 @@ export class UsersService {
       user.language = updateUserDto.language || null;
     }
 
-    return this.usersRepository.save(user);
+    const saved = await this.usersRepository.save(user);
+    // A new title is a new position held from today: kept in the assignment history.
+    if (this.history && user.organizationId && updateUserDto.position !== undefined) {
+      const rows = historyRows(user.organizationId, user.id, { position: positionBefore }, { position: user.position ?? null }, actorId ?? user.id, 'account');
+      if (rows.length) await this.history.save(rows.map((row) => this.history!.create(row)));
+    }
+    return saved;
   }
 
   async update(id: string, updateUserDto: UpdateUserDto, currentUser: any) {
     const user = await this.findOne(id, currentUser);
 
-    return this.applyEdit(user, updateUserDto);
+    return this.applyEdit(user, updateUserDto, currentUser?.id);
   }
 
   async updateProfile(userId: string, updateUserDto: UpdateUserDto) {

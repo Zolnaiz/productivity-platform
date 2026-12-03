@@ -164,4 +164,22 @@ export class WorkTask extends BaseEntity {
 
   @Column({ type: 'timestamptz', name: 'submitted_at', nullable: true })
   submittedAt?: Date | null;
+
+  /**
+   * Where the task sits in its project's plan (project-plan.ts, PLAN_V2 M2): the phase it belongs to (none: not
+   * placed yet), its place in that phase, and the step it waits for. Written only through /projects/:id/plan, which
+   * checks the phase and the prerequisite belong to the same project and that no step ends up waiting on itself.
+   */
+  @Column({ type: 'uuid', name: 'phase_id', nullable: true })
+  phaseId?: string | null;
+
+  @Column({ type: 'int', default: 0 })
+  position: number;
+
+  @Column({ type: 'uuid', name: 'depends_on_task_id', nullable: true })
+  dependsOnTaskId?: string | null;
+
+  /** Who changed the task last; shown beside "added by" (reporterId) on the plan. Set by the server. */
+  @Column({ name: 'updated_by', nullable: true })
+  updatedBy?: string | null;
 }

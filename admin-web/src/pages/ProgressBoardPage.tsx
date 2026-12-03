@@ -10,6 +10,7 @@ import { buildProgressBoard, LateTask, ProgressBoard } from '../components/progr
 import { TeamUser, memberName } from '../types/people.types';
 import { scrollArea } from '../components/common/scrollArea';
 import TeamWorkload from '../components/workload/TeamWorkload';
+import WorkloadWhatIf from '../components/workload/WorkloadWhatIf';
 import { useAuth } from '../contexts/AuthContext';
 
 /** How often the board asks again while somebody is looking at it. */
@@ -313,6 +314,7 @@ const ProgressBoardPage: React.FC = () => {
           </Card>
 
           {hasPermission('workload:read') && <TeamWorkload members={members} nameOf={(userId) => nameOf(userId)} />}
+          {hasPermission('workload:read') && <WorkloadWhatIf members={members} nameOf={(userId) => nameOf(userId)} />}
 
           <Card title={t('progressBoard.peopleTitle')} subtitle={t('progressBoard.peopleSubtitle')}>
             <div className={scrollArea} tabIndex={0}>

@@ -33,6 +33,15 @@ export class CheckinsController {
     return this.checkins.saveMine(body, req.user);
   }
 
+  /** The organisation's average feeling this week, from three answers up (PLAN_V2 M12; people.ts). */
+  @Get('feeling')
+  @RequirePermission('people:read')
+  @ApiOperation({ summary: 'The average feeling of the week, or null below three answers' })
+  averageFeeling(@Query('week') week: string, @Request() req) {
+    if (!isDay(week)) throw new BadRequestException('week must be a day, YYYY-MM-DD');
+    return this.checkins.averageFeeling(week, req.user);
+  }
+
   @Get()
   @RequirePermission('checkins:team')
   @ApiOperation({ summary: 'Everybody’s check-ins for a week' })

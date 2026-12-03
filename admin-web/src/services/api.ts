@@ -189,6 +189,12 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
     config.headers['X-Request-Id'] = config.headers['X-Request-Id'] || createRequestId();
+    // Every POST carries a key of its own, kept across retries of the same request: if the answer is lost and the
+    // request goes again, the server sends back the first answer instead of making a second copy (backend
+    // shared/idempotency; the phone has done this for its kept changes from the start). STATUS P2-18.
+    if (config.method?.toLowerCase() === 'post' && !config.headers['Idempotency-Key']) {
+      config.headers['Idempotency-Key'] = createRequestId();
+    }
     return config;
   },
   (error) => {
@@ -207,11 +213,31 @@ api.interceptors.request.use(
 const isAuthChallengeUrl = (url?: string) =>
   Boolean(url && /\/auth\/(login|register|refresh|forgot-password|reset-password)$/.test(url));
 
+/** How long to wait before sending again a request whose answer was lost. */
+export const NETWORK_RETRY_DELAY_MS = 1000;
+
+/**
+ * Whether a request whose answer never came may simply be sent again: reading (GET), replacing (PUT) and a POST
+ * with its Idempotency-Key are the same however often they arrive. A PATCH or DELETE is not retried: its second
+ * arrival could answer differently (a 404 for a delete that worked), and the person sees the failure instead.
+ */
+export const mayResend = (config?: { method?: string; headers?: Record<string, unknown> }) => {
+  const method = config?.method?.toLowerCase();
+  return method === 'get' || method === 'put' || (method === 'post' && Boolean(config?.headers?.['Idempotency-Key']));
+};
+
 // Response интерсептор
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+
+    // No answer at all - the connection dropped or timed out - is sent once more, a moment later, when that is safe.
+    if (originalRequest && !error.response && !axios.isCancel(error) && !originalRequest._resent && mayResend(originalRequest)) {
+      originalRequest._resent = true;
+      await new Promise((resolve) => setTimeout(resolve, NETWORK_RETRY_DELAY_MS));
+      return api(originalRequest);
+    }
 
     // Token хүчингүй болвол шинээр авах
     if (error.response?.status === 401 && !originalRequest._retry) {

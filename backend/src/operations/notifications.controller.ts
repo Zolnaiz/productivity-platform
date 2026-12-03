@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Patch, Query, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Put, Query, Request, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
 import { OperationsAuthGuard } from './guards/operations-auth.guard';
@@ -6,11 +6,13 @@ import { PermissionsGuard } from '../shared/guards/permissions.guard';
 import { RequirePermission } from '../shared/decorators/permissions.decorator';
 
 /**
- * Somebody's own inbox.
+ * Somebody's own inbox, and their choice of which notifications also go by e-mail.
  *
- * Every route here is about the person asking and nobody else, which is why
+ * Every inbox route here is about the person asking and nobody else, which is why
  * none of them takes a user id: an inbox that can be addressed by identifier
- * is an inbox somebody else can read.
+ * is an inbox somebody else can read. The one exception is read receipts for a
+ * task, for whoever gives out work (tasks:create): whether the people told about
+ * it have read it, never what else is in their inbox.
  */
 @ApiTags('notifications')
 @ApiBearerAuth()
@@ -29,6 +31,24 @@ export class NotificationsController {
   @RequirePermission('notifications:read')
   async unreadCount(@Request() req) {
     return { unread: await this.notifications.countUnread(req.user) };
+  }
+
+  @Get('preferences')
+  @RequirePermission('notifications:read')
+  preferences(@Request() req) {
+    return this.notifications.preferences(req.user);
+  }
+
+  @Put('preferences')
+  @RequirePermission('notifications:update')
+  setPreferences(@Body() body: Record<string, unknown>, @Request() req) {
+    return this.notifications.setPreferences(body ?? {}, req.user);
+  }
+
+  @Get('receipts/task/:taskId')
+  @RequirePermission('tasks:create')
+  receipts(@Param('taskId', new ParseUUIDPipe()) taskId: string, @Request() req) {
+    return this.notifications.receiptsForTask(taskId, req.user);
   }
 
   @Patch('read-all')

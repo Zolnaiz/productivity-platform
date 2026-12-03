@@ -1,20 +1,20 @@
 # Тестийн болон хэмжилтийн үр дүн
 
-> `npm run results` (backend)-ээр автоматаар үүсгэв. Гараар бүү засаарай. Commit `5b914ca`, 2026-11-26T04:06:23.372Z.
+> `npm run results` (backend)-ээр автоматаар үүсгэв. Гараар бүү засаарай. Commit `dd0a747`, 2026-12-02T07:57:41.643Z.
 
 ## 1. Suite бүрийн нийлбэр
 
 | Suite | Команд | Passed | Failed | Skipped | Тайлбар |
 |---|---|---:|---:|---:|---|
-| Backend unit + HTTP (jest) | `npx jest` | 1134 | 0 | 0 |  |
-| Use-case acceptance (jest + supertest + PostgreSQL) | `npx jest --config ./test/jest-uc.json --runInBand` | 62 | 0 | 0 |  |
-| Web (vitest) | `cd admin-web && npx vitest run` | 1151 | 0 | 0 |  |
-| Mobile (flutter test) | `cd mobile-flutter && flutter test` | 146 | 0 | 6 |  |
+| Backend unit + HTTP (jest) | `npx jest` | 1281 | 0 | 0 |  |
+| Use-case acceptance (jest + supertest + PostgreSQL) | `npx jest --config ./test/jest-uc.json --runInBand` | 110 | 0 | 0 |  |
+| Web (vitest) | `cd admin-web && npx vitest run` | 1220 | 0 | 0 |  |
+| Mobile (flutter test) | `cd mobile-flutter && flutter test` | 173 | 0 | 6 |  |
 | Browser e2e (Playwright, demo + live API) | `cd admin-web && npx playwright test` | 40 | 0 | 0 |  |
 
-Нийт ажилласан тест: **2533 passed**, **0 failed**.
+Нийт ажилласан тест: **2824 passed**, **0 failed**.
 
-Lint: backend — clean, web — errors.
+Lint: backend — clean, web — clean.
 
 ## 2. Use case-ийн хүлээн авах тест (UC → тест → үр дүн)
 
@@ -114,10 +114,10 @@ Lint: backend — clean, web — errors.
 |---|---|---|
 | Үйл ажиллагааны тохирох байдал | 22 UC-ийн хүлээн авах тест; K1–K6-ийн хүснэгтэн unit тест | 22/22 UC pass |
 | Гүйцэтгэлийн үр ашиг | 6 endpoint-ийн p50/p95, 10k бүртгэл дээрх алгоритм | хамгийн удаан p95 = 196.85 мс (NFR-06 босго 2000 мс) |
-| Аюулгүй байдал | Эрхийн матриц (доор); нууц үг сэргээлтийн халдлагын тохиолдол | 19/19 татгалзах тест pass; сэргээлт: 13/13 pass |
+| Аюулгүй байдал | Эрхийн матриц (доор); нууц үг сэргээлтийн халдлагын тохиолдол | 33/33 татгалзах тест pass; сэргээлт: 13/13 pass |
 | Ашиглахад хялбар байдал | SUS асуулга бодит хэрэглэгч шаарддаг | SUS асуулга системд бэлэн (вэб, гар утас; `/sus`), оноо хараахан хэмжээгүй — пилотын төгсгөлд нэг үе нээж авна; хүртээмжийн автомат шалгалт (axe, Flutter accessibility) suite-д багтсан |
 | Найдвартай байдал | Офлайн outbox, дахин илгээлт; жинхэнэ сервертэй TCP холболт тасалдах | 17/17 pass; тасалдлын тест (`network_drop_live_test.dart`) CI-ийн Live API ажилд; бодит утас, Wi-Fi дээр хэмжээгүй |
-| Засвар үйлчилгээ | Тестийн тоо, lint | 2533 тест; lint backend clean, web errors |
+| Засвар үйлчилгээ | Тестийн тоо, lint | 2824 тест; lint backend clean, web clean |
 | Нийцтэй байдал | Web (Chromium e2e), Android/iOS Flutter client, нэг API | e2e 40 passed, 0 failed; бусад хөтөч, бодит төхөөрөмж дээр хэмжээгүй |
 
 ### Эрхийн матриц (UC тестийн татгалзсан урсгалаас)
@@ -138,11 +138,25 @@ Lint: backend — clean, web — errors.
 | UC-17 Хэрэглэгч урьж, эрх олгох (invite users and grant roles) › refused: an employee cannot invite anybody | refused as expected |
 | UC-18 Хэлтэс, байгууллагын тохиргоо хийх (departments and organization settings) › refused: an employee cannot change the organization’s structure | refused as expected |
 | UC-19 5S талбай, стандарт тохируулах (set up 5S areas and standards) › refused: an employee cannot create a 5S plan | refused as expected |
+| 5S өрөөгөөр, м² тутамд (5S read per room and per square metre) › refused: a room without a floor area is not taken | refused as expected |
+| Хяналт-үнэлгээ, бүтээмжийн данс (monitoring and evaluation, productivity accounts) › refused: an employee cannot read the framework, a manager cannot change what is measured, a stranger’s task cannot be moved | refused as expected |
 | UC-20 Аудитын шалгах хуудас боловсруулах (build an audit checklist) › refused: an employee cannot create a checklist | refused as expected |
 | UC-21 Үйл ажиллагааны түүх шалгах (inspect the activity history) › refused: a manager or employee cannot read it | refused as expected |
 | K7 Хэрэглэхэд хялбар байдлын асуулга (SUS questionnaire, the measure K7) › refused: an employee can answer but cannot open a round or read the totals | refused as expected |
 | M12 Ажлын ачаалал (workload before assigning work) › refused: an employee cannot see a ranking of colleagues’ load | refused as expected |
 | M2 Ажлын баримт ба батлах (task documents: submit, return, approve) › refused: no review of one’s own work, no review by an employee, no return without a reason, no back door | refused as expected |
+| M2 Төслийн үе шат, алхам (project plan: phases, steps, checklist, approval) › refused: a loop of prerequisites, a stale order, an employee changing the plan or another person’s checklist | refused as expected |
+| M4/M12 Ажилтны карт, багтаамж, стресс (people cards, capacity, feeling) › refused: an employee changing a profile, or someone else’s age settings | refused as expected |
+| M13 Байгууллагын газрын зураг (organisation map) › refused: a manager changing the shape of the organisation | refused as expected |
+| M14 Удирдлагын чиглэл (directives) › refused: a manager giving directives, an employee seeing them, accepting twice, sending to an employee | refused as expected |
+| M4 Ур чадварын каталог, шаардлага, зөрүү (skills catalogue, requirements, gaps) › refused: an employee or a manager changing the catalogue or a position | refused as expected |
+| M5 Ажлын байрны зэрэглэл, Q түвшин (job grades and employee levels) › refused: an employee proposing a grade or changing the levels; factors out of range | refused as expected |
+| M7 Карьер, дэвших (career and promotion) › refused: aiming at a position the organisation does not describe, or reading somebody else’s career | refused as expected |
+| M8 Хөгжлийн төлөвлөгөө, credit (IDP and development credits) › refused: an employee awarding, granting, or reading somebody else’s credits | refused as expected |
+| M9 Цалингийн шатлал (pay structure) › refused: an employee or a manager reading all bands or changing one | refused as expected |
+| M10 HR аналитик (HR analytics) › refused: an employee | refused as expected |
+| M11 Төрлөөр бэлдэх (set-up by organisation type) › refused: a manager, and a type that does not exist | refused as expected |
+| M12 Чөлөөний календарь (leave lowers the week’s capacity) › refused: an employee records leave for somebody else, or reads the team’s; reversed dates | refused as expected |
 
 ### Нууц үг сэргээлтийн халдлагын тохиолдол
 
