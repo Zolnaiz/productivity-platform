@@ -76,7 +76,10 @@ const jestSuite = (label: string, command: string, cwd: string, env: Record<stri
 
 const vitestSuite = (): Suite => {
   const out = `${scratch}/vitest.json`;
-  run(`npx vitest run --reporter=json --outputFile="${out}"`, web);
+  // A longer per-test limit than the 15 s in vite.config.ts: this runs on a developer machine right after the
+  // backend suites, where the canvas tests of the 5S floor plan run two to three times slower than alone. The
+  // report counts what the tests assert; speed is measured by the benchmark, and CI keeps the 15 s limit.
+  run(`npx vitest run --testTimeout=60000 --reporter=json --outputFile="${out}"`, web);
   if (!existsSync(out)) return { label: 'Web (vitest)', command: 'npx vitest run', ran: false, reason: 'did not start', passed: 0, failed: 0, skipped: 0, cases: [] };
   const report = JSON.parse(readFileSync(out, 'utf-8'));
   return {

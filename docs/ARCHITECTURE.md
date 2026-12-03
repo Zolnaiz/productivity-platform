@@ -71,7 +71,8 @@ the code into a message in the user's language.
 
 ### 2.4 Database
 
-50 tables, built by 60 migrations (`src/migrations`, files named `*Runtime*` or `*Operations*`; the two
+52 tables, built by 68 migrations (`src/migrations`, files named `*Runtime*` or `*Operations*` - a file named
+otherwise is never loaded, and `schema-coverage.spec.ts` fails on one; the two
 `1700000000000*` files are legacy and are never run). Every operations table has `organizationId`, and every
 query is filtered by it. Schema changes are always a new migration; `npm run migration:check` fails when the
 entities and migrations disagree.
@@ -126,10 +127,16 @@ main.dart ─► app_router.dart ─► screens/*_screen.dart ─► providers/*
 | Work documents and review (M2) | `operations/deliverables.ts` | Files on a task are kept as versions; none → submitted → approved (locked, task done) or returned with a reason → submitted again; nobody reviews their own work; files are frozen while under review. |
 | Workload (M12) | `operations/workload.ts` (+ web mirror `components/workload/workload.ts`) | Remaining hours of open work due within 7 days against a 40-hour week; before assigning, each candidate's load with the task added and warnings (over a week, 3+ unfinished, late work). Advises, never blocks. |
 | Approval matrix (M1) | `operations/approvals.ts` | One flow for every "somebody asks, somebody else decides": submitted → approved (the change is made then) or returned with a reason, or cancelled; nobody decides their own; unanswered requests are reminded, then escalated. |
+| Approval steps (M5, M7) | `operations/approvals.ts` (`chainFor`, `isLastStep`) | Each request type has its own chain of deciders; a request passes from stage to stage and is only carried out at the last; each stage has its own reminder clock, so a slow first stage does not make the second look late. |
+| Assignment history (M1, M13) | `operations/assignment-history.ts` | Every change of position, department or team is kept as a line (from, to, who, why, when); read back as a timeline per field with from–to dates. Labels are kept as they read at the time, so a later rename does not rewrite the past. |
+| Project templates, trash (M2) | `operations/project-templates.ts`, `trash.ts` | A project's phases, steps and checklists are saved as its shape, with dates as days after its start; applying one moves them to the new start. Who did the work and what was done are never copied. Deleting stays soft, and an item can be restored for 30 days. |
 | Project plan (M2) | `operations/project-plan.ts` | Phases hold ordered steps; a step waiting for another cannot finish before it; progress is finished steps over all. |
 | Skills, grades, careers (M4, M5, M7) | `operations/skills.ts`, `jobs.ts`, `career.ts` | Gap = level needed − level held; a grade is six weighted factors (1–5) → G1–G5; a target position's requirements are each met or not, and all met opens a promotion request. |
 | Performance (M6) | `operations/performance.ts` | Achievement by method (higher, lower, range, milestone, rating), capped, weighted; the period score suggests a 1–5 rating. Workload and stress are never read. |
 | Credits (M8) | `operations/development.ts` | An append-only ledger: earned once per reason and period from the records, spent by approved request, reversed by another line, expiring. |
+| Certificates, CV file (M4) | `operations/credentials.ts`, `cv-file.ts` | A certificate is ended, ending within 30 days, valid, or without an end; reminders before the end. A CV file (PDF or Word only) is the owner's: one kept, private to the owner and people managers, every other reader audit-logged; the general attachment routes refuse it. |
+| Job description template (M5) | `operations/job-description.ts` | The organisation's headings, cleaned and unique; a new description starts from them; a heading counts only at the start of a line. |
+| Monthly report mail (M10) | `operations/month-report-mail.ts` | Sent in the first five days of a month, one notification per manager and month, so a server that was down on the 1st still sends it, and running every morning sends it once. |
 | Organisation map (M13) | `operations/org-structure.ts` (+ web `components/people/simulate.ts`) | Branch → department → team → person, each coloured by its people's workload; project teams are whoever has open work in an open project; moves are tried on a copy first. |
 | Monitoring and evaluation (M15) | `operations/indicator-math.ts`, `me-framework.ts`, `productivity-accounts.ts`, `national-benchmark.ts` | Index against the baseline, trend or growth forecast level-shifted to the last actual, status against the baseline-to-target path, weighted composite, gap index, OLS with p-values (12+ months), output per hour by department against the sector's national productivity. |
 | Edit conflicts (offline) | `shared/concurrency/expected.ts` | A client that may be behind sends the fields it saw (`X-Expected`); if somebody changed one of those fields meanwhile, the write is refused with `EDIT_CONFLICT`. |
