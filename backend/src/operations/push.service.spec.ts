@@ -56,6 +56,9 @@ const me = { id: 'u1', organizationId: 'o1' };
 const reply = (status: number, body: unknown) =>
   ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body) }) as Response;
 
+// Each test awaits a dozen fake round trips; a busy parallel run once took longer than jest's 5 s default.
+jest.setTimeout(30000);
+
 describe('PushService', () => {
   it('is off without Firebase settings: devices are still kept, nothing is sent', async () => {
     const table = memoryDevices();

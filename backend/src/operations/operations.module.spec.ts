@@ -31,6 +31,8 @@ import { PermissionsGuard } from '../shared/guards/permissions.guard';
 import { Notification } from './entities/notification.entity';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
+import { PushDevice } from './entities/push-device.entity';
+import { PushService } from './push.service';
 
 const entities = [
   Project,
@@ -50,6 +52,8 @@ const entities = [
   User,
   Attachment,
   Notification,
+  // The phones notifications are pushed to (push.service.ts), which NotificationsController also serves.
+  PushDevice,
 ];
 
 const repositoryMock = () => ({ find: jest.fn(), findOne: jest.fn(), create: jest.fn(), save: jest.fn() });
@@ -71,6 +75,8 @@ describe('OperationsModule wiring', () => {
         AttachmentsService,
         AuditSchedulerService,
         NotificationsService,
+        // Off here (no FCM settings), as on a server without Firebase.
+        PushService,
         // The controllers are guarded, so the guard and its JwtService are
         // part of the graph the application actually builds.
         OperationsAuthGuard,

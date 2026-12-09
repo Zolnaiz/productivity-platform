@@ -31,6 +31,8 @@ import { OperationsController } from './operations.controller';
 import { OperationsService } from './operations.service';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
+import { PushDevice } from './entities/push-device.entity';
+import { PushService } from './push.service';
 
 /**
  * What the operations API lets each role do, over HTTP.
@@ -67,6 +69,8 @@ const entities = [
   User,
   Attachment,
   Notification,
+  // The phones notifications are pushed to (push.service.ts), which NotificationsController also serves.
+  PushDevice,
 ];
 
 const repositoryMock = () => ({
@@ -108,6 +112,8 @@ describe('operations API over HTTP', () => {
         // Telling somebody is part of raising work now, so the service cannot
         // be built without it.
         NotificationsService,
+        // Off here (no FCM settings), as on a server without Firebase.
+        PushService,
         OperationsAuthGuard,
         PermissionsGuard,
         MetricsService,
