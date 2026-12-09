@@ -14,6 +14,10 @@ describe('trash', () => {
     expect(daysLeft(daysAgo(29.5), now)).toBe(0);
   });
 
+  it('gives a database clock a moment ahead of the server no extra day', () => {
+    expect(daysLeft(daysAgo(-0.0001), now)).toBe(29);
+  });
+
   it('lists the latest deleted first, leaves out the expired, and holds a task back for its deleted project', () => {
     const list = trashList(
       [

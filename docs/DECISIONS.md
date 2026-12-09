@@ -8,6 +8,28 @@ Newest first.
 
 ---
 
+## 2026-12-03 — A CV file is personal data, not an attachment; approvals run in steps; trainings count once verified
+
+**Decision.** (1) The CV as a file is kept apart from ordinary attachments (`cv-file.ts`): PDF and Word only, one per
+person, added, replaced and removed only by its owner, opened by the owner or by somebody who manages people - and
+every such opening by somebody else is written to the audit log. The general attachment routes refuse it
+(`PRIVATE_OWNERS`). (2) Approvals run as a chain of steps per request type (`approvals.ts`): the request is carried
+out only when the last step approves, and every step starts its own reminder clock (`stageStartedAt`). (3) A training
+a position asks for counts only when the person's formal development goal for it is done and a manager verified it.
+(4) A migration whose file name lacks `Operations` or `Runtime` is never loaded by `data-source.ts`, so a spec now
+fails on one. (5) The phone adds `file_picker`, `open_filex` and `path_provider`; an opened CV is kept as a single copy
+in the app's own temporary folder.
+
+**Why.** A CV holds more than the card shows, and an organisation must be able to say who read it. One approver is not
+enough for promotions and grades, and a long first step must not make the second look late. A training that nobody
+checked is a claim, not a requirement met. Three migrations were silently skipped before the guard caught them.
+
+**Consequences.** A manager without people permissions cannot see whether a colleague has a CV at all. Changing the
+steps of a request type does not move requests already in flight. The phone cannot preview a CV inside the app; it
+hands it to the phone's own PDF or Word app.
+
+---
+
 ## 2026-12-02 — Monitoring and evaluation follows the national M&E model, scaled to one organisation
 
 **Decision.** The owner's "MnE – full model" workbook (Mongolia's labour-productivity M&E model) supplies the method,

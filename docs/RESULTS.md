@@ -1,18 +1,18 @@
 # Тестийн болон хэмжилтийн үр дүн
 
-> `npm run results` (backend)-ээр автоматаар үүсгэв. Гараар бүү засаарай. Commit `dd0a747`, 2026-12-02T07:57:41.643Z.
+> `npm run results` (backend)-ээр автоматаар үүсгэв. Гараар бүү засаарай. Commit `0ac572c`, 2026-12-03T03:57:14.204Z.
 
 ## 1. Suite бүрийн нийлбэр
 
 | Suite | Команд | Passed | Failed | Skipped | Тайлбар |
 |---|---|---:|---:|---:|---|
-| Backend unit + HTTP (jest) | `npx jest` | 1281 | 0 | 0 |  |
-| Use-case acceptance (jest + supertest + PostgreSQL) | `npx jest --config ./test/jest-uc.json --runInBand` | 110 | 0 | 0 |  |
-| Web (vitest) | `cd admin-web && npx vitest run` | 1220 | 0 | 0 |  |
-| Mobile (flutter test) | `cd mobile-flutter && flutter test` | 173 | 0 | 6 |  |
+| Backend unit + HTTP (jest) | `npx jest` | 1316 | 0 | 0 |  |
+| Use-case acceptance (jest + supertest + PostgreSQL) | `npx jest --config ./test/jest-uc.json --runInBand` | 132 | 0 | 0 |  |
+| Web (vitest) | `cd admin-web && npx vitest run` | 1237 | 0 | 0 |  |
+| Mobile (flutter test) | `cd mobile-flutter && flutter test` | 181 | 0 | 6 |  |
 | Browser e2e (Playwright, demo + live API) | `cd admin-web && npx playwright test` | 40 | 0 | 0 |  |
 
-Нийт ажилласан тест: **2824 passed**, **0 failed**.
+Нийт ажилласан тест: **2906 passed**, **0 failed**.
 
 Lint: backend — clean, web — clean.
 
@@ -114,10 +114,10 @@ Lint: backend — clean, web — clean.
 |---|---|---|
 | Үйл ажиллагааны тохирох байдал | 22 UC-ийн хүлээн авах тест; K1–K6-ийн хүснэгтэн unit тест | 22/22 UC pass |
 | Гүйцэтгэлийн үр ашиг | 6 endpoint-ийн p50/p95, 10k бүртгэл дээрх алгоритм | хамгийн удаан p95 = 196.85 мс (NFR-06 босго 2000 мс) |
-| Аюулгүй байдал | Эрхийн матриц (доор); нууц үг сэргээлтийн халдлагын тохиолдол | 33/33 татгалзах тест pass; сэргээлт: 13/13 pass |
+| Аюулгүй байдал | Эрхийн матриц (доор); нууц үг сэргээлтийн халдлагын тохиолдол | 41/41 татгалзах тест pass; сэргээлт: 13/13 pass |
 | Ашиглахад хялбар байдал | SUS асуулга бодит хэрэглэгч шаарддаг | SUS асуулга системд бэлэн (вэб, гар утас; `/sus`), оноо хараахан хэмжээгүй — пилотын төгсгөлд нэг үе нээж авна; хүртээмжийн автомат шалгалт (axe, Flutter accessibility) suite-д багтсан |
 | Найдвартай байдал | Офлайн outbox, дахин илгээлт; жинхэнэ сервертэй TCP холболт тасалдах | 17/17 pass; тасалдлын тест (`network_drop_live_test.dart`) CI-ийн Live API ажилд; бодит утас, Wi-Fi дээр хэмжээгүй |
-| Засвар үйлчилгээ | Тестийн тоо, lint | 2824 тест; lint backend clean, web clean |
+| Засвар үйлчилгээ | Тестийн тоо, lint | 2906 тест; lint backend clean, web clean |
 | Нийцтэй байдал | Web (Chromium e2e), Android/iOS Flutter client, нэг API | e2e 40 passed, 0 failed; бусад хөтөч, бодит төхөөрөмж дээр хэмжээгүй |
 
 ### Эрхийн матриц (UC тестийн татгалзсан урсгалаас)
@@ -157,6 +157,14 @@ Lint: backend — clean, web — clean.
 | M10 HR аналитик (HR analytics) › refused: an employee | refused as expected |
 | M11 Төрлөөр бэлдэх (set-up by organisation type) › refused: a manager, and a type that does not exist | refused as expected |
 | M12 Чөлөөний календарь (leave lowers the week’s capacity) › refused: an employee records leave for somebody else, or reads the team’s; reversed dates | refused as expected |
+| M1/M13 Томилгооны түүх (where a person has worked) › refused: somebody else reading a colleague’s history | refused as expected |
+| M2 Төслийн загвар (project templates) › refused: an employee saving or applying, a name too short, a template that is gone | refused as expected |
+| M2 Хогийн сав (30-day trash) › refused: an employee opening the trash, restoring something that is not deleted | refused as expected |
+| M4 Гэрчилгээ ба CV (certificates with an end date, and the CV) › refused: the person recording their own certificate, a manager writing somebody’s CV, an end before the start | refused as expected |
+| M4 Гэрчилгээ ба CV (certificates with an end date, and the CV) › refused: a colleague reading a CV, a photograph as a CV, and the general attachment routes | refused as expected |
+| M14 Чиглэлийг KPI-тай холбох (a directive measured by a KPI) › refused: an employee, a KPI of nobody’s framework | refused as expected |
+| M13 Бүтцийн ноорог батлуулах (a map draft sent for approval) › refused: an employee drafting, a person of another organisation, an empty draft | refused as expected |
+| M5 Ажлын байрны тодорхойлолтын загвар (the job description template) › refused: a manager changing the template | refused as expected |
 
 ### Нууц үг сэргээлтийн халдлагын тохиолдол
 

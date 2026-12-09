@@ -17,9 +17,13 @@ export const trashCutoff = (now: Date): Date => new Date(now.getTime() - TRASH_D
 export const inTrash = (deletedAt: Date | null | undefined, now: Date): boolean =>
   Boolean(deletedAt) && (deletedAt as Date).getTime() > trashCutoff(now).getTime();
 
-/** Whole days left before the item leaves the trash; 0 on its last day. */
+/**
+ * Whole days left before the item leaves the trash; 0 on its last day. `deletedAt` is stamped by the database's
+ * clock and `now` by the server's, so a database a moment ahead would make the elapsed time negative and the item
+ * look as if it had a 31st day; elapsed time therefore never counts below zero.
+ */
 export const daysLeft = (deletedAt: Date, now: Date): number =>
-  Math.max(0, TRASH_DAYS - 1 - Math.floor((now.getTime() - deletedAt.getTime()) / DAY));
+  Math.max(0, TRASH_DAYS - 1 - Math.floor(Math.max(0, now.getTime() - deletedAt.getTime()) / DAY));
 
 export type TrashKind = 'project' | 'task';
 
