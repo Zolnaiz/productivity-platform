@@ -98,6 +98,10 @@ export class SkillsService {
       requiredCertificates: row.requiredCertificates ?? [],
       requiredTrainings: row.requiredTrainings ?? [],
       missingSections: missingSections(row.description, sections),
+      // Where it sits (positions.ts; set through /positions/place).
+      departmentId: row.departmentId ?? null,
+      headcount: row.headcount ?? null,
+      reportsTo: row.reportsToKey ?? null,
     }));
     return [
       // Each position read beside the scored positions of its family (jobs.ts compareInFamily).
@@ -120,6 +124,9 @@ export class SkillsService {
         requiredCertificates: [],
         requiredTrainings: [],
         missingSections: sections,
+        departmentId: null,
+        headcount: null,
+        reportsTo: null,
         family: [],
       })),
     ];
@@ -176,7 +183,11 @@ export class SkillsService {
       !row.minYears &&
       !row.minRating &&
       !row.requiredCertificates?.length &&
-      !row.requiredTrainings?.length;
+      !row.requiredTrainings?.length &&
+      // A place in the structure is something too (positions.ts): a position with only that stays.
+      !row.departmentId &&
+      row.headcount == null &&
+      !row.reportsToKey;
     if (empty) {
       if (row.id) await this.positions.remove(row);
     } else {

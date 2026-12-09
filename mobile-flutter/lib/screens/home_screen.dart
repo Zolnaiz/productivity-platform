@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +10,7 @@ import '../providers/inbox_provider.dart';
 import '../providers/task_provider.dart';
 import '../providers/work_log_provider.dart';
 import '../services/outbox.dart';
+import '../services/push_registrar.dart';
 import '../utils/phase_one_strings.dart';
 import 'five_s_screen.dart';
 import 'ideas_screen.dart';
@@ -55,6 +58,49 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// The outbox's signal that the network is back and its send is done.
   ValueNotifier<int>? _reconnected;
 
+  /// Pushes arriving on screen and pushes tapped from the background.
+  final _pushes = <StreamSubscription<PushNotice>>[];
+
+  /// Registers this phone for push (once signed in, which this screen means)
+  /// and answers pushes: one arriving while the app is open is shown as a
+  /// bar, since the system shows none then; a tapped one opens the inbox.
+  /// Without Firebase settings or with push off on the server, nothing here
+  /// happens (push_registrar.dart).
+  void _startPush() {
+    PushRegistrar? registrar;
+    try {
+      registrar = context.read<AuthProvider>().push;
+    } catch (_) {
+      return; // A screen tested without sign-in state.
+    }
+    if (registrar == null) return;
+    final push = registrar;
+    _pushes
+      ..add(push.arrivals.listen(_pushArrived))
+      ..add(push.taps.listen(_pushTapped));
+    // The push that opened the app is readable once the library has started.
+    push.signedIn().then((_) => push.launchedBy()).then((notice) {
+      if (notice != null) _pushTapped(notice);
+    });
+  }
+
+  void _pushArrived(PushNotice notice) {
+    if (!mounted) return;
+    context.read<InboxProvider>().load();
+    final strings = PhaseOneStrings(Localizations.localeOf(context));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(notice.title),
+      action: SnackBarAction(
+          label: strings.text('push.open'), onPressed: () => _pushTapped(notice)),
+    ));
+  }
+
+  void _pushTapped(PushNotice notice) {
+    if (!mounted) return;
+    context.read<InboxProvider>().load();
+    setState(() => _tab = 4);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -65,11 +111,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (outbox == null) return;
       _reconnected = outbox.reconnected..addListener(_refresh);
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _startPush();
+    });
   }
 
   @override
   void dispose() {
     _reconnected?.removeListener(_refresh);
+    for (final subscription in _pushes) {
+      subscription.cancel();
+    }
     WidgetsBinding.instance.removeObserver(this);
     _scanRequests.dispose();
     super.dispose();

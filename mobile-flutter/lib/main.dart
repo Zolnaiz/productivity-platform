@@ -18,7 +18,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'utils/phase_one_strings.dart';
 // Services
 import 'services/api_service.dart';
+import 'services/firebase_push_channel.dart';
 import 'services/outbox.dart';
+import 'services/push_registrar.dart';
 import 'services/read_cache.dart';
 import 'services/storage_service.dart';
 
@@ -49,16 +51,23 @@ void main() async {
 
   // No pending font initialization required; fonts loaded when used.
 
-  runApp(ProductivityApp(outbox: outbox, readCache: ReadCache()));
+  // Push to this phone: no channel (so nothing at all) unless the build carries Firebase settings.
+  final push = PushRegistrar(ApiService(), FirebasePushChannel.fromBuild());
+
+  runApp(ProductivityApp(outbox: outbox, readCache: ReadCache(), push: push));
 }
 
 class ProductivityApp extends StatelessWidget {
-  const ProductivityApp({super.key, required this.outbox, required this.readCache});
+  const ProductivityApp(
+      {super.key, required this.outbox, required this.readCache, this.push});
 
   final Outbox outbox;
 
   /// What the tabs last read, for when the phone is offline.
   final ReadCache readCache;
+
+  /// This phone's push registration, handed to sign-in state (push_registrar.dart).
+  final PushRegistrar? push;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +75,8 @@ class ProductivityApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(
-            create: (_) => AuthProvider(readCache: readCache, outbox: outbox)),
+            create: (_) =>
+                AuthProvider(readCache: readCache, outbox: outbox, push: push)),
         ChangeNotifierProvider.value(value: outbox),
         ChangeNotifierProvider(
             create: (_) => TaskProvider(ApiService(), outbox: outbox, cache: readCache)),

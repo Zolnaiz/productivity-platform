@@ -53,7 +53,11 @@ import { DirectivesService } from './directives.service';
 import { ApprovalRequest } from './entities/approval-request.entity';
 import { ApprovalsController } from './approvals.controller';
 import { ApprovalsService } from './approvals.service';
-import { PositionRequirement, SkillCatalogItem } from './entities/skill.entity';
+import { PositionExtra, PositionRequirement, SkillCatalogItem } from './entities/skill.entity';
+import { PositionsController } from './positions.controller';
+import { PositionsService } from './positions.service';
+import { PushDevice } from './entities/push-device.entity';
+import { PushService } from './push.service';
 import { SkillsController } from './skills.controller';
 import { SkillsService } from './skills.service';
 import { Feedback360, Kpi, PerformanceReview } from './entities/performance.entity';
@@ -140,6 +144,8 @@ import { NotificationsService } from './notifications.service';
       ApprovalRequest,
       SkillCatalogItem,
       PositionRequirement,
+      PositionExtra,
+      PushDevice,
       Kpi,
       PerformanceReview,
       Feedback360,
@@ -182,7 +188,7 @@ import { NotificationsService } from './notifications.service';
       Notification,
     ]),
   ],
-  controllers: [OperationsController, AttachmentsController, NotificationsController, ReportsController, IdeasController, CheckinsController, SusController, GembaController, AccountController, FeedbackController, NotesController, PersonalController, WorkloadController, DeliverablesController, ProjectPlanController, ProjectTemplatesController, TrashController, PeopleController, ApprovalsController, SkillsController, PerformanceController, CareerController, DevelopmentController, PayController, HrAnalyticsController, MyCalendarController, OrgSetupController, DashboardLayoutController, LeaveController, MeController, CvFileController],
+  controllers: [OperationsController, AttachmentsController, NotificationsController, ReportsController, IdeasController, CheckinsController, SusController, GembaController, AccountController, FeedbackController, NotesController, PersonalController, WorkloadController, DeliverablesController, ProjectPlanController, ProjectTemplatesController, TrashController, PeopleController, ApprovalsController, SkillsController, PerformanceController, CareerController, DevelopmentController, PayController, HrAnalyticsController, MyCalendarController, OrgSetupController, DashboardLayoutController, LeaveController, MeController, CvFileController, PositionsController],
   providers: [
     OperationsService,
     IdeasService,
@@ -202,6 +208,8 @@ import { NotificationsService } from './notifications.service';
     DirectivesService,
     ApprovalsService,
     SkillsService,
+    PositionsService,
+    PushService,
     PerformanceService,
     CareerService,
     DevelopmentService,

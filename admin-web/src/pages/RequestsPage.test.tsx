@@ -1,4 +1,4 @@
-/** Unit test for RequestsPage.tsx: deciding a request to me, taking back one of mine, the approval matrix. */
+/** Unit test for RequestsPage.tsx: deciding a request to me, taking back one of mine, the approval matrix, the committee. */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,9 +13,11 @@ const service = vi.hoisted(() => ({
   setMatrix: vi.fn(),
   steps: vi.fn(),
   setSteps: vi.fn(),
+  committee: vi.fn(),
+  setCommittee: vi.fn(),
 }));
 const auth = vi.hoisted(() => ({ permissions: [] as string[] }));
-vi.mock('../services/requests.service', () => ({ requestsService: service }));
+vi.mock('../services/requests.service', () => ({ requestsService: service, committeeMajority: (members: number) => Math.floor(members / 2) + 1 }));
 vi.mock('../services/people.service', () => ({
   peopleService: {
     getMembers: vi.fn().mockResolvedValue([
@@ -24,7 +26,7 @@ vi.mock('../services/people.service', () => ({
     ]),
   },
 }));
-vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ hasPermission: (p: string) => auth.permissions.includes(p) }) }));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'boss' }, hasPermission: (p: string) => auth.permissions.includes(p) }) }));
 
 const request = (id: string, extra: Record<string, unknown> = {}) => ({
   id, type: 'skill', status: 'submitted', requesterId: 'dev', approverId: 'boss', payload: { name: 'Welding', level: 4 },
@@ -35,6 +37,8 @@ describe('RequestsPage', () => {
   beforeEach(() => {
     Object.values(service).forEach((fn) => fn.mockReset());
     auth.permissions = [];
+    // An administrator's page also reads the committee; none unless a test sets one.
+    service.committee.mockResolvedValue({ members: [] });
   });
 
   it('the approver approves with a note, and the list is read again', async () => {
@@ -91,5 +95,33 @@ describe('RequestsPage', () => {
     const steps = await screen.findByTestId('request-steps');
     expect(steps.textContent).toContain('step 2 of 2');
     expect(steps.textContent).toContain('recommended by');
+  });
+
+  it('a committee request shows the votes against the majority, and a member who voted waits for the others', async () => {
+    const voted = request('r3', { committee: ['boss', 'dev', 'x'], votes: [{ userId: 'boss', vote: 'approve', note: null, at: '2026-12-09T09:00:00Z' }] });
+    service.list.mockResolvedValue({ toMe: [voted], mine: [], waitingForMe: 0 });
+    render(<MemoryRouter><RequestsPage /></MemoryRouter>);
+    const row = await screen.findByTestId('request-r3');
+    expect(within(row).getByTestId('request-committee').textContent).toContain('Committee: 1 of 2 approvals needed (3 members)');
+    await waitFor(() => expect(within(row).getByText(/Bold S approved/)).toBeTruthy());
+    expect(within(row).getByText('You have voted; waiting for the other members.')).toBeTruthy();
+    expect(within(row).queryByRole('button', { name: 'Approve' })).toBeNull();
+  });
+
+  it('an administrator picks the committee’s members and sees the majority it will need', async () => {
+    auth.permissions = ['org:update'];
+    service.list.mockResolvedValue({ toMe: [], mine: [], waitingForMe: 0 });
+    service.matrix.mockResolvedValue({ skill: 'own_department_manager' });
+    service.steps.mockResolvedValue({ skill: null });
+    service.committee.mockResolvedValue({ members: [{ id: 'dev', name: 'Dorj B', active: true }] });
+    service.setCommittee.mockImplementation(async (ids: string[]) => ({ members: ids.map((id) => ({ id, name: id, active: true })) }));
+    render(<MemoryRouter><RequestsPage /></MemoryRouter>);
+    const committee = await screen.findByRole('group', { name: 'Committee' });
+    await waitFor(() => expect((within(committee).getByLabelText('Dorj B') as HTMLInputElement).checked).toBe(true));
+    fireEvent.click(within(committee).getByLabelText('Bold S'));
+    expect(screen.getByText('2 of 2 must approve')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save members' }));
+    await waitFor(() => expect(service.setCommittee).toHaveBeenCalledWith(['dev', 'boss']));
+    expect(await screen.findByText('Committee saved: 2 members.')).toBeTruthy();
   });
 });

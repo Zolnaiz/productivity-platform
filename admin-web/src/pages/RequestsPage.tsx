@@ -5,15 +5,19 @@
  * request (the approval matrix), and for any kind an earlier step - somebody who recommends before that person decides;
  * such a request says which step it is at and who recommended it. Everything is decided by the server (backend
  * operations/approvals.ts).
+ *
+ * The earlier step may be the committee (CommitteeCard sets its members): each member sees the request, votes once
+ * with the same two buttons, and the request shows the votes so far against the majority it needs.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
+import CommitteeCard from '../components/requests/CommitteeCard';
 import { useAuth } from '../contexts/AuthContext';
 import { apiErrorMessage } from '../i18n/apiError';
 import { peopleService } from '../services/people.service';
-import { ApprovalRequest, ApproverRule, RequestLists, requestsService, RequestType, StepRules } from '../services/requests.service';
+import { ApprovalRequest, ApproverRule, committeeMajority, RequestLists, requestsService, RequestType, StepRule, StepRules } from '../services/requests.service';
 import { memberName, TeamUser } from '../types/people.types';
 
 const statusTone: Record<ApprovalRequest['status'], string> = {
@@ -25,7 +29,7 @@ const statusTone: Record<ApprovalRequest['status'], string> = {
 
 const RequestsPage: React.FC = () => {
   const { t } = useTranslation();
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
   const [lists, setLists] = useState<RequestLists | null>(null);
   const [members, setMembers] = useState<TeamUser[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -70,6 +74,9 @@ const RequestsPage: React.FC = () => {
     }
   };
 
+  /** A committee member who has voted waits for the others; nothing more is theirs to do. */
+  const votedAlready = (request: ApprovalRequest) => (request.votes ?? []).some((vote) => vote.userId === user?.id);
+
   const row = (request: ApprovalRequest, forMe: boolean) => (
     <li key={request.id} className="rounded-lg border border-gray-200 p-3 dark:border-gray-700" data-testid={`request-${request.id}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -96,6 +103,22 @@ const RequestsPage: React.FC = () => {
                 ))}
             </div>
           )}
+          {/* At a committee step: the votes so far, against the majority it needs. */}
+          {request.status === 'submitted' && (request.committee?.length ?? 0) > 0 && (
+            <div className="mt-1 text-xs text-gray-600 dark:text-gray-400" data-testid="request-committee">
+              {t('requests.committee.tally', {
+                approve: (request.votes ?? []).filter((vote) => vote.vote === 'approve').length,
+                needed: committeeMajority(request.committee!.length),
+                of: request.committee!.length,
+              })}
+              {(request.votes ?? []).map((vote) => (
+                <span key={vote.userId}>
+                  {' · '}
+                  {t(vote.vote === 'approve' ? 'requests.committee.approvedBy' : 'requests.committee.returnedBy', { name: nameOf(vote.userId) })}
+                </span>
+              ))}
+            </div>
+          )}
           {request.type !== 'skill' && typeof request.payload.assigneeId === 'string' && (
             <div className="text-sm text-gray-700 dark:text-gray-300">{t('requests.forPerson', { name: nameOf(request.payload.assigneeId) })}</div>
           )}
@@ -104,7 +127,10 @@ const RequestsPage: React.FC = () => {
         </div>
         <span className={`rounded-full px-2 py-0.5 text-xs ${statusTone[request.status]}`}>{t(`requests.status.${request.status}`)}</span>
       </div>
-      {forMe && request.status === 'submitted' && (
+      {forMe && request.status === 'submitted' && votedAlready(request) && (
+        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('requests.committee.youVoted')}</p>
+      )}
+      {forMe && request.status === 'submitted' && !votedAlready(request) && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <input
             className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-sm dark:border-gray-600 dark:bg-gray-800"
@@ -173,13 +199,13 @@ const RequestsPage: React.FC = () => {
                     aria-label={t('requests.matrix.stepFor', { type: t(`requests.type.${type}`) })}
                     value={steps[type] ?? ''}
                     onChange={(event) => {
-                      const next = { ...steps, [type]: (event.target.value || null) as ApproverRule | null };
+                      const next = { ...steps, [type]: (event.target.value || null) as StepRule | null };
                       setSteps(next);
                       requestsService.setSteps(next).then(setSteps).catch((saveError) => setError(apiErrorMessage(saveError, t)));
                     }}
                   >
                     <option value="">{t('requests.matrix.noStep')}</option>
-                    {(['own_department_manager', 'target_department_manager', 'organization_admin'] as const).map((rule) => (
+                    {(['own_department_manager', 'target_department_manager', 'organization_admin', 'committee'] as const).map((rule) => (
                       <option key={rule} value={rule}>{t('requests.matrix.firstBy', { who: t(`requests.matrix.${rule}`) })}</option>
                     ))}
                   </select>
@@ -189,6 +215,7 @@ const RequestsPage: React.FC = () => {
           </div>
         </Card>
       )}
+      {canSetMatrix && <CommitteeCard people={members} />}
     </div>
   );
 };

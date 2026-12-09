@@ -15,9 +15,15 @@
  *       └───── cancel (the requester) ─► cancelled
  *
  * A type may also have one earlier step (organization.settings.approvalSteps; none by default): somebody recommends
- * before the matrix's approver decides - a department manager before an administrator promotes (M7), or a reviewer
- * before a grade is set (M5's commission). The request then waits for each in turn; approving the first passes it on,
- * returning at any step returns it, and somebody who already approved is not asked again.
+ * before the matrix's approver decides - a department manager before an administrator promotes (M7). The request
+ * then waits for each in turn; approving the first passes it on, returning at any step returns it, and somebody who
+ * already approved is not asked again.
+ *
+ * The earlier step may also be the organisation's committee (organization.settings.committee; PLAN_V2 M5
+ * "HR хяналт → комисс → батлах"): several members decide together. Each votes once; the step passes when a majority
+ * of them approve, and the request is returned as soon as a majority can no longer be reached. The members are
+ * fixed when the request reaches the step (the requester and anybody away left out); a committee with nobody left
+ * falls to an administrator. A committee is reminded but never moved up: an administrator does not overrule it.
  *
  * Who approves comes from the organisation's matrix (organization.settings.approvals, else DEFAULT_MATRIX). Nobody
  * approves their own request; an approver who is away (a weekly capacity of 0 in their profile, i.e. on leave) or
@@ -35,6 +41,10 @@ export type RequestStatus = 'submitted' | 'approved' | 'returned' | 'cancelled';
 export type ApproverRule = 'target_department_manager' | 'own_department_manager' | 'organization_admin';
 export const APPROVER_RULES: ApproverRule[] = ['target_department_manager', 'own_department_manager', 'organization_admin'];
 
+/** What an earlier step may be: one approver by rule, or the committee. The last step is always one approver. */
+export type StepRule = ApproverRule | 'committee';
+export const STEP_RULES: StepRule[] = [...APPROVER_RULES, 'committee'];
+
 export const DEFAULT_MATRIX: Record<RequestType, ApproverRule> = {
   cross_unit_task: 'target_department_manager',
   skill: 'own_department_manager',
@@ -46,7 +56,7 @@ export const DEFAULT_MATRIX: Record<RequestType, ApproverRule> = {
 };
 
 /** The earlier step of each type, if any: by default none, so a request goes straight to the matrix's approver. */
-export const DEFAULT_STEPS: Record<RequestType, ApproverRule | null> = {
+export const DEFAULT_STEPS: Record<RequestType, StepRule | null> = {
   cross_unit_task: null,
   skill: null,
   over_limit: null,
@@ -57,19 +67,19 @@ export const DEFAULT_STEPS: Record<RequestType, ApproverRule | null> = {
 };
 
 /** The earlier steps from organization.settings.approvalSteps; anything that is not a rule means none. */
-export const stepsFrom = (settings: Record<string, unknown> | null | undefined): Record<RequestType, ApproverRule | null> => {
+export const stepsFrom = (settings: Record<string, unknown> | null | undefined): Record<RequestType, StepRule | null> => {
   const raw = (settings?.approvalSteps ?? {}) as Record<string, unknown>;
   return Object.fromEntries(
-    REQUEST_TYPES.map((type) => [type, APPROVER_RULES.includes(raw[type] as ApproverRule) ? (raw[type] as ApproverRule) : null]),
-  ) as Record<RequestType, ApproverRule | null>;
+    REQUEST_TYPES.map((type) => [type, STEP_RULES.includes(raw[type] as StepRule) ? (raw[type] as StepRule) : null]),
+  ) as Record<RequestType, StepRule | null>;
 };
 
 /** Who decides a type, in order: the earlier step if there is one, then the matrix's approver. */
 export const chainFor = (
   type: RequestType,
   matrix: Record<RequestType, ApproverRule>,
-  steps: Record<RequestType, ApproverRule | null>,
-): ApproverRule[] => (steps[type] ? [steps[type]!, matrix[type]] : [matrix[type]]);
+  steps: Record<RequestType, StepRule | null>,
+): StepRule[] => (steps[type] ? [steps[type]!, matrix[type]] : [matrix[type]]);
 
 /** A request's place in its chain; a row made before chains existed has none and is on its only (last) step. */
 export const isLastStep = (request: { chain?: string[] | null; stage?: number | null }) =>
@@ -137,7 +147,7 @@ const managerOf = (userId: string | null | undefined, org: Organisation) => {
   return org.departments.find((department) => department.id === departmentId)?.managerId ?? null;
 };
 
-const canDecide = (id: string | null | undefined, requesterId: string, org: Organisation): id is string =>
+export const canDecide = (id: string | null | undefined, requesterId: string, org: Organisation): id is string =>
   !!id && id !== requesterId && !org.away.has(id) && org.people.some((person) => person.id === id && person.isActive !== false);
 
 /**
@@ -222,12 +232,14 @@ export const followUp = (
     stageStartedAt?: Date | string | null;
     remindedAt?: Date | string | null;
     escalatedAt?: Date | string | null;
+    /** The members, while the request waits at a committee step: reminded, never moved up. */
+    committee?: string[] | null;
   },
   now: Date,
 ): 'remind' | 'escalate' | null => {
   if (request.status !== 'submitted') return null;
   const waited = (now.getTime() - new Date(request.stageStartedAt ?? request.submittedAt).getTime()) / DAY_MS;
-  if (waited >= ESCALATE_AFTER_DAYS && !request.escalatedAt) return 'escalate';
+  if (waited >= ESCALATE_AFTER_DAYS && !request.escalatedAt && !request.committee?.length) return 'escalate';
   if (waited >= REMIND_AFTER_DAYS && !request.remindedAt) return 'remind';
   return null;
 };
@@ -238,4 +250,54 @@ export const cleanSkillRequest = (input: unknown): { name: string; level: number
   const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 60) : '';
   const level = Math.round(Number(raw.level));
   return name && level >= 1 && level <= 5 ? { name, level } : null;
+};
+
+// --- the committee -----------------------------------------------------------------------------------------------
+
+/** The most members a committee has; an odd number of three to seven is usual. */
+export const MAX_COMMITTEE = 9;
+
+/** The committee's members as stored: ids, each once, at most MAX_COMMITTEE; anything else is dropped. */
+export const cleanCommittee = (input: unknown): string[] =>
+  [...new Set((Array.isArray(input) ? input : []).filter((id): id is string => typeof id === 'string' && UUID.test(id)))].slice(0, MAX_COMMITTEE);
+
+/** Who of the members decides this request: active, not away, and never the requester; in the stored order. */
+export const committeeFor = (members: string[], requesterId: string, org: Organisation): string[] =>
+  members.filter((id) => canDecide(id, requesterId, org));
+
+/** Approvals needed to pass: more than half the members. */
+export const majority = (members: number) => Math.floor(members / 2) + 1;
+
+export interface Vote {
+  userId: string;
+  vote: 'approve' | 'return';
+  note: string | null;
+  at: string;
+}
+
+/**
+ * What the votes so far decide: approve once a majority approved; return once so many returned that a majority can
+ * no longer be reached; null while it is still open.
+ */
+export const committeeOutcome = (members: string[], votes: Vote[]): 'approve' | 'return' | null => {
+  const counted = votes.filter((vote) => members.includes(vote.userId));
+  const approvals = counted.filter((vote) => vote.vote === 'approve').length;
+  const returns = counted.filter((vote) => vote.vote === 'return').length;
+  const needed = majority(members.length);
+  if (approvals >= needed) return 'approve';
+  return returns > members.length - needed ? 'return' : null;
+};
+
+/** A committee vote: only a member, only once, never on one's own request, while it waits; a return says why. */
+export const voteRefusal = (
+  request: { requesterId: string; status: string; committee?: string[] | null; votes?: Vote[] | null },
+  actorId: string,
+  vote: 'approve' | 'return',
+  note?: string | null,
+): DecisionRefusal | null => {
+  if (request.requesterId === actorId) return 'self';
+  if (!request.committee?.includes(actorId)) return 'not_yours';
+  if (request.status !== 'submitted' || request.votes?.some((row) => row.userId === actorId)) return 'wrong_state';
+  if (vote === 'return' && (note ?? '').trim().length < MIN_RETURN_NOTE) return 'note_required';
+  return null;
 };

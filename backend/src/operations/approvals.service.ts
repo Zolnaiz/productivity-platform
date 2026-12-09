@@ -6,7 +6,11 @@
  * is written to the requester's profile through PeopleService.
  *
  * Every morning (09:00 server time, when ENABLE_DAILY_REMINDERS is on) unanswered requests are reminded once and,
- * later, moved up to an administrator (followUpAll).
+ * later, moved up to an administrator (followUpAll); a committee's members who have not voted are reminded only.
+ *
+ * A committee step (approvals.ts): the members are fixed when the request reaches it and each is told; `approverId`
+ * holds the first member, so the existing lists and indexes still find the request. Each member's approve or return
+ * is a vote; the step is decided when the votes decide it (committeeOutcome).
  *
  * OperationsService asks `needsRequest` and `askToAssign` before giving work across departments. To avoid a circular
  * constructor, this service reaches OperationsService through the module only when a request is approved.
@@ -24,7 +28,10 @@ import {
   ApproverRule,
   cancelRefusal,
   chainFor,
+  cleanCommittee,
   cleanMoves,
+  committeeFor,
+  committeeOutcome,
   cleanSkillRequest,
   crossesUnits,
   decisionRefusal,
@@ -36,7 +43,10 @@ import {
   REQUEST_TYPES,
   RequestType,
   resolveApprover,
+  StepRule,
   stepsFrom,
+  Vote,
+  voteRefusal,
 } from './approvals';
 import { ApprovalRequest } from './entities/approval-request.entity';
 import { OrgService } from './org.service';
@@ -54,6 +64,7 @@ import { CareerService } from './career.service';
 import { DevelopmentService } from './development.service';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
+type TrailStep = { approverId: string; decidedAt: string; note: string | null };
 
 const refuse = (refusal: DecisionRefusal): never => {
   switch (refusal) {
@@ -74,6 +85,7 @@ const wording: Record<string, string> = {
   'raised.requestReturned': 'Your request was returned: {{title}}',
   'raised.requestReminder': 'Still waiting for your decision: {{title}}',
   'raised.requestEscalated': 'A request moved to you: {{title}}',
+  'raised.committeeVote': 'The committee is asked to decide: {{title}}',
 };
 
 @Injectable()
@@ -108,12 +120,14 @@ export class ApprovalsService {
       // On leave today counts as away too: the request goes to a substitute rather than wait for their return.
       this.leave.awayOn(organizationId, new Date().toISOString().slice(0, 10)),
     ]);
-    return {
+    const org: Organisation & { organizationId: string } = {
+      organizationId,
       departments,
       people,
       admins: people.filter((person) => hasPermission(person.role, 'org:update')).map((person) => person.id),
       away: new Set([...away.map((row) => row.userId), ...onLeave]),
     };
+    return org;
   }
 
   private async matrix(organizationId: string) {
@@ -124,6 +138,44 @@ export class ApprovalsService {
   private async steps(organizationId: string) {
     const organization = await this.organizations.findOne({ where: { id: organizationId } });
     return stepsFrom(organization?.settings);
+  }
+
+  /** The committee's members as the organisation set them (organization.settings.committee). */
+  private async committeeMembers(organizationId: string) {
+    const organization = await this.organizations.findOne({ where: { id: organizationId } });
+    return cleanCommittee((organization?.settings?.committee as { members?: unknown } | undefined)?.members);
+  }
+
+  /**
+   * Who decides a step: for one approver by rule, approvals.ts resolveApprover; for the committee, its members who
+   * can decide this request, the first holding `approverId` - or, with none of them left, an administrator.
+   */
+  private async seat(rule: StepRule, context: { requesterId: string; targetUserId: string | null }, org: Organisation) {
+    if (rule === 'committee') {
+      const members = committeeFor(await this.committeeMembers(this.orgIdOf(org)), context.requesterId, org);
+      if (members.length) return { approverId: members[0], originalApproverId: null, committee: members };
+    }
+    const single: ApproverRule = rule === 'committee' ? 'organization_admin' : rule;
+    const approver = resolveApprover(single, context, org);
+    if (!approver) throw apiError(ErrorCode.NoApprover);
+    const first = resolveApprover(single, context, { ...org, away: new Set(), admins: [] });
+    // A committee with nobody left is decided by an administrator in its place: shown as a substitute.
+    const substitute = approver.substitute || rule === 'committee';
+    return { approverId: approver.approverId, originalApproverId: substitute ? (first?.approverId ?? null) : null, committee: [] as string[] };
+  }
+
+  /** The organisation an Organisation was loaded for; set by organisation(). */
+  private orgIdOf(org: Organisation) {
+    return (org as Organisation & { organizationId?: string }).organizationId ?? '';
+  }
+
+  /** Tells whoever decides the current step: its approver, or every committee member. */
+  private async tellDeciders(request: ApprovalRequest, titleKey: string, body = '') {
+    if (request.committee?.length) {
+      for (const member of request.committee) await this.tell(member, request, 'raised.committeeVote', body, member);
+    } else {
+      await this.tell(request.approverId, request, titleKey, body);
+    }
   }
 
   /** Whether giving work to `assigneeId` must be asked for (approvals.ts crossesUnits). */
@@ -207,9 +259,7 @@ export class ApprovalsService {
     const [org, matrix, steps] = await Promise.all([this.organisation(me.organizationId), this.matrix(me.organizationId), this.steps(me.organizationId)]);
     // The first step decides first: the earlier step if the organisation set one, else the matrix's approver.
     const chain = chainFor(type, matrix, steps);
-    const approver = resolveApprover(chain[0], { requesterId: me.id, targetUserId }, org);
-    if (!approver) throw apiError(ErrorCode.NoApprover);
-    const first = resolveApprover(chain[0], { requesterId: me.id, targetUserId }, { ...org, away: new Set(), admins: [] });
+    const seat = await this.seat(chain[0], { requesterId: me.id, targetUserId }, org);
 
     const saved = await this.requests.save(
       this.requests.create({
@@ -217,8 +267,10 @@ export class ApprovalsService {
         type,
         status: 'submitted',
         requesterId: me.id,
-        approverId: approver.approverId,
-        originalApproverId: approver.substitute ? (first?.approverId ?? null) : null,
+        approverId: seat.approverId,
+        originalApproverId: seat.originalApproverId,
+        committee: seat.committee,
+        votes: [],
         payload,
         subject,
         reason,
@@ -228,54 +280,75 @@ export class ApprovalsService {
         trail: [],
       }),
     );
-    await this.tell(saved.approverId, saved, 'raised.requestReceived', reason);
+    await this.tellDeciders(saved, 'raised.requestReceived', reason);
     return saved;
   }
 
-  /** The viewer's own requests, and those waiting for (or decided by) them. */
+  /**
+   * The viewer's own requests, and those waiting for (or decided by) them - a committee's included for each member.
+   * `waitingForMe` counts what still needs the viewer: a committee request they have voted on does not.
+   */
   async list(user: CurrentUser) {
     const me = this.me(user);
-    const [mine, toMe] = await Promise.all([
+    const [mine, direct, committee] = await Promise.all([
       this.requests.find({ where: { organizationId: me.organizationId, requesterId: me.id }, order: { submittedAt: 'DESC' }, take: 100 }),
       this.requests.find({ where: { organizationId: me.organizationId, approverId: me.id }, order: { submittedAt: 'DESC' }, take: 100 }),
+      this.requests
+        .createQueryBuilder('request')
+        .where('request.organization_id = :organizationId', { organizationId: me.organizationId })
+        .andWhere('request.committee @> :member::jsonb', { member: JSON.stringify([me.id]) })
+        .orderBy('request.submitted_at', 'DESC')
+        .take(100)
+        .getMany(),
     ]);
-    return { mine, toMe, waitingForMe: toMe.filter((row) => row.status === 'submitted').length };
+    const toMe = [...new Map([...direct, ...committee].map((row) => [row.id, row])).values()].sort(
+      (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime(),
+    );
+    const needsMe = (row: ApprovalRequest) =>
+      row.status === 'submitted' && (row.committee?.length ? row.committee.includes(me.id) && !row.votes?.some((vote) => vote.userId === me.id) : true);
+    return { mine, toMe, waitingForMe: toMe.filter(needsMe).length };
   }
 
   private async one(id: string, user: CurrentUser) {
     const me = this.me(user);
     const request = await this.requests.findOne({ where: { id, organizationId: me.organizationId } });
-    if (!request || (request.requesterId !== me.id && request.approverId !== me.id)) {
-      throw apiError(ErrorCode.ResourceNotFound, 'Request');
-    }
-    return { me, request };
+    const involved = request && (request.requesterId === me.id || request.approverId === me.id || request.committee?.includes(me.id));
+    if (!involved) throw apiError(ErrorCode.ResourceNotFound, 'Request');
+    return { me, request: request! };
   }
 
   /**
    * Passes an approved earlier step on to the next one's approver; null when there is nobody new to ask - the next
    * step falls to somebody who already approved - so this approval is the last one needed.
    */
-  private async passOn(request: ApprovalRequest, me: { id: string; organizationId: string }, note: string | null) {
-    const trail = [...(request.trail ?? []), { approverId: me.id, decidedAt: new Date().toISOString(), note }];
+  private async passOn(request: ApprovalRequest, approvals: TrailStep[], organizationId: string) {
+    const trail = [...(request.trail ?? []), ...approvals];
     const stage = (request.stage ?? 0) + 1;
     const targetUserId = typeof request.payload?.assigneeId === 'string' ? request.payload.assigneeId : null;
-    const org = await this.organisation(me.organizationId);
-    const next = resolveApprover(request.chain[stage] as ApproverRule, { requesterId: request.requesterId, targetUserId }, org);
-    if (!next) throw apiError(ErrorCode.NoApprover);
-    if (trail.some((step) => step.approverId === next.approverId)) return null;
-    const first = resolveApprover(request.chain[stage] as ApproverRule, { requesterId: request.requesterId, targetUserId }, { ...org, away: new Set(), admins: [] });
+    const org = await this.organisation(organizationId);
+    const next = await this.seat(request.chain[stage] as StepRule, { requesterId: request.requesterId, targetUserId }, org);
+    if (!next.committee.length && trail.some((step) => step.approverId === next.approverId)) return null;
     Object.assign(request, {
       trail,
       stage,
       approverId: next.approverId,
-      originalApproverId: next.substitute ? (first?.approverId ?? null) : null,
+      originalApproverId: next.originalApproverId,
+      committee: next.committee,
+      votes: [],
       stageStartedAt: new Date(),
       remindedAt: null,
       escalatedAt: null,
     });
     const saved = await this.requests.save(request);
-    await this.tell(saved.approverId, saved, 'raised.requestReceived', saved.reason);
+    await this.tellDeciders(saved, 'raised.requestReceived', saved.reason);
     return saved;
+  }
+
+  /** Records a member's vote; returns the votes that decide the step, or null while it is still open. */
+  private vote(request: ApprovalRequest, actorId: string, choice: Vote['vote'], note: string | null) {
+    request.votes = [...(request.votes ?? []), { userId: actorId, vote: choice, note, at: new Date().toISOString() }];
+    const outcome = committeeOutcome(request.committee, request.votes);
+    return outcome === choice ? request.votes.filter((vote) => vote.vote === choice) : null;
   }
 
   /**
@@ -284,11 +357,22 @@ export class ApprovalsService {
    */
   async approve(id: string, note: string | undefined, user: CurrentUser) {
     const { me, request } = await this.one(id, user);
-    const refusal = decisionRefusal(request, me.id, 'approve');
-    if (refusal) refuse(refusal);
     const cleanNote = typeof note === 'string' && note.trim() ? note.trim().slice(0, 2000) : null;
+    let approvals: TrailStep[];
+    if (request.committee?.length) {
+      // A committee member's vote; the step is decided only once a majority approved.
+      const refusal = voteRefusal(request, me.id, 'approve');
+      if (refusal) refuse(refusal);
+      const decided = this.vote(request, me.id, 'approve', cleanNote);
+      if (!decided) return this.requests.save(request);
+      approvals = decided.map((vote) => ({ approverId: vote.userId, decidedAt: vote.at, note: vote.note }));
+    } else {
+      const refusal = decisionRefusal(request, me.id, 'approve');
+      if (refusal) refuse(refusal);
+      approvals = [{ approverId: me.id, decidedAt: new Date().toISOString(), note: cleanNote }];
+    }
     if (!isLastStep(request)) {
-      const passed = await this.passOn(request, me, cleanNote);
+      const passed = await this.passOn(request, approvals, me.organizationId);
       if (passed) return passed;
     }
 
@@ -319,7 +403,7 @@ export class ApprovalsService {
     request.decidedBy = me.id;
     request.decidedAt = new Date();
     request.decisionNote = cleanNote;
-    request.trail = [...(request.trail ?? []), { approverId: me.id, decidedAt: request.decidedAt.toISOString(), note: cleanNote }];
+    request.trail = [...(request.trail ?? []), ...approvals];
     const saved = await this.requests.save(request);
     await this.tell(saved.requesterId, saved, 'raised.requestApproved', saved.decisionNote ?? '');
     return saved;
@@ -327,15 +411,25 @@ export class ApprovalsService {
 
   async returnRequest(id: string, note: string | undefined, user: CurrentUser) {
     const { me, request } = await this.one(id, user);
-    const refusal = decisionRefusal(request, me.id, 'return', note);
-    if (refusal) refuse(refusal);
+    let decisionNote = (note ?? '').trim().slice(0, 2000);
+    if (request.committee?.length) {
+      // A vote to return; the request goes back only once a majority can no longer approve it, with every reason.
+      const refusal = voteRefusal(request, me.id, 'return', note);
+      if (refusal) refuse(refusal);
+      const decided = this.vote(request, me.id, 'return', decisionNote);
+      if (!decided) return this.requests.save(request);
+      decisionNote = decided.map((vote) => vote.note).filter(Boolean).join('\n').slice(0, 2000);
+    } else {
+      const refusal = decisionRefusal(request, me.id, 'return', note);
+      if (refusal) refuse(refusal);
+    }
     if (request.type === 'job_grade') {
       await this.moduleRef.get(SkillsService, { strict: false }).returnGrade(String(request.payload.positionKey), user);
     }
     request.status = 'returned';
     request.decidedBy = me.id;
     request.decidedAt = new Date();
-    request.decisionNote = (note ?? '').trim().slice(0, 2000);
+    request.decisionNote = decisionNote;
     const saved = await this.requests.save(request);
     await this.tell(saved.requesterId, saved, 'raised.requestReturned', saved.decisionNote ?? '');
     return saved;
@@ -365,6 +459,36 @@ export class ApprovalsService {
     const steps = stepsFrom({ approvalSteps: input });
     await setOrganizationSetting(this.organizations, organizationId, 'approvalSteps', steps);
     return steps;
+  }
+
+  /** The committee: its members, with names for the settings screen. */
+  async getCommittee(user: CurrentUser) {
+    const { organizationId } = this.me(user);
+    const members = await this.committeeMembers(organizationId);
+    const people = members.length
+      ? await this.users.find({ where: members.map((id) => ({ id, organizationId })), select: ['id', 'firstName', 'lastName', 'isActive'] })
+      : [];
+    const byId = new Map(people.map((person) => [person.id, person]));
+    return {
+      members: members
+        .filter((id) => byId.has(id))
+        .map((id) => ({ id, name: `${byId.get(id)!.firstName ?? ''} ${byId.get(id)!.lastName ?? ''}`.trim(), active: byId.get(id)!.isActive !== false })),
+    };
+  }
+
+  /**
+   * Sets the members: ids of this organisation's active people (approvals.ts cleanCommittee). Requests already at
+   * a committee step keep the members they had.
+   */
+  async setCommittee(input: { members?: unknown }, user: CurrentUser) {
+    const { organizationId } = this.me(user);
+    const members = cleanCommittee(input?.members);
+    if (members.length) {
+      const found = await this.users.count({ where: members.map((id) => ({ id, organizationId, isActive: true })) });
+      if (found !== members.length) throw apiError(ErrorCode.ValidationFailed, 'members');
+    }
+    await setOrganizationSetting(this.organizations, organizationId, 'committee', { members });
+    return this.getCommittee(user);
   }
 
   async setMatrix(input: Record<string, unknown>, user: CurrentUser) {
@@ -399,7 +523,11 @@ export class ApprovalsService {
       if (step === 'remind') {
         request.remindedAt = now;
         await this.requests.save(request);
-        await this.tell(request.approverId, request, 'raised.requestReminder');
+        // A committee: only the members who have not voted yet.
+        const toRemind = request.committee?.length
+          ? request.committee.filter((member) => !request.votes?.some((vote) => vote.userId === member))
+          : [request.approverId];
+        for (const member of toRemind) await this.tell(member, request, 'raised.requestReminder', '', member);
         reminded += 1;
       } else if (step === 'escalate') {
         const org = orgs.get(request.organizationId) ?? (await this.organisation(request.organizationId));
@@ -419,7 +547,7 @@ export class ApprovalsService {
   }
 
   /** One notification per step; a failed delivery never undoes the request. */
-  private async tell(userId: string, request: ApprovalRequest, titleKey: string, body = '') {
+  private async tell(userId: string, request: ApprovalRequest, titleKey: string, body = '', recipient = request.approverId) {
     try {
       await this.notifications.notify({
         userId,
@@ -430,7 +558,8 @@ export class ApprovalsService {
         body,
         link: '/requests',
         sourceType: 'approval_request',
-        sourceId: `${request.id}:${titleKey}:${request.approverId}`,
+        // One per request, step and person: a committee's members are each told once.
+        sourceId: `${request.id}:${titleKey}:${recipient}:${request.stage ?? 0}`,
       });
     } catch {
       // The request stands either way.

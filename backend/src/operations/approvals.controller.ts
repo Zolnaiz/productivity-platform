@@ -10,6 +10,8 @@
  *   POST   /requests/:id/cancel            the requester takes it back                                (requests:use)
  *   GET    /requests/matrix                who decides each type                                      (requests:use)
  *   PUT    /requests/matrix                change it                                                  (org:update)
+ *   GET    /requests/committee             the committee's members                                    (requests:use)
+ *   PUT    /requests/committee {members}   set them (a committee step votes; approvals.ts)            (org:update)
  * Whether the caller is the requester or the approver is checked by the service, not by the role.
  */
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Request, UseGuards } from '@nestjs/common';
@@ -63,6 +65,20 @@ export class ApprovalsController {
   @ApiOperation({ summary: 'Set or clear the earlier step of each kind of request' })
   setSteps(@Body() body: Record<string, unknown>, @Request() req) {
     return this.approvals.setSteps(body ?? {}, req.user);
+  }
+
+  @Get('committee')
+  @RequirePermission('requests:use')
+  @ApiOperation({ summary: 'The members of the committee that decides a committee step' })
+  committee(@Request() req) {
+    return this.approvals.getCommittee(req.user);
+  }
+
+  @Put('committee')
+  @RequirePermission('org:update')
+  @ApiOperation({ summary: 'Set the committee’s members' })
+  setCommittee(@Body() body: { members?: unknown }, @Request() req) {
+    return this.approvals.setCommittee(body ?? {}, req.user);
   }
 
   @Post()

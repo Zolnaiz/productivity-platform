@@ -24,9 +24,10 @@ import { peopleService } from '../services/people.service';
 import { CatalogItem, Gaps, LevelStandard, PositionNeeds, Requirement, SkillGroup, skillsService } from '../services/skills.service';
 import GradeEditor from '../components/skills/GradeEditor';
 import CareerPanel from '../components/skills/CareerPanel';
+import PositionsStructure from '../components/skills/PositionsStructure';
 import { memberName, TeamUser } from '../types/people.types';
 
-type Tab = 'catalog' | 'positions' | 'gaps' | 'search' | 'levels' | 'career';
+type Tab = 'catalog' | 'positions' | 'structure' | 'gaps' | 'search' | 'levels' | 'career';
 const GROUPS: SkillGroup[] = ['A', 'B', 'C', 'D'];
 const stars = (level: number) => '★'.repeat(level) + '☆'.repeat(5 - level);
 
@@ -106,7 +107,7 @@ const SkillsPage: React.FC = () => {
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('skills.subtitle')}</p>
       </div>
       <div role="tablist" aria-label={t('skills.title')} className="flex flex-wrap gap-2">
-        {(['catalog', 'positions', 'gaps', 'search', 'levels', 'career'] as const).map((key) => (
+        {(['catalog', 'positions', 'structure', 'gaps', 'search', 'levels', 'career'] as const).map((key) => (
           <button
             key={key}
             type="button"
@@ -380,6 +381,8 @@ const SkillsPage: React.FC = () => {
           )}
         </Card>
       )}
+
+      {tab === 'structure' && <PositionsStructure members={members} />}
 
       {tab === 'career' && (
         <Card>

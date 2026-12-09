@@ -5,6 +5,7 @@ import '../utils/phase_one_strings.dart';
 import 'email_choices.dart';
 import 'certificates_section.dart';
 import 'cv_file_section.dart';
+import 'extra_positions_section.dart';
 import 'history_section.dart';
 import 'leave_section.dart';
 
@@ -170,6 +171,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const Divider(height: 40),
               // Where I have worked (M1, M13): read only.
               HistorySection(api: widget.api),
+              // What I hold besides my main position (M1): read only, shown when there is one.
+              ExtraPositionsSection(api: widget.api),
               const SizedBox(height: 16),
               // My certificates and whether each still holds (M4): read only.
               CertificatesSection(api: widget.api),

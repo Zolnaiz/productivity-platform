@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Put, Query, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, Request, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
+import { PushService } from './push.service';
 import { OperationsAuthGuard } from './guards/operations-auth.guard';
 import { PermissionsGuard } from '../shared/guards/permissions.guard';
 import { RequirePermission } from '../shared/decorators/permissions.decorator';
@@ -12,14 +13,39 @@ import { RequirePermission } from '../shared/decorators/permissions.decorator';
  * none of them takes a user id: an inbox that can be addressed by identifier
  * is an inbox somebody else can read. The one exception is read receipts for a
  * task, for whoever gives out work (tasks:create): whether the people told about
- * it have read it, never what else is in their inbox.
+ * it have read it, never what else is in their inbox. The push-device routes keep the phones that get the same
+ * notices by push (push.service.ts); they too are only ever the asker's own.
  */
 @ApiTags('notifications')
 @ApiBearerAuth()
 @UseGuards(OperationsAuthGuard, PermissionsGuard)
 @Controller('notifications')
 export class NotificationsController {
-  constructor(private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    private readonly push: PushService,
+  ) {}
+
+  /** Whether this server sends pushes, so the phone asks for permission only when it would be used. */
+  @Get('push-status')
+  @RequirePermission('notifications:read')
+  pushStatus() {
+    return { enabled: this.push.enabled };
+  }
+
+  /** Keeps this phone's FCM token for the person signed in on it. */
+  @Post('push-devices')
+  @RequirePermission('notifications:update')
+  registerDevice(@Body() body: Record<string, unknown>, @Request() req) {
+    return this.push.register(body ?? {}, req.user);
+  }
+
+  /** Forgets this phone's token when the person signs out on it. */
+  @Post('push-devices/forget')
+  @RequirePermission('notifications:update')
+  forgetDevice(@Body() body: Record<string, unknown>, @Request() req) {
+    return this.push.forget(body ?? {}, req.user);
+  }
 
   @Get()
   @RequirePermission('notifications:read')

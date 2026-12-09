@@ -3,6 +3,9 @@
 // asked for is made by the server when it is approved (backend operations/approvals.service.ts); a request decided in
 // two steps says which one this is - approving an earlier step passes it on rather than deciding. Deciding needs a
 // connection: a decision is not kept for later, because the request may be decided by somebody else meanwhile.
+//
+// At a committee step (PLAN_V2 M5) approving or returning is this member's vote: the card shows the votes so far
+// against the majority needed, and once the member has voted the request leaves this list - it waits for the others.
 
 import 'package:flutter/material.dart';
 
@@ -21,6 +24,8 @@ class _RequestsScreenState extends State<RequestsScreen> {
   List<Map<String, dynamic>>? _toMe;
   Object? _error;
   String? _busy;
+  /// Who is signed in, to leave out committee requests this member has already voted on.
+  String? _myId;
 
   @override
   void initState() {
@@ -30,13 +35,14 @@ class _RequestsScreenState extends State<RequestsScreen> {
 
   Future<void> _load() async {
     try {
+      _myId ??= await _whoAmI();
       final lists = await widget.api.getRequests();
       if (mounted) {
         setState(() {
           _toMe = ((lists['toMe'] as List?) ?? [])
               .cast<Map>()
               .map((row) => row.cast<String, dynamic>())
-              .where((row) => row['status'] == 'submitted')
+              .where((row) => row['status'] == 'submitted' && !_votedAlready(row))
               .toList();
           _error = null;
         });
@@ -44,6 +50,32 @@ class _RequestsScreenState extends State<RequestsScreen> {
     } catch (error) {
       if (mounted) setState(() => _error = error);
     }
+  }
+
+  /// The signed-in person's id; null if it cannot be read, so nothing is left out.
+  Future<String?> _whoAmI() async {
+    try {
+      final me = await widget.api.getCurrentUser();
+      final id = (me['data'] is Map ? me['data'] as Map : me)['id'];
+      return id is String ? id : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool _votedAlready(Map<String, dynamic> request) =>
+      _myId != null && ((request['votes'] as List?) ?? []).any((vote) => vote is Map && vote['userId'] == _myId);
+
+  /// "Committee: 1 of 2 approvals needed (3 members)" for a request at a committee step; null otherwise.
+  String? _tally(Map<String, dynamic> request, PhaseOneStrings strings) {
+    final members = (request['committee'] as List?)?.length ?? 0;
+    if (members == 0) return null;
+    final approvals = ((request['votes'] as List?) ?? []).where((vote) => vote is Map && vote['vote'] == 'approve').length;
+    return strings
+        .text('requests.committee')
+        .replaceAll('{approve}', '$approvals')
+        .replaceAll('{needed}', '${members ~/ 2 + 1}')
+        .replaceAll('{of}', '$members');
   }
 
   Future<void> _decide(Map<String, dynamic> request, bool approve) async {
@@ -126,6 +158,8 @@ class _RequestsScreenState extends State<RequestsScreen> {
                       key: Key('step-${request['id']}'),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
+                  if (_tally(request, strings) != null)
+                    Text(_tally(request, strings)!, key: Key('committee-${request['id']}'), style: Theme.of(context).textTheme.bodySmall),
                   const SizedBox(height: 8),
                   Row(children: [
                     FilledButton(

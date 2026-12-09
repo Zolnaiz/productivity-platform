@@ -2006,3 +2006,110 @@ describe('M5 Ажлын байрны тодорхойлолтын загвар (
     expect((await team.manager.put('/skills/description-template', { sections: ['Mine'] })).status).toBe(403);
   });
 });
+
+describe('M1 Албан тушаал (positions as records: unit, seats, reports-to, extra positions)', () => {
+  let employeePosition: string | null = null;
+  beforeAll(async () => {
+    employeePosition = data<any>(await team.owner.get(`/users/${team.employeeId}`)).position ?? null;
+  });
+  afterAll(async () => {
+    await team.owner.patch(`/users/${team.employeeId}`, { position: employeePosition ?? '' });
+  });
+
+  it('main: positions form a tree with their unit and seats; a person holds one main and an extra position', async () => {
+    const unit = data<any>(await team.owner.post('/departments', { name: `Line PS ${Date.now()}` })).id;
+    await team.owner.put('/positions/place', { position: 'Plant director PS', headcount: 1 });
+    const tree = data<any[]>(await team.owner.put('/positions/place', { position: 'Line lead PS', reportsTo: 'Plant director PS', headcount: 2, departmentId: unit }));
+    const director = tree.find((node) => node.position === 'Plant director PS');
+    expect(director.children.map((node: any) => node.position)).toContain('Line lead PS');
+
+    await team.owner.patch(`/users/${team.employeeId}`, { position: 'Line lead PS' });
+    const extra = data<any>(await team.owner.post('/positions/extras', { userId: team.employeeId, position: '5S coordinator PS' }));
+    expect(extra).toMatchObject({ userId: team.employeeId, position: '5S coordinator PS', endedAt: null });
+
+    const read = data<any[]>(await team.manager.get('/positions/structure'));
+    const lead = read.find((node) => node.position === 'Plant director PS').children.find((node: any) => node.position === 'Line lead PS');
+    expect(lead).toMatchObject({ departmentId: unit, seats: { headcount: 2, filled: 1, open: 1, over: false } });
+    expect(lead.holders.map((holder: any) => holder.id)).toEqual([team.employeeId]);
+    // The extra position is listed with its holder and takes no seat of its own.
+    const coordinator = read.find((node) => node.position === '5S coordinator PS');
+    expect(coordinator.extraHolders.map((holder: any) => holder.userId)).toEqual([team.employeeId]);
+    expect(coordinator.seats.filled).toBe(0);
+
+    // A title somebody carries with no row of its own can be picked as a parent: its row is made then.
+    const under = data<any[]>(await team.owner.put('/positions/place', { position: 'Shift helper PS', reportsTo: '5S coordinator PS' }));
+    expect(under.find((node) => node.position === '5S coordinator PS').children.map((node: any) => node.position)).toContain('Shift helper PS');
+
+    // Ending it keeps it, with when it ended.
+    const ended = data<any>(await team.owner.post(`/positions/extras/${extra.id}/end`));
+    expect(ended.endedAt).toBeTruthy();
+    const history = data<any[]>(await team.manager.get(`/positions/extras?userId=${team.employeeId}`));
+    expect(history.find((row) => row.id === extra.id).endedAt).toBeTruthy();
+    expect(errorCode(await team.owner.post(`/positions/extras/${extra.id}/end`))).toBe('REQUEST_STATE');
+  });
+
+  it('refused: a loop, an unknown parent, the main position as an extra, and an employee changing the structure', async () => {
+    expect((await team.owner.put('/positions/place', { position: 'Plant director PS', reportsTo: 'Line lead PS' })).status).toBe(400);
+    expect((await team.owner.put('/positions/place', { position: 'Line lead PS', reportsTo: 'Nobody PS' })).status).toBe(400);
+    expect((await team.owner.put('/positions/place', { position: 'Line lead PS', headcount: -1 })).status).toBe(400);
+    expect((await team.owner.post('/positions/extras', { userId: team.employeeId, position: 'line lead ps' })).status).toBe(400);
+    expect((await team.employee.put('/positions/place', { position: 'Line lead PS', headcount: 9 })).status).toBe(403);
+    expect((await team.employee.post('/positions/extras', { userId: team.employeeId, position: 'Anything PS' })).status).toBe(403);
+  });
+});
+
+describe('M5 Комиссын шат (a committee votes before the grade is set)', () => {
+  const factors = { knowledge: 4, complexity: 3, scope: 4, authority: 3, experience: 3, impact: 4 };
+  afterAll(async () => {
+    await team.owner.put('/requests/steps', {});
+    await team.owner.put('/requests/committee', { members: [] });
+  });
+
+  it('main: each member votes once; a majority passes it, and an administrator who voted is not asked again', async () => {
+    const committee = data<any>(await team.owner.put('/requests/committee', { members: [team.managerId, team.employeeId, team.ownerId] }));
+    expect(committee.members.map((member: any) => member.id)).toEqual([team.managerId, team.employeeId, team.ownerId]);
+    await team.owner.put('/requests/steps', { job_grade: 'committee' });
+    await team.owner.put('/skills/positions', { position: 'Welder CM', jobFamily: 'Welding CM' });
+
+    await team.manager.post('/skills/positions/grade', { position: 'Welder CM', factors });
+    const request = data<any>(await team.manager.get('/requests')).mine.find((row: any) => row.subject.startsWith('Welder CM'));
+    // The requester never sits on their own committee.
+    expect(request).toMatchObject({ status: 'submitted', stage: 0, committee: [team.employeeId, team.ownerId], chain: ['committee', 'organization_admin'] });
+
+    const employeeView = data<any>(await team.employee.get('/requests'));
+    expect(employeeView.toMe.some((row: any) => row.id === request.id)).toBe(true);
+    const first = data<any>(await team.employee.post(`/requests/${request.id}/approve`, { note: 'Fair for the duties' }));
+    expect(first).toMatchObject({ status: 'submitted', stage: 0 });
+    expect(first.votes).toEqual([expect.objectContaining({ userId: team.employeeId, vote: 'approve' })]);
+    expect(errorCode(await team.employee.post(`/requests/${request.id}/approve`))).toBe('REQUEST_STATE');
+    // Voted: no longer waiting for the employee.
+    expect(data<any>(await team.employee.get('/requests')).toMe.find((row: any) => row.id === request.id).votes).toHaveLength(1);
+
+    const done = data<any>(await team.owner.post(`/requests/${request.id}/approve`));
+    expect(done).toMatchObject({ status: 'approved' });
+    expect(done.trail.map((step: any) => step.approverId)).toEqual([team.employeeId, team.ownerId]);
+    const position = data<any[]>(await team.owner.get('/skills/positions')).find((row) => row.position === 'Welder CM');
+    expect(position.gradeStatus).toBe('approved');
+  });
+
+  it('alternative: once a majority can no longer approve, it is returned with the reasons', async () => {
+    await team.owner.put('/skills/positions', { position: 'Fitter CM', jobFamily: 'Welding CM' });
+    await team.manager.post('/skills/positions/grade', { position: 'Fitter CM', factors });
+    const request = data<any>(await team.manager.get('/requests')).mine.find((row: any) => row.subject.startsWith('Fitter CM'));
+    expect((await team.employee.post(`/requests/${request.id}/return`, { note: 'x' })).status).toBe(400);
+    const returned = data<any>(await team.employee.post(`/requests/${request.id}/return`, { note: 'Scope is that of a G3' }));
+    expect(returned).toMatchObject({ status: 'returned', decisionNote: 'Scope is that of a G3' });
+    const position = data<any[]>(await team.owner.get('/skills/positions')).find((row) => row.position === 'Fitter CM');
+    expect(position.gradeStatus).toBe('none');
+  });
+
+  it('refused: the requester voting, an employee setting the committee, somebody not of the organisation', async () => {
+    await team.owner.put('/skills/positions', { position: 'Grinder CM', jobFamily: 'Welding CM' });
+    await team.manager.post('/skills/positions/grade', { position: 'Grinder CM', factors });
+    const request = data<any>(await team.manager.get('/requests')).mine.find((row: any) => row.subject.startsWith('Grinder CM'));
+    expect(errorCode(await team.manager.post(`/requests/${request.id}/approve`))).toBe('SELF_REVIEW');
+    expect((await team.employee.put('/requests/committee', { members: [team.employeeId] })).status).toBe(403);
+    expect((await team.owner.put('/requests/committee', { members: ['00000000-0000-4000-8000-000000000001'] })).status).toBe(400);
+    await team.manager.post(`/requests/${request.id}/cancel`);
+  });
+});

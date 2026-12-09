@@ -2,7 +2,10 @@
 import {
   cancelRefusal,
   chainFor,
+  cleanCommittee,
   cleanSkillRequest,
+  committeeFor,
+  committeeOutcome,
   crossesUnits,
   decisionRefusal,
   DEFAULT_MATRIX,
@@ -13,6 +16,8 @@ import {
   Organisation,
   resolveApprover,
   stepsFrom,
+  Vote,
+  voteRefusal,
 } from './approvals';
 
 const org = (away: string[] = []): Organisation => ({
@@ -136,4 +141,56 @@ it('a skill asked for has a name and a level 1-5', () => {
   expect(cleanSkillRequest({ name: ' Welding ', level: '4' })).toEqual({ name: 'Welding', level: 4 });
   expect(cleanSkillRequest({ name: 'Welding', level: 6 })).toBeNull();
   expect(cleanSkillRequest(null)).toBeNull();
+});
+
+describe('the committee', () => {
+  const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
+  const vote = (userId: string, choice: 'approve' | 'return'): Vote => ({ userId, vote: choice, note: null, at: '2026-12-09T09:00:00Z' });
+
+  it('can be an earlier step but never the matrix’s last approver', () => {
+    expect(stepsFrom({ approvalSteps: { job_grade: 'committee' } }).job_grade).toBe('committee');
+    expect(chainFor('job_grade', DEFAULT_MATRIX, stepsFrom({ approvalSteps: { job_grade: 'committee' } }))).toEqual(['committee', 'organization_admin']);
+    expect(matrixFrom({ approvals: { job_grade: 'committee' } }).job_grade).toBe('organization_admin');
+  });
+
+  it('keeps members as ids, each once, at most nine', () => {
+    expect(cleanCommittee([ids[0], ids[0], 'nobody', 7, ids[1]])).toEqual([ids[0], ids[1]]);
+    expect(cleanCommittee(null)).toEqual([]);
+    expect(cleanCommittee(Array.from({ length: 12 }, (_, i) => `${String(i).padStart(8, '0')}-1111-4111-8111-111111111111`))).toHaveLength(9);
+  });
+
+  it('leaves out the requester, anybody away and anybody gone', () => {
+    expect(committeeFor(['itBoss', 'opsBoss', 'dev', 'gone', 'owner'], 'dev', org(['opsBoss']))).toEqual(['itBoss', 'owner']);
+  });
+
+  it('passes on a majority and returns once a majority can no longer be reached', () => {
+    const three = ['a', 'b', 'c'];
+    expect(committeeOutcome(three, [vote('a', 'approve')])).toBeNull();
+    expect(committeeOutcome(three, [vote('a', 'approve'), vote('b', 'approve')])).toBe('approve');
+    expect(committeeOutcome(three, [vote('a', 'return')])).toBeNull();
+    expect(committeeOutcome(three, [vote('a', 'return'), vote('b', 'return')])).toBe('return');
+    // Of four, three must approve: two returns already make that impossible.
+    expect(committeeOutcome(['a', 'b', 'c', 'd'], [vote('a', 'approve'), vote('b', 'return'), vote('c', 'return')])).toBe('return');
+    // A vote from somebody who is not a member counts for nothing.
+    expect(committeeOutcome(three, [vote('a', 'approve'), vote('x', 'approve')])).toBeNull();
+    expect(committeeOutcome(['a'], [vote('a', 'approve')])).toBe('approve');
+  });
+
+  it('lets each member vote once, never on their own request, and asks a return for its reason', () => {
+    const request = { requesterId: 'dev', status: 'submitted', committee: ['a', 'b', 'c'], votes: [vote('a', 'approve')] };
+    expect(voteRefusal(request, 'b', 'approve')).toBeNull();
+    expect(voteRefusal(request, 'a', 'approve')).toBe('wrong_state');
+    expect(voteRefusal(request, 'z', 'approve')).toBe('not_yours');
+    expect(voteRefusal(request, 'dev', 'approve')).toBe('self');
+    expect(voteRefusal(request, 'b', 'return', 'no')).toBe('note_required');
+    expect(voteRefusal(request, 'b', 'return', 'The duties are those of G3')).toBeNull();
+    expect(voteRefusal({ ...request, status: 'approved' }, 'b', 'approve')).toBe('wrong_state');
+  });
+
+  it('is reminded but never moved up to an administrator', () => {
+    const submittedAt = new Date('2026-11-20T09:00:00Z');
+    const waiting = { requesterId: 'dev', approverId: 'a', status: 'submitted', submittedAt, committee: ['a', 'b'] };
+    expect(followUp(waiting, new Date('2026-11-22T09:00:00Z'))).toBe('remind');
+    expect(followUp({ ...waiting, remindedAt: new Date('2026-11-22T09:00:00Z') }, new Date('2026-11-30T09:00:00Z'))).toBeNull();
+  });
 });
