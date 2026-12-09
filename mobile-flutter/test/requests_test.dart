@@ -54,6 +54,34 @@ void main() {
     expect(returned.data, {'note': 'Not this week'});
   });
 
+  testWidgets('at a committee step the votes show against the majority, and one already voted on waits elsewhere', (tester) async {
+    final (api, adapter, _) = await makeApi((request) {
+      if (request.path == '/auth/me') return jsonReply(envelope({'id': 'me'}));
+      if (request.method == 'POST') return jsonReply(envelope({}));
+      final vote = (String who) => {'userId': who, 'vote': 'approve', 'note': null, 'at': '2026-12-09T09:00:00Z'};
+      return jsonReply(envelope({
+        'mine': [],
+        'toMe': [
+          {'id': 'c1', 'type': 'job_grade', 'status': 'submitted', 'subject': 'Welder: G3 (3.05)', 'reason': '',
+            'chain': ['committee', 'organization_admin'], 'stage': 0, 'committee': ['me', 'a', 'b'], 'votes': [vote('a')]},
+          {'id': 'c2', 'type': 'job_grade', 'status': 'submitted', 'subject': 'Fitter: G2 (2.40)', 'reason': '',
+            'chain': ['committee', 'organization_admin'], 'stage': 0, 'committee': ['me', 'a', 'b'], 'votes': [vote('me')]},
+        ],
+        'waitingForMe': 1,
+      }));
+    });
+
+    await tester.pumpWidget(host(RequestsScreen(api: api)));
+    await settleUntil(tester, () => find.text('Welder: G3 (3.05)').evaluate().isNotEmpty);
+    expect(find.text('Committee: 1 of 2 approvals needed (3 members); your vote counts once'), findsOneWidget);
+    // Already voted on: not waiting for this member.
+    expect(find.text('Fitter: G2 (2.40)'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('approve-c1')));
+    await settleUntil(tester, () => adapter.requests.any((r) => r.method == 'POST'));
+    expect(adapter.requests.lastWhere((r) => r.method == 'POST').path, '/requests/c1/approve');
+  });
+
   testWidgets('the weekly check-in carries an optional feeling and whether to share it', (tester) async {
     final (api, adapter, _) = await makeApi((request) => jsonReply(request.method == 'GET' ? {'success': true, 'data': null} : envelope({})));
     await tester.pumpWidget(host(WeeklyCheckinScreen(api: api, clock: () => DateTime(2026, 11, 26))));

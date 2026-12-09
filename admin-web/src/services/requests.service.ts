@@ -7,6 +7,22 @@ import { get, isDemoMode, post, put } from './api';
 
 export type RequestType = 'cross_unit_task' | 'skill' | 'over_limit' | 'job_grade' | 'promotion' | 'credit_spend' | 'org_change';
 export type ApproverRule = 'target_department_manager' | 'own_department_manager' | 'organization_admin';
+/** What an earlier step may be: one approver by rule, or the organisation's committee (backend approvals.ts). */
+export type StepRule = ApproverRule | 'committee';
+
+/** One committee member's vote at the current step. */
+export interface CommitteeVote {
+  userId: string;
+  vote: 'approve' | 'return';
+  note: string | null;
+  at: string;
+}
+
+export interface CommitteeMember {
+  id: string;
+  name: string;
+  active: boolean;
+}
 
 export interface ApprovalRequest {
   id: string;
@@ -24,15 +40,21 @@ export interface ApprovalRequest {
   submittedAt: string;
   escalatedAt?: string | null;
   /** Who decides, step by step (backend approvals.ts chainFor); one step unless the organisation set an earlier one. */
-  chain?: ApproverRule[];
+  chain?: StepRule[];
   /** The step it waits at, from 0. */
   stage?: number;
   /** Each step's approval so far. */
   trail?: Array<{ approverId: string; decidedAt: string; note: string | null }>;
+  /** While it waits at a committee step: the members deciding it, and their votes so far. */
+  committee?: string[];
+  votes?: CommitteeVote[];
 }
 
+/** Approvals a committee of `members` needs: more than half (backend approvals.ts majority). */
+export const committeeMajority = (members: number) => Math.floor(members / 2) + 1;
+
 /** The earlier step of each type, or null for none. */
-export type StepRules = Record<RequestType, ApproverRule | null>;
+export type StepRules = Record<RequestType, StepRule | null>;
 
 export interface RequestLists {
   mine: ApprovalRequest[];
@@ -79,4 +101,10 @@ export const requestsService = {
     isDemoMode() ? Promise.resolve(Object.fromEntries(Object.keys(DEMO_MATRIX).map((type) => [type, null])) as StepRules) : get('/requests/steps'),
 
   setSteps: (steps: StepRules) => put<StepRules>('/requests/steps', steps),
+
+  /** The committee's members; the demo workspace has none. */
+  committee: (): Promise<{ members: CommitteeMember[] }> =>
+    isDemoMode() ? Promise.resolve({ members: [] }) : get('/requests/committee'),
+
+  setCommittee: (members: string[]) => put<{ members: CommitteeMember[] }>('/requests/committee', { members }),
 };

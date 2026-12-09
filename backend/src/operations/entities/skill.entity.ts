@@ -84,6 +84,52 @@ export class PositionRequirement extends BaseEntity {
   @Column({ name: 'required_trainings', type: 'jsonb', default: [] })
   requiredTrainings: string[];
 
+  /** The unit the position belongs to (PLAN_V2 M1; positions.ts). */
+  @Column({ name: 'department_id', type: 'varchar', nullable: true })
+  departmentId?: string | null;
+
+  /** How many people it is meant for; null when not set (positions.ts seats). */
+  @Column({ type: 'smallint', nullable: true })
+  headcount?: number | null;
+
+  /** The position it reports to, by its key; never a loop (positions.ts makesLoop). */
+  @Column({ name: 'reports_to_key', type: 'varchar', length: 120, nullable: true })
+  reportsToKey?: string | null;
+
   @Column({ name: 'updated_by', nullable: true })
   updatedBy?: string | null;
+}
+
+/**
+ * A position somebody holds besides their main one (users.position): the 5S coordinator, a safety officer. Ending it
+ * sets `endedAt` rather than deleting, so who held what, from when to when, stays (positions.ts extraRefusal).
+ */
+@Entity('position_extras')
+@Index(['organizationId', 'userId'])
+@Index(['organizationId', 'positionKey'])
+export class PositionExtra extends BaseEntity {
+  @Column({ name: 'organization_id' })
+  organizationId: string;
+
+  @Column({ name: 'user_id' })
+  userId: string;
+
+  @Column({ name: 'position_key', length: 120 })
+  positionKey: string;
+
+  /** The title as it read when given, for showing. */
+  @Column({ length: 120 })
+  position: string;
+
+  @Column({ name: 'started_at', type: 'timestamptz' })
+  startedAt: Date;
+
+  @Column({ name: 'ended_at', type: 'timestamptz', nullable: true })
+  endedAt?: Date | null;
+
+  @Column({ name: 'assigned_by' })
+  assignedBy: string;
+
+  @Column({ name: 'ended_by', type: 'varchar', nullable: true })
+  endedBy?: string | null;
 }

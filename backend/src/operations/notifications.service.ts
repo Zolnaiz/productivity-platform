@@ -15,6 +15,7 @@ import { mailLanguageOf } from '../shared/mail/wording';
 import { wordRaised } from './raised-wording';
 import { PersonProfile } from './entities/people.entity';
 import { categoryOf, cleanPrefs, describePrefs, emailWanted } from './notification-prefs';
+import { PushService } from './push.service';
 
 type CurrentUser = { id?: string; organizationId?: string } | undefined;
 
@@ -75,7 +76,9 @@ export class NotificationsService {
     // Each person's e-mail choices; optional so the hand-built service in the specs can leave it out.
     @Optional()
     @InjectRepository(PersonProfile)
-    private readonly profiles?: Repository<PersonProfile>
+    private readonly profiles?: Repository<PersonProfile>,
+    // Pushes to the person's phones (push.service.ts); off without Firebase settings, absent in hand-built specs.
+    @Optional() private readonly push?: PushService
   ) {}
 
   private async emailChoices(userId: string) {
@@ -201,6 +204,32 @@ export class NotificationsService {
   }
 
   /**
+   * Nudges the person's phones with the same words as the inbox, in the language they read in. Only when push is
+   * switched on (so a server without Firebase pays no lookup), never awaited by notify and never throwing: the inbox
+   * already holds the notice, a push is only a faster way to hear of it.
+   */
+  private async alsoByPush(notification: Notification) {
+    if (!this.push?.enabled) return;
+    try {
+      const recipient = await this.users.findOne({ where: { id: notification.userId } });
+      const language =
+        mailLanguageOf({ language: recipient?.language }) ??
+        (await this.languageFor(notification.organizationId ?? recipient?.organizationId));
+      await this.push.send(notification.userId, {
+        id: notification.id,
+        title: wordRaised(notification.titleKey, notification.titleParams, language, notification.title),
+        body:
+          notification.body || notification.bodyKey
+            ? wordRaised(notification.bodyKey, notification.bodyParams, language, notification.body)
+            : null,
+        link: notification.link,
+      });
+    } catch {
+      this.logger.warn(`Could not push the notification for ${notification.userId}`);
+    }
+  }
+
+  /**
    * Delivers one, unless this event already reached this person.
    *
    * Returns the notification either way, so a caller can say what happened
@@ -233,6 +262,7 @@ export class NotificationsService {
       const saved = await this.notifications.save(notification);
 
       await this.alsoByEmail(saved);
+      void this.alsoByPush(saved);
 
       return saved;
     } catch (error) {

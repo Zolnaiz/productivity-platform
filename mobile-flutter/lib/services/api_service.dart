@@ -692,6 +692,34 @@ class ApiService {
     return (response.data as Map).cast<String, dynamic>();
   }
 
+  /// My extra positions, open first and then ended (GET /positions/extras?userId=me; backend positions.controller.ts).
+  Future<List<Map<String, dynamic>>> getMyExtraPositions() async {
+    final me = await getCurrentUser();
+    final userId = '${(me['data'] is Map ? me['data'] as Map : me)['id']}';
+    final response = await _dio.get('/positions/extras', queryParameters: {'userId': userId});
+    return _lines(response.data);
+  }
+
+  /// Whether the server sends pushes (GET /notifications/push-status); false
+  /// when it cannot say, so the phone never asks for permission in vain.
+  Future<bool> pushEnabled() async {
+    final response = await _dio.get('/notifications/push-status');
+    final body = response.data;
+    final data = body is Map && body['data'] is Map ? body['data'] as Map : body;
+    return data is Map && data['enabled'] == true;
+  }
+
+  /// Tells the server this phone's push token for the signed-in person.
+  Future<void> registerPushDevice(String token, String platform) async {
+    await _dio.post('/notifications/push-devices',
+        data: {'token': token, 'platform': platform});
+  }
+
+  /// Asks the server to forget this phone's push token (on signing out).
+  Future<void> forgetPushDevice(String token) async {
+    await _dio.post('/notifications/push-devices/forget', data: {'token': token});
+  }
+
   /// My CV file's bytes, to open on the phone (GET /people/:me/cv-file/:id).
   Future<Uint8List> downloadMyCvFile(String id) async {
     final me = await getCurrentUser();

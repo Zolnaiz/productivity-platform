@@ -79,4 +79,12 @@ export class ApprovalRequest extends BaseEntity {
   /** Each step's approval so far: who, when, with what note. */
   @Column({ type: 'jsonb', default: [] })
   trail: Array<{ approverId: string; decidedAt: string; note: string | null }>;
+
+  /** While the request waits at a committee step: its members, fixed when the step began (approvals.ts). */
+  @Column({ type: 'jsonb', default: [] })
+  committee: string[];
+
+  /** The committee's votes at the current step: who, approve or return, with what note, when. */
+  @Column({ type: 'jsonb', default: [] })
+  votes: Array<{ userId: string; vote: 'approve' | 'return'; note: string | null; at: string }>;
 }

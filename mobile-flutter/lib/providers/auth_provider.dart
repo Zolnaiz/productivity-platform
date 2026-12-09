@@ -11,10 +11,12 @@ import '../models/organization_model.dart';
 import '../models/user_model.dart';
 import '../services/api_service.dart';
 import '../services/outbox.dart';
+import '../services/push_registrar.dart';
 import '../services/read_cache.dart';
 
 class AuthProvider with ChangeNotifier {
-  AuthProvider({ApiService? apiService, ReadCache? readCache, Outbox? outbox})
+  AuthProvider(
+      {ApiService? apiService, ReadCache? readCache, Outbox? outbox, this.push})
       : _apiService = apiService ?? ApiService(),
         _readCache = readCache ?? ReadCache(),
         _outbox = outbox {
@@ -35,6 +37,10 @@ class AuthProvider with ChangeNotifier {
   /// not emptied on sign-out - that would lose an audit walked with no
   /// signal - but each belongs to whoever made it and waits for them.
   final Outbox? _outbox;
+
+  /// This phone's push registration (push_registrar.dart); the home screen
+  /// starts it once signed in, and signing out forgets the phone first.
+  final PushRegistrar? push;
 
   void _tellOutboxWhoIsSignedIn() =>
       _outbox?.signedIn(_isAuthenticated ? _user?.id : null);
@@ -155,6 +161,8 @@ class AuthProvider with ChangeNotifier {
   Future<void> logout() async {
     try {
       debugPrint('Logging out');
+      // While the session still holds, so the server accepts the request.
+      await push?.signingOut();
       await _apiService.logout();
     } catch (e) {
       debugPrint('Logout error: $e');

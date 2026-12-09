@@ -4,12 +4,13 @@
       camera, the microphone, the person's location, all of their storage,
       notifications and the advertising ID - on a phone an employee is asked
       to carry at work, for features that do not exist. What somebody has
-      been told is read in the app's inbox; push notifications would need the
-      server to send them, and it does not yet.
+      been told is read in the app's inbox, and pushed to the phone when the
+      server and the build carry Firebase settings (push_registrar.dart).
     -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name="${applicationName}"
