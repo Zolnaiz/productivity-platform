@@ -306,7 +306,7 @@ const FloorPlanZoneInspector: React.FC<FloorPlanZoneInspectorProps> = ({
       </label>
       <div className={`grid gap-3 ${showAuditControls ? 'sm:grid-cols-2' : ''}`}>
         <label className="block text-sm text-gray-600 dark:text-gray-400">
-          5S stage
+          {t('fiveS.ui.stage')}
           <select
             className={fieldClass}
             value={selectedZone.stage}

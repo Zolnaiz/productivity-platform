@@ -46,6 +46,12 @@ android {
         versionCode flutter.versionCode
         versionName flutter.versionName
         multiDexEnabled true
+        // The site whose zone links (the QR code on a 5S label) open this app:
+        // PUBLIC_URL's host, given at build time (-PappLinksHost=plant.example).
+        // Android checks https://<host>/.well-known/assetlinks.json, which the
+        // server writes from ANDROID_CERT_SHA256. Unset: a host that exists
+        // nowhere, so labels open in the browser as before.
+        manifestPlaceholders = [appLinksHost: project.findProperty('appLinksHost') ?: 'app-links.invalid']
     }
 
     signingConfigs {

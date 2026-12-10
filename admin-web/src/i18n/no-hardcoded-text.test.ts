@@ -79,13 +79,18 @@ describe('text in the screens', () => {
 
           const before = lines.slice(0, index).reverse().find((previous) => previous.trim()) ?? '';
           // A value in the sentence - `Showing {n} of {total} areas` - is
-          // read as a number, so the words around it are still seen.
+          // read as a number, so the words around it are still seen. A count
+          // line such as `{n} overdue / {m} due` is words too: one word of
+          // three letters or more between the values is enough. So is a
+          // heading that starts with a figure, `5S rollout queue`.
           const bare = text.replace(/\{[^{}]*\}/g, '0');
+          // A call - `updateZone(id, { ... })` - is code, not words; `action(s)` is a plural.
           const standsAlone =
             before.trim().endsWith('>') &&
             !/[;=]/.test(text) &&
-            (/^[A-Z][A-Za-z0-9 ,'’().:%&!?/-]*[a-z][A-Za-z0-9 ,'’().:%&!?/-]*$/.test(text) ||
-              (bare !== text && /^[A-Za-z0-9 ,’.:%!?-]+$/.test(bare) && /[a-z]{2,} [a-z]{2,}/.test(bare)));
+            !/\w\((?!s\))/.test(text) &&
+            (/^[A-Z0-9][A-Za-z0-9 ,'’().:%&!?/-]*[a-z]{2}[A-Za-z0-9 ,'’().:%&!?/-]*$/.test(text) ||
+              (bare !== text && /^[A-Za-z0-9 ,’().:%!?/-]+$/.test(bare) && /(^|[^A-Za-z])[a-z]{3,}/.test(bare)));
           const inline =
             />([A-Z][a-z]+(?: [a-zA-Z]+)+[.!?]?)</.exec(line)?.[1] ??
             ((/>[A-Z][a-z]+ \{/.test(line) ? text : '') ||

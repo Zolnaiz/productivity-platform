@@ -46,3 +46,33 @@ describe('AppController health', () => {
     await expect(build(() => Promise.reject(new Error('connection refused'))).healthCheck()).rejects.toMatchObject({ status: 503 });
   });
 });
+
+describe('AppController Android App Links', () => {
+  const FINGERPRINT = Array.from({ length: 32 }, (_, index) => index.toString(16).padStart(2, '0')).join(':');
+  const build = (settings: Record<string, string>) =>
+    new AppController({} as any, {} as any, { get: (key: string) => settings[key] } as any);
+
+  it('lists no app until a signing certificate is configured, so labels keep opening the web page', () => {
+    expect(build({}).assetLinks()).toEqual([]);
+    expect(build({ ANDROID_CERT_SHA256: '  ' }).assetLinks()).toEqual([]);
+  });
+
+  it('lets the configured app open the site’s links when it is signed with one of the listed certificates', () => {
+    const statement = build({
+      ANDROID_APP_PACKAGE: 'mn.bilzeno.productivity',
+      ANDROID_CERT_SHA256: `${FINGERPRINT}, ${FINGERPRINT.replace(/^00/, 'ff')}`,
+    }).assetLinks();
+
+    expect(statement).toEqual([
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: {
+          namespace: 'android_app',
+          package_name: 'mn.bilzeno.productivity',
+          // Upper case, as Android compares them.
+          sha256_cert_fingerprints: [FINGERPRINT.toUpperCase(), FINGERPRINT.replace(/^00/, 'FF').toUpperCase()],
+        },
+      },
+    ]);
+  });
+});

@@ -17,6 +17,7 @@ import 'ideas_screen.dart';
 import 'inbox_screen.dart';
 import 'today_screen.dart';
 import 'work_log_screen.dart';
+import '../services/zone_links.dart';
 
 /// What somebody on shift does with the app: see their work, write up their
 /// day, check their area, and read what they have been told. Kept side by side so writing up is
@@ -36,6 +37,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _scanFromToday() {
     setState(() => _tab = 2);
     _scanRequests.value++;
+  }
+
+  /// The area a label's link opened the app for, handed to the 5S tab. Set
+  /// to null first, so the same area asked for twice is opened twice.
+  final _zoneRequests = ValueNotifier<({String planId, String zoneId})?>(null);
+
+  void _takeZoneLink() {
+    final zone = pendingZoneLink.value;
+    if (zone == null || !mounted) return;
+    pendingZoneLink.value = null;
+    setState(() => _tab = 2);
+    _zoneRequests.value = null;
+    _zoneRequests.value = zone;
   }
 
   /// The tab holding what a message is about. A task given out a minute ago
@@ -114,6 +128,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _startPush();
     });
+    // A link may have arrived before sign-in; later ones arrive while here.
+    pendingZoneLink.addListener(_takeZoneLink);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _takeZoneLink());
   }
 
   @override
@@ -124,6 +141,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     WidgetsBinding.instance.removeObserver(this);
     _scanRequests.dispose();
+    pendingZoneLink.removeListener(_takeZoneLink);
+    _zoneRequests.dispose();
     super.dispose();
   }
 
@@ -284,7 +303,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               onOpenInbox: () => setState(() => _tab = 4),
             ),
             const WorkLogScreen(),
-            FiveSScreen(scanRequests: _scanRequests),
+            FiveSScreen(
+                scanRequests: _scanRequests, zoneRequests: _zoneRequests),
             const IdeasScreen(),
             InboxScreen(onOpen: _open)
           ]),

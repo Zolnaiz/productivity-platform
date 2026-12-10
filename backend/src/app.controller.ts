@@ -1,7 +1,8 @@
 /**
  * Unauthenticated service endpoints: /health (Docker and watchdog probe; 503 when the database does not answer, so a
  * backend that runs but cannot save anything is not reported healthy), /version (package name, version and
- * environment) and /metrics (Prometheus text from MetricsService, only when ENABLE_METRICS is true).
+ * environment), /metrics (Prometheus text from MetricsService, only when ENABLE_METRICS is true) and
+ * /.well-known/assetlinks.json (Android App Links; nginx.conf serves it at the site's root).
  */
 import { Controller, Get, Header, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -56,6 +57,34 @@ export class AppController {
       name: process.env.npm_package_name || 'productivity-platform',
       environment: process.env.NODE_ENV || 'development',
     };
+  }
+
+  /**
+   * The Digital Asset Links statement that lets the Android app open this site's zone links
+   * (`/zone/<plan>/<zone>`, the QR code on every 5S label) instead of the browser.
+   *
+   * Android fetches it from `https://<host>/.well-known/assetlinks.json` when the app is installed, and opens the
+   * links in the app only if a fingerprint here matches the certificate the installed app was signed with. So the
+   * fingerprints are configuration (ANDROID_CERT_SHA256), never guessed: with none, the list is empty and labels
+   * keep opening the web page.
+   */
+  @Get('.well-known/assetlinks.json')
+  assetLinks() {
+    const fingerprints = String(this.configService.get('ANDROID_CERT_SHA256') ?? '')
+      .split(',')
+      .map((value) => value.trim().toUpperCase())
+      .filter(Boolean);
+    if (!fingerprints.length) return [];
+    return [
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: {
+          namespace: 'android_app',
+          package_name: this.configService.get('ANDROID_APP_PACKAGE') || 'mn.bilzeno.productivity',
+          sha256_cert_fingerprints: fingerprints,
+        },
+      },
+    ];
   }
 
   @Get('metrics')

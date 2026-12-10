@@ -42,6 +42,7 @@ import FloorPlanObjectInspector from './FloorPlanObjectInspector';
 import FloorPlanAreaTables from './FloorPlanAreaTables';
 import FloorPlanStructureLayers from './FloorPlanStructureLayers';
 import FloorPlanZoneLayer from './FloorPlanZoneLayer';
+import { FloorPlanOverlays, FloorPlanResizeHandles } from './FloorPlanOverlays';
 import { fileStem, repaintForPaper, saveFile, zoneLabelSheetHtml } from './floorPlanExport';
 import { fieldClass, routeColours, zoneTemplates } from './floorPlanPresets';
 import { FiveSSection } from './floorPlanEditorTypes';
@@ -77,7 +78,6 @@ import {
   capturePointer,
   clamp,
   resizeBox,
-  resizeCorners,
   snapToGrid,
 } from './floorPlanGeometry';
 import { AuditWalkStatus, escapeCsvCell } from './floorPlanFormats';
@@ -127,7 +127,6 @@ import {
   formatArea,
   formatLength,
   formatSize,
-  niceBarLength,
   scaleOf,
   toMetres,
   toUnits,
@@ -3126,11 +3125,11 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
             <div className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
               <ClipboardList className="h-4 w-4" />
-              5S rollout queue
+              {t('fiveS.ui.rolloutQueue')}
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
               <span className="text-xs text-gray-500">
-                {rolloutQueue.length} open action(s) / {readyToAdvanceZones.length} ready
+                {t('fiveS.ui.rolloutQueueCount', { open: rolloutQueue.length, ready: readyToAdvanceZones.length })}
               </span>
               <Button
                 variant="outline"
@@ -3235,11 +3234,15 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
               <div className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
                 <CalendarCheck className="h-4 w-4" />
-                5S audit walk
+                {t('fiveS.ui.auditWalk')}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <span className="text-xs text-gray-500">
-                  {auditWalkSummary.overdue} overdue / {auditWalkSummary.dueToday} due / {auditWalkSummary.upcoming} upcoming
+                  {t('fiveS.ui.auditWalkCount', {
+                    overdue: auditWalkSummary.overdue,
+                    due: auditWalkSummary.dueToday,
+                    upcoming: auditWalkSummary.upcoming,
+                  })}
                 </span>
                 <Button variant="outline" size="sm" icon={Download} onClick={downloadAuditWalkCsv} type="button">
                   {t('fiveS.ui.exportWalk')}
@@ -3976,97 +3979,16 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
                 onZoneContextMenu={(event, zone) => openContextMenu(event, { zone })}
                 onRedTagPointerDown={handleRedTagPointerDown}
               />
-              {/*
-                Drawn after the zones so it sits on top, and `pointer-events`
-                off so the band never swallows the release that ends it.
-              */}
-              {selectionOutline && selectedZoneIds.length > 1 && (
-                <rect
-                  x={selectionOutline.x - 4}
-                  y={selectionOutline.y - 4}
-                  width={selectionOutline.width + 8}
-                  height={selectionOutline.height + 8}
-                  fill="none"
-                  stroke="#2563eb"
-                  strokeWidth="1.5"
-                  strokeDasharray="6 4"
-                  pointerEvents="none"
-                />
-              )}
-
-              {/*
-                A scale bar, pinned to the corner of the view rather than to
-                the plan, so it stays put while the plan moves under it. It is
-                the one thing that makes a printed or screenshotted plan
-                measurable by somebody who was not the person who drew it.
-              */}
-              {(() => {
-                const metres = niceBarLength(toMetres(view.width, metresPerUnit));
-                const barUnits = toUnits(metres, metresPerUnit);
-                const left = view.x + view.width * 0.02;
-                const bottom = view.y + view.height * 0.96;
-                const tick = view.height * 0.014;
-
-                return (
-                  <g pointerEvents="none">
-                    <line
-                      x1={left}
-                      y1={bottom}
-                      x2={left + barUnits}
-                      y2={bottom}
-                      stroke={colours.measure}
-                      strokeWidth={view.width * 0.002}
-                    />
-                    <line x1={left} y1={bottom - tick} x2={left} y2={bottom + tick} stroke={colours.measure} strokeWidth={view.width * 0.002} />
-                    <line
-                      x1={left + barUnits}
-                      y1={bottom - tick}
-                      x2={left + barUnits}
-                      y2={bottom + tick}
-                      stroke={colours.measure}
-                      strokeWidth={view.width * 0.002}
-                    />
-                    <text
-                      x={left + barUnits / 2}
-                      y={bottom - tick * 1.6}
-                      textAnchor="middle"
-                      className="fill-gray-600 font-medium tabular-nums"
-                      style={{ fontSize: view.width * 0.016 }}
-                    >
-                      {formatLength(metres)}
-                    </text>
-                  </g>
-                );
-              })()}
-
-              {calibration && (
-                <g pointerEvents="none">
-                  <line
-                    x1={calibration.from.x}
-                    y1={calibration.from.y}
-                    x2={calibration.to.x}
-                    y2={calibration.to.y}
-                    stroke="#dc2626"
-                    strokeWidth={view.width * 0.003}
-                  />
-                  <circle cx={calibration.from.x} cy={calibration.from.y} r={view.width * 0.005} fill="#dc2626" />
-                  <circle cx={calibration.to.x} cy={calibration.to.y} r={view.width * 0.005} fill="#dc2626" />
-                </g>
-              )}
-
-              {marquee && (
-                <rect
-                  x={marquee.x}
-                  y={marquee.y}
-                  width={marquee.width}
-                  height={marquee.height}
-                  fill="#2563eb18"
-                  stroke="#2563eb"
-                  strokeWidth="1"
-                  pointerEvents="none"
-                />
-              )}
-
+              {/* Over the zones, under the objects; none of it takes the pointer (FloorPlanOverlays). */}
+              <FloorPlanOverlays
+                view={view}
+                colours={colours}
+                metresPerUnit={metresPerUnit}
+                selectionOutline={selectionOutline}
+                selectedCount={selectedZoneIds.length}
+                calibration={calibration}
+                marquee={marquee}
+              />
 
               {plan.objects.map((object) => (
                 <g key={object.id} onContextMenu={(event) => openContextMenu(event, { object })}>
@@ -4079,41 +4001,17 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
                 </g>
               ))}
 
-              {(selectedZone || selectedObject) &&
-                (() => {
-                  const box = selectedZone ?? selectedObject;
-                  if (!box) return null;
-
-                  return resizeCorners.map(({ corner, cursor }) => {
-                    const cx = corner === 'nw' || corner === 'sw' ? box.x : box.x + box.width;
-                    const cy = corner === 'nw' || corner === 'ne' ? box.y : box.y + box.height;
-
-                    return (
-                      <rect
-                        key={corner}
-                        data-testid={`five-s-resize-${corner}`}
-                        x={cx - 6}
-                        y={cy - 6}
-                        width="12"
-                        height="12"
-                        rx="2"
-                        fill={colours.paper}
-                        stroke={colours.roomSelected}
-                        strokeWidth="2"
-                        style={{ cursor }}
-                        onPointerDown={(event) =>
-                          handleResizePointerDown(
-                            event,
-                            corner,
-                            selectedZone
-                              ? { kind: 'zone', id: selectedZone.id }
-                              : { kind: 'object', id: selectedObject!.id },
-                          )
-                        }
-                      />
-                    );
-                  });
-                })()}
+              <FloorPlanResizeHandles
+                box={selectedZone ?? selectedObject ?? null}
+                colours={colours}
+                onGrab={(event, corner) =>
+                  handleResizePointerDown(
+                    event,
+                    corner,
+                    selectedZone ? { kind: 'zone', id: selectedZone.id } : { kind: 'object', id: selectedObject!.id },
+                  )
+                }
+              />
             </svg>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-gray-200 px-3 py-2 text-xs text-gray-500 dark:border-gray-700">
               <span>{t('fiveS.ui.hintDrag')}</span>
