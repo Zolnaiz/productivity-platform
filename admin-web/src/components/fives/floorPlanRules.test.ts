@@ -216,7 +216,8 @@ describe('when an area is due a walk', () => {
     const status = getAuditWalkStatus(zone(), today);
 
     expect(status.status).toBe('due_today');
-    expect(status.dueDate).toBe('Now');
+    // Dated today rather than with a word, which read in English on every page.
+    expect(status.dueDate).toBe(today);
   });
 
   it('calls a date more than a week out scheduled', () => {

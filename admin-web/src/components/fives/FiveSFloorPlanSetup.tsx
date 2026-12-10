@@ -6,16 +6,8 @@ import {
 } from '../charts/palette';
 import {
   AlertTriangle,
-  AlignCenterHorizontal,
-  AlignCenterVertical,
-  AlignEndVertical,
-  AlignLeft,
-  AlignRight,
-  AlignStartVertical,
   Minus,
   Plus as PlusIcon,
-  ArrowRight,
-  CalendarCheck,
   CheckCircle2,
   ClipboardList,
   Download,
@@ -29,7 +21,6 @@ import {
   Undo2,
   MoreHorizontal,
   Upload,
-  UserCheck,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Button from '../common/Button';
@@ -43,6 +34,10 @@ import FloorPlanAreaTables from './FloorPlanAreaTables';
 import FloorPlanStructureLayers from './FloorPlanStructureLayers';
 import FloorPlanZoneLayer from './FloorPlanZoneLayer';
 import { FloorPlanOverlays, FloorPlanResizeHandles } from './FloorPlanOverlays';
+import { FloorPlanAuditWalk, FloorPlanRolloutQueue } from './FloorPlanWorkQueues';
+import FloorPlanReadiness from './FloorPlanReadiness';
+import { ArrangeBar, CalibrationBar, OpeningBar, RoomBar } from './FloorPlanSelectionBars';
+import FloorPlanContextMenu from './FloorPlanContextMenu';
 import { fileStem, repaintForPaper, saveFile, zoneLabelSheetHtml } from './floorPlanExport';
 import { fieldClass, routeColours, zoneTemplates } from './floorPlanPresets';
 import { FiveSSection } from './floorPlanEditorTypes';
@@ -614,6 +609,12 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
     [plan, showAuditControls],
   );
 
+  /** Selects an area picked from a list under the plan, and nothing else. */
+  const selectZoneFromList = (zoneId: string) => {
+    setSelectedZoneId(zoneId);
+    setSelectedObjectId('');
+  };
+
   const zonesAuditDue = useMemo(
     () => (plan?.zones ?? []).filter((zone) => isAuditDue(zone)),
     [plan],
@@ -641,21 +642,6 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
           );
         }),
     [plan],
-  );
-
-  const auditWalkSummary = useMemo(
-    () => ({
-      overdue: auditWalkItems.filter((item) => item.timing.status === 'overdue').length,
-      dueToday: auditWalkItems.filter((item) => item.timing.status === 'due_today').length,
-      upcoming: auditWalkItems.filter((item) => item.timing.status === 'upcoming').length,
-      scheduled: auditWalkItems.filter((item) => item.timing.status === 'scheduled').length,
-    }),
-    [auditWalkItems],
-  );
-
-  const activeAuditWalkItems = useMemo(
-    () => auditWalkItems.filter((item) => item.timing.status !== 'scheduled'),
-    [auditWalkItems],
   );
 
   const visibleZoneStatusOptions = useMemo(
@@ -1395,6 +1381,23 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
         opening.id === id ? { ...opening, ...change } : opening,
       ),
     }));
+
+  /**
+   * A width typed for the selected door or window, in metres. Refused rather than clamped when its wall is too short:
+   * silently narrowing a door somebody has measured is worse than not taking it. The door stays centred where it was,
+   * pulled in only as far as the wall's ends need.
+   */
+  const setSelectedOpeningWidth = (metres: number) => {
+    if (!plan || !selectedOpening) return;
+    const wall = (plan.walls ?? []).find((candidate) => candidate.id === selectedOpening.wallId);
+    const length = wall ? wallLength(wall, plan.corners ?? []) : 0;
+    const width = toUnits(metres, metresPerUnit);
+    if (!wallCanHold(length, width)) {
+      setActionMessage(t('fiveS.openingTooShort', { length: formatLength(toMetres(length, metresPerUnit)) }));
+      return;
+    }
+    updateOpening(selectedOpening.id, { width, offset: clampOffset(selectedOpening.offset, width, length) });
+  };
 
   const deleteSelectedOpening = () => {
     if (!selectedOpening) return;
@@ -3002,43 +3005,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
         )}
 
         {show('areas') && (
-        <div className={`grid gap-4 md:grid-cols-3 ${showAuditControls ? 'xl:grid-cols-7' : 'xl:grid-cols-5'}`}>
-          <div className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
-            <div className="text-xs text-gray-500">{t('fiveS.ui.zones')}</div>
-            <div className="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">{readiness.zones}</div>
-          </div>
-          <div className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
-            <div className="text-xs text-gray-500">{t('fiveS.ui.owners')}</div>
-            <div className="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">{readiness.withOwner}</div>
-          </div>
-          <div className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
-            <div className="text-xs text-gray-500">{t('fiveS.ui.contents')}</div>
-            <div className="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">{readiness.withContents}</div>
-          </div>
-          <div className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
-            <div className="text-xs text-gray-500">{t('fiveS.ui.standards')}</div>
-            <div className="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">{readiness.withStandard}</div>
-          </div>
-          <div className="rounded-lg border border-red-200 p-3 dark:border-red-900/70">
-            <div className="flex items-center gap-1 text-xs text-red-600 dark:text-red-300">
-              <AlertTriangle className="h-3.5 w-3.5" />
-              {t('fiveS.ui.redTags')}
-            </div>
-            <div className="mt-1 text-2xl font-semibold text-red-700 dark:text-red-300">{readiness.redTags}</div>
-          </div>
-          {showAuditControls && (
-            <>
-              <div className="rounded-lg border border-blue-200 p-3 dark:border-blue-900/70">
-                <div className="text-xs text-blue-700 dark:text-blue-300">{t('fiveS.ui.auditsDue')}</div>
-                <div className="mt-1 text-2xl font-semibold text-blue-700 dark:text-blue-300">{readiness.auditDue}</div>
-              </div>
-              <div className="rounded-lg border border-amber-200 p-3 dark:border-amber-900/70">
-                <div className="text-xs text-amber-700 dark:text-amber-300">{t('fiveS.ui.riskAreas')}</div>
-                <div className="mt-1 text-2xl font-semibold text-amber-700 dark:text-amber-300">{readiness.riskAreas}</div>
-              </div>
-            </>
-          )}
-        </div>
+        <FloorPlanReadiness counts={readiness} showAuditControls={showAuditControls} />
         )}
 
         {show('areas') && (
@@ -3121,224 +3088,27 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
         )}
 
         {show('areas') && (
-        <div className="overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
-            <div className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
-              <ClipboardList className="h-4 w-4" />
-              {t('fiveS.ui.rolloutQueue')}
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <span className="text-xs text-gray-500">
-                {t('fiveS.ui.rolloutQueueCount', { open: rolloutQueue.length, ready: readyToAdvanceZones.length })}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                icon={Download}
-                onClick={downloadRolloutQueueCsv}
-                disabled={!rolloutQueue.length}
-                type="button"
-              >
-                {t('fiveS.ui.exportQueue')}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                icon={ArrowRight}
-                onClick={advanceFilteredReadyStages}
-                disabled={!readyToAdvanceZones.length}
-                type="button"
-              >
-                {t('fiveS.ui.advanceReady')}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                icon={ListChecks}
-                onClick={createFilteredRolloutTasks}
-                disabled={!rolloutQueue.length}
-                type="button"
-              >
-                {t('fiveS.ui.createQueueTasks')}
-              </Button>
-            </div>
-          </div>
-          <div className="divide-y divide-gray-200 dark:divide-gray-700">
-            {rolloutQueue.slice(0, 6).map((item) => (
-              <div
-                key={item.zone.id}
-                className="grid gap-3 px-4 py-3 md:grid-cols-[minmax(160px,1fr)_minmax(200px,1.4fr)_auto]"
-              >
-                <div>
-                  <button
-                    type="button"
-                    className="text-left font-medium text-blue-600 hover:text-blue-700 dark:text-blue-300"
-                    onClick={() => {
-                      setSelectedZoneId(item.zone.id);
-                      setSelectedObjectId('');
-                    }}
-                  >
-                    {item.zone.code} - {item.zone.name}
-                  </button>
-                  <div className="mt-1 text-xs text-gray-500">{item.zone.ownerName || t('fiveS.ui.unassigned')}</div>
-                </div>
-                <div>
-                  <div className="text-sm text-gray-800 dark:text-gray-100">{item.nextAction}</div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-                    <span>{t(`fiveS.stage.${stageKeys[item.zone.stage]}`)}</span>
-                    <span>{t('fiveS.inspector.due', { date: item.dueDate })}</span>
-                    <span className={item.priority === 'high' ? 'font-semibold text-red-700' : 'font-semibold text-amber-700'}>
-                      {t(`actions.priority.${item.priority}`)}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center justify-end gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={MousePointer2}
-                    onClick={() => {
-                      setSelectedZoneId(item.zone.id);
-                      setSelectedObjectId('');
-                    }}
-                    type="button"
-                  >
-                    {t('fiveS.ui.select')}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    icon={ClipboardList}
-                    onClick={() => createRolloutQueueTask(item.zone)}
-                    type="button"
-                  >
-                    {t('fiveS.ui.task')}
-                  </Button>
-                </div>
-              </div>
-            ))}
-            {!rolloutQueue.length && (
-              <div className="px-4 py-6 text-sm text-gray-500">{t('fiveS.ui.noRolloutActions')}</div>
-            )}
-          </div>
-          {rolloutQueue.length > 6 && (
-            <div className="border-t border-gray-200 px-4 py-2 text-xs text-gray-500 dark:border-gray-700">
-              {t('fiveS.inspector.firstActions')}
-            </div>
-          )}
-        </div>
+          <FloorPlanRolloutQueue
+            items={rolloutQueue}
+            readyCount={readyToAdvanceZones.length}
+            onSelect={selectZoneFromList}
+            onExport={downloadRolloutQueueCsv}
+            onAdvanceReady={advanceFilteredReadyStages}
+            onCreateTasks={createFilteredRolloutTasks}
+            onCreateTask={createRolloutQueueTask}
+          />
         )}
 
         {show('areas') && showAuditControls && (
-          <div className="overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
-              <div className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
-                <CalendarCheck className="h-4 w-4" />
-                {t('fiveS.ui.auditWalk')}
-              </div>
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <span className="text-xs text-gray-500">
-                  {t('fiveS.ui.auditWalkCount', {
-                    overdue: auditWalkSummary.overdue,
-                    due: auditWalkSummary.dueToday,
-                    upcoming: auditWalkSummary.upcoming,
-                  })}
-                </span>
-                <Button variant="outline" size="sm" icon={Download} onClick={downloadAuditWalkCsv} type="button">
-                  {t('fiveS.ui.exportWalk')}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  icon={ClipboardList}
-                  onClick={createAuditDueTasks}
-                  disabled={!zonesAuditDue.length}
-                  type="button"
-                >
-                  {t('fiveS.ui.auditTasks')}
-                </Button>
-              </div>
-            </div>
-            <div className="grid gap-3 border-b border-gray-200 p-4 dark:border-gray-700 md:grid-cols-4">
-              <div className="rounded-lg border border-red-200 p-3 text-sm dark:border-red-900/70">
-                <div className="text-xs text-red-600 dark:text-red-300">{t('fiveS.ui.overdue')}</div>
-                <div className="mt-1 text-xl font-semibold text-red-700 dark:text-red-300">{auditWalkSummary.overdue}</div>
-              </div>
-              <div className="rounded-lg border border-blue-200 p-3 text-sm dark:border-blue-900/70">
-                <div className="text-xs text-blue-600 dark:text-blue-300">{t('fiveS.ui.dueToday')}</div>
-                <div className="mt-1 text-xl font-semibold text-blue-700 dark:text-blue-300">{auditWalkSummary.dueToday}</div>
-              </div>
-              <div className="rounded-lg border border-amber-200 p-3 text-sm dark:border-amber-900/70">
-                <div className="text-xs text-amber-700 dark:text-amber-300">{t('fiveS.ui.next7Days')}</div>
-                <div className="mt-1 text-xl font-semibold text-amber-700 dark:text-amber-300">{auditWalkSummary.upcoming}</div>
-              </div>
-              <div className="rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
-                <div className="text-xs text-gray-500">{t('fiveS.ui.scheduled')}</div>
-                <div className="mt-1 text-xl font-semibold text-gray-900 dark:text-white">{auditWalkSummary.scheduled}</div>
-              </div>
-            </div>
-            <div className="divide-y divide-gray-200 dark:divide-gray-700">
-              {(activeAuditWalkItems.length ? activeAuditWalkItems : auditWalkItems.slice(0, 5)).map((item, index) => (
-                <div
-                  key={item.zone.id}
-                  className="grid gap-3 px-4 py-3 md:grid-cols-[64px_minmax(160px,1fr)_minmax(180px,1fr)_auto]"
-                >
-                  <div className="text-sm font-semibold text-gray-900 dark:text-white">#{index + 1}</div>
-                  <div>
-                    <button
-                      type="button"
-                      className="text-left font-medium text-blue-600 hover:text-blue-700 dark:text-blue-300"
-                      onClick={() => {
-                        setSelectedZoneId(item.zone.id);
-                        setSelectedObjectId('');
-                      }}
-                    >
-                      {item.zone.code} - {item.zone.name}
-                    </button>
-                    <div className="mt-1 text-xs text-gray-500">{item.zone.ownerName || t('fiveS.ui.unassigned')}</div>
-                  </div>
-                  <div>
-                    <div className="text-sm text-gray-800 dark:text-gray-100">
-                      {item.timing.dueDate} / {item.zone.auditFrequency}
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                      <span
-                        className={`rounded-full px-2 py-1 font-medium ${
-                          item.timing.status === 'overdue'
-                            ? 'bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-300'
-                            : item.timing.status === 'due_today'
-                              ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-300'
-                              : item.timing.status === 'upcoming'
-                                ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300'
-                                : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
-                        }`}
-                      >
-                        {t(`fiveS.walk.${item.timing.status}`, {
-                          days: Math.abs(item.timing.daysUntil),
-                        })}
-                      </span>
-                      <span className="text-gray-500">
-                        {t('fiveS.ui.labelLastAudit')} {item.zone.lastAuditAt || '-'}
-                      </span>
-                      <span className="text-gray-500">
-                        {t('fiveS.ui.colScore')}{' '}
-                        {item.zone.lastAuditScore === undefined ? '-' : `${item.zone.lastAuditScore}%`}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    <Button variant="ghost" size="sm" icon={UserCheck} onClick={() => useZoneForAudit(item.zone)} type="button">
-                      {t('fiveS.ui.audit')}
-                    </Button>
-                    <Button variant="outline" size="sm" icon={CheckCircle2} onClick={() => markZoneWalkedToday(item.zone)} type="button">
-                      {t('fiveS.ui.walked')}
-                    </Button>
-                  </div>
-                </div>
-              ))}
-              {!auditWalkItems.length && <div className="px-4 py-6 text-sm text-gray-500">{t('fiveS.ui.noAreasForWalk')}</div>}
-            </div>
-          </div>
+          <FloorPlanAuditWalk
+            items={auditWalkItems}
+            dueCount={zonesAuditDue.length}
+            onSelect={selectZoneFromList}
+            onExport={downloadAuditWalkCsv}
+            onCreateTasks={createAuditDueTasks}
+            onAudit={useZoneForAudit}
+            onWalked={markZoneWalkedToday}
+          />
         )}
 
         {show('map') && (
@@ -3495,305 +3265,56 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
               </div>
             </div>
 
-            {/*
-              Shown only while measuring. The length is asked for after the
-              line is drawn rather than before, because nobody knows which wall
-              they are going to use until they are looking at the drawing.
-            */}
+            {/* The strip for whatever is in hand: measuring, a room, a door or window, several areas. */}
             {calibrationMode && (
-              <div className="flex flex-wrap items-center gap-2 border-b border-red-200 bg-red-50/60 px-3 py-2 dark:border-red-900 dark:bg-red-950/20">
-                <span className="text-xs text-red-800 dark:text-red-300">
-                  {calibration?.done ? t('fiveS.calibrateLength') : t('fiveS.calibrateDraw')}
-                </span>
-                {calibration?.done && (
-                  <>
-                    <input
-                      autoFocus
-                      className="w-24 rounded-md border border-red-300 px-2 py-1 text-sm dark:border-red-800 dark:bg-gray-900"
-                      min={0.1}
-                      step={0.1}
-                      type="number"
-                      aria-label={t('fiveS.calibrateLength')}
-                      value={calibrationMetres}
-                      onChange={(event) => setCalibrationMetres(event.target.value)}
-                      onKeyDown={(event) => event.key === 'Enter' && applyCalibration()}
-                    />
-                    <span className="text-xs text-red-800 dark:text-red-300">m</span>
-                    <button
-                      type="button"
-                      className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-700"
-                      onClick={applyCalibration}
-                    >
-                      {t('fiveS.calibrateApply')}
-                    </button>
-                  </>
-                )}
-              </div>
+              <CalibrationBar
+                drawn={Boolean(calibration?.done)}
+                metres={calibrationMetres}
+                onMetres={setCalibrationMetres}
+                onApply={applyCalibration}
+              />
             )}
-
-            {/*
-              Only while several areas are selected: alignment of one area
-              against itself does nothing, and a row of buttons that never do
-              anything is worse than no row at all.
-            */}
-            {/*
-              A selected room: what it measures, and what it is called.
-              The area is not editable and never will be — it is the
-              consequence of where the walls are, and a room whose area could
-              be typed would be a room that disagreed with its own drawing.
-            */}
             {selectedRoom && (
-              <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-blue-50/40 px-3 py-2 dark:border-gray-700 dark:bg-blue-950/20">
-                <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
-                  {t('fiveS.room')}
-                </span>
-                <label className="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
-                  {t('fiveS.roomName')}
-                  <input
-                    className="w-48 rounded-md border border-gray-300 px-2 py-1 text-sm dark:border-gray-600 dark:bg-gray-900"
-                    value={labelIn(selectedRoom, plan.roomLabels ?? [])?.name ?? ''}
-                    placeholder={t('fiveS.roomNamePlaceholder')}
-                    onChange={(event) => renameSelectedRoom(event.target.value)}
-                  />
-                </label>
-                <span className="text-xs tabular-nums text-gray-500 dark:text-gray-400">
-                  {formatArea(areaInMetres(selectedRoom.area, metresPerUnit))}
-                </span>
-                <button
-                  type="button"
-                  className="rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-white dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
-                  onClick={() => setSelectedRoomKey('')}
-                >
-                  {t('fiveS.roomDone')}
-                </button>
-              </div>
+              <RoomBar
+                name={labelIn(selectedRoom, plan.roomLabels ?? [])?.name ?? ''}
+                area={formatArea(areaInMetres(selectedRoom.area, metresPerUnit))}
+                onRename={renameSelectedRoom}
+                onDone={() => setSelectedRoomKey('')}
+              />
             )}
-            {/*
-              What a selected door or window can be told, in the units it is
-              actually specified in. A door is ordered at 900 mm, so that is
-              what this asks for — not a percentage of a wall or a number of
-              pixels, which nobody can check against anything.
-            */}
             {selectedOpening && (
-              <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-blue-50/40 px-3 py-2 dark:border-gray-700 dark:bg-blue-950/20">
-                <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
-                  {t(`fiveS.opening_${selectedOpening.kind}`)}
-                </span>
-                <label className="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
-                  {t('fiveS.openingWidth')}
-                  <input
-                    type="number"
-                    min={0.1}
-                    step={0.1}
-                    className="w-20 rounded-md border border-gray-300 px-2 py-1 text-sm tabular-nums dark:border-gray-600 dark:bg-gray-900"
-                    value={Number(toMetres(selectedOpening.width, metresPerUnit).toFixed(2))}
-                    onChange={(event) => {
-                      const metres = Number(event.target.value);
-                      if (!Number.isFinite(metres) || metres <= 0) return;
-
-                      const wall = (plan.walls ?? []).find((candidate) => candidate.id === selectedOpening.wallId);
-                      const length = wall ? wallLength(wall, plan.corners ?? []) : 0;
-                      const width = toUnits(metres, metresPerUnit);
-
-                      // Refused rather than clamped: silently narrowing a door
-                      // somebody has measured is worse than not taking it.
-                      if (!wallCanHold(length, width)) {
-                        setActionMessage(
-                          t('fiveS.openingTooShort', {
-                            length: formatLength(toMetres(length, metresPerUnit)),
-                          }),
-                        );
-                        return;
-                      }
-
-                      updateOpening(selectedOpening.id, {
-                        width,
-                        offset: clampOffset(selectedOpening.offset, width, length),
-                      });
-                    }}
-                  />
-                  m
-                </label>
-                {selectedOpening.kind !== 'window' && (
-                  <>
-                    <button
-                      type="button"
-                      className="rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-white dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
-                      onClick={() =>
-                        updateOpening(selectedOpening.id, {
-                          hinge: selectedOpening.hinge === 'to' ? 'from' : 'to',
-                        })
-                      }
-                    >
-                      {t('fiveS.openingHinge')}
-                    </button>
-                    <button
-                      type="button"
-                      className="rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-white dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
-                      onClick={() => updateOpening(selectedOpening.id, { flip: !selectedOpening.flip })}
-                    >
-                      {t('fiveS.openingSide')}
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  className="rounded-md border border-red-300 px-2 py-1 text-xs text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/30"
-                  onClick={deleteSelectedOpening}
-                >
-                  {t('fiveS.openingRemove')}
-                </button>
-                <span className="text-xs text-gray-500 dark:text-gray-400">{t('fiveS.openingDragHint')}</span>
-              </div>
+              <OpeningBar
+                kind={selectedOpening.kind}
+                widthMetres={toMetres(selectedOpening.width, metresPerUnit)}
+                onWidth={setSelectedOpeningWidth}
+                onToggleHinge={() =>
+                  updateOpening(selectedOpening.id, { hinge: selectedOpening.hinge === 'to' ? 'from' : 'to' })
+                }
+                onFlip={() => updateOpening(selectedOpening.id, { flip: !selectedOpening.flip })}
+                onRemove={deleteSelectedOpening}
+              />
             )}
-            {selectedZoneIds.length > 1 && (
-              <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-blue-50/40 px-3 py-2 dark:border-gray-700 dark:bg-blue-950/20">
-                <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
-                  {t('fiveS.selectedCount', { count: selectedZoneIds.length })}
-                </span>
-                <div className="flex flex-wrap gap-1">
-                  {(
-                    [
-                      ['left', AlignLeft],
-                      ['centre', AlignCenterHorizontal],
-                      ['right', AlignRight],
-                      ['top', AlignStartVertical],
-                      ['middle', AlignCenterVertical],
-                      ['bottom', AlignEndVertical],
-                    ] as Array<[AlignEdge, typeof AlignLeft]>
-                  ).map(([edge, Icon]) => (
-                    <button
-                      key={edge}
-                      type="button"
-                      aria-label={t(`fiveS.align.${edge}`)}
-                      title={t(`fiveS.align.${edge}`)}
-                      className="rounded-md border border-gray-300 p-1.5 text-gray-700 hover:bg-white dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
-                      onClick={() => arrangeSelection({ align: edge })}
-                    >
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {(
-                    [
-                      ['horizontal', 'fiveS.distribute.horizontal'],
-                      ['vertical', 'fiveS.distribute.vertical'],
-                    ] as Array<[DistributeAxis, string]>
-                  ).map(([axis, label]) => (
-                    <button
-                      key={axis}
-                      type="button"
-                      className="rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-white disabled:opacity-40 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
-                      disabled={selectedZoneIds.length < 3}
-                      onClick={() => arrangeSelection({ distribute: axis })}
-                    >
-                      {t(label)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {/*
-              An HTML overlay rather than SVG: it needs to sit above the canvas
-              at a fixed size whatever the zoom, and it has to be reachable by
-              keyboard, which SVG shapes are not.
-            */}
+            {selectedZoneIds.length > 1 && <ArrangeBar count={selectedZoneIds.length} onArrange={arrangeSelection} />}
             {contextMenu && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setContextMenu(null)} aria-hidden="true" />
-                <div
-                  role="menu"
-                  aria-label={t('fiveS.canvasMenu')}
-                  className="fixed z-50 min-w-[13rem] rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900"
-                  style={{ left: contextMenu.x, top: contextMenu.y }}
-                >
-                  {(
-                    [
-                      {
-                        label: t('fiveS.menu.duplicate'),
-                        hint: 'Ctrl+D',
-                        enabled: Boolean(selectedZone),
-                        run: duplicateSelectedZone,
-                      },
-                      {
-                        label: t('fiveS.menu.copy'),
-                        hint: 'Ctrl+C',
-                        enabled: Boolean(selectedZone),
-                        run: () => setClipboard(selectedZones()),
-                      },
-                      {
-                        label: t('fiveS.menu.paste'),
-                        hint: 'Ctrl+V',
-                        enabled: clipboard.length > 0,
-                        run: () => addCopies(clipboard),
-                      },
-                      {
-                        label: t('fiveS.menu.zoomTo'),
-                        enabled: Boolean(selectedZone),
-                        run: () => selectedZone && focusZone(selectedZone),
-                      },
-                      {
-                        label: t('fiveS.menu.bringForward'),
-                        enabled: Boolean(
-                          selectedObject && plan && canReorder(plan.objects, selectedObject.id, 'forward'),
-                        ),
-                        run: () => reorderSelectedObject('forward'),
-                      },
-                      {
-                        label: t('fiveS.menu.bringToFront'),
-                        enabled: Boolean(
-                          selectedObject && plan && canReorder(plan.objects, selectedObject.id, 'front'),
-                        ),
-                        run: () => reorderSelectedObject('front'),
-                      },
-                      {
-                        label: t('fiveS.menu.sendBackward'),
-                        enabled: Boolean(
-                          selectedObject && plan && canReorder(plan.objects, selectedObject.id, 'backward'),
-                        ),
-                        run: () => reorderSelectedObject('backward'),
-                      },
-                      {
-                        label: t('fiveS.menu.sendToBack'),
-                        enabled: Boolean(
-                          selectedObject && plan && canReorder(plan.objects, selectedObject.id, 'back'),
-                        ),
-                        run: () => reorderSelectedObject('back'),
-                      },
-                      {
-                        label: t('fiveS.menu.delete'),
-                        hint: 'Del',
-                        destructive: true,
-                        enabled: Boolean(selectedZone || selectedObject),
-                        run: () => (selectedObject ? deleteSelectedObject() : deleteSelectedZone()),
-                      },
-                    ] as Array<{
-                      label: string;
-                      hint?: string;
-                      destructive?: boolean;
-                      enabled: boolean;
-                      run: () => void;
-                    }>
-                  ).map((item) => (
-                    <button
-                      key={item.label}
-                      type="button"
-                      role="menuitem"
-                      disabled={!item.enabled}
-                      className={`flex w-full items-center justify-between gap-6 px-3 py-1.5 text-left text-sm disabled:opacity-35 ${
-                        item.destructive
-                          ? 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30'
-                          : 'text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800'
-                      }`}
-                      onClick={() => runFromMenu(item.run)}
-                    >
-                      <span>{item.label}</span>
-                      {item.hint && <span className="font-mono text-[11px] text-gray-400">{item.hint}</span>}
-                    </button>
-                  ))}
-                </div>
-              </>
+              <FloorPlanContextMenu
+                position={contextMenu}
+                // Several areas selected by Shift or a drag count too: the actions work on all of them.
+                hasZone={Boolean(selectedZone) || selectedZoneIds.length > 0}
+                canZoomTo={Boolean(selectedZone)}
+                hasObject={Boolean(selectedObject)}
+                canPaste={clipboard.length > 0}
+                canReorder={(move) => Boolean(selectedObject && canReorder(plan.objects, selectedObject.id, move))}
+                actions={{
+                  duplicate: duplicateSelectedZone,
+                  copy: () => setClipboard(selectedZones()),
+                  paste: () => addCopies(clipboard),
+                  zoomTo: () => selectedZone && focusZone(selectedZone),
+                  reorder: reorderSelectedObject,
+                  remove: () => (selectedObject ? deleteSelectedObject() : deleteSelectedZone()),
+                }}
+                onRun={runFromMenu}
+                onClose={() => setContextMenu(null)}
+              />
             )}
 
             <svg
