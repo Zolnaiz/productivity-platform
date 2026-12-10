@@ -46,7 +46,14 @@ const demoColleagues = [
 // Demo records are written in English in the source, as the rest of the demo is.
 const demoRound: SusRound = { id: 'demo-sus-round', title: 'End of pilot', createdAt: new Date().toISOString() };
 
-const readDemo = (): { mine: MySusAnswers | null; closedAt: string | null } => {
+/** The demo's one round in this browser: one's own answers, when it was closed, and the title it was opened with. */
+interface DemoSus {
+  mine: MySusAnswers | null;
+  closedAt: string | null;
+  title?: string;
+}
+
+const readDemo = (): DemoSus => {
   try {
     return { mine: null, closedAt: null, ...JSON.parse(localStorage.getItem(demoKey) || '{}') };
   } catch {
@@ -54,7 +61,10 @@ const readDemo = (): { mine: MySusAnswers | null; closedAt: string | null } => {
   }
 };
 
-const writeDemo = (state: { mine: MySusAnswers | null; closedAt: string | null }) => {
+// The round as it stands, under the title it was last opened with.
+const roundOf = (state: DemoSus): SusRound => ({ ...demoRound, title: state.title ?? demoRound.title });
+
+const writeDemo = (state: DemoSus) => {
   try {
     localStorage.setItem(demoKey, JSON.stringify(state));
   } catch {
@@ -63,16 +73,16 @@ const writeDemo = (state: { mine: MySusAnswers | null; closedAt: string | null }
 };
 
 const demoResults = (): SusRoundResults => {
-  const { mine, closedAt } = readDemo();
-  const answers = mine ? [...demoColleagues, mine.answers] : demoColleagues;
-  return { ...demoRound, closedAt, summary: summarizeSus(answers, 6) };
+  const state = readDemo();
+  const answers = state.mine ? [...demoColleagues, state.mine.answers] : demoColleagues;
+  return { ...roundOf(state), closedAt: state.closedAt, summary: summarizeSus(answers, 6) };
 };
 
 export const susService = {
   current: async (): Promise<CurrentSus> => {
     if (!isDemoMode()) return get<CurrentSus>('/sus/current');
-    const { mine, closedAt } = readDemo();
-    return closedAt ? { round: null, mine: null } : { round: demoRound, mine };
+    const state = readDemo();
+    return state.closedAt ? { round: null, mine: null } : { round: roundOf(state), mine: state.mine };
   },
 
   answer: async (roundId: string, answers: number[]): Promise<MySusAnswers> => {
@@ -87,14 +97,15 @@ export const susService = {
 
   open: async (title: string): Promise<SusRound> => {
     if (!isDemoMode()) return post<SusRound>('/sus/rounds', { title });
-    writeDemo({ mine: null, closedAt: null });
-    return { ...demoRound, title };
+    writeDemo({ mine: null, closedAt: null, title });
+    return roundOf({ mine: null, closedAt: null, title });
   },
 
   close: async (roundId: string): Promise<SusRound> => {
     if (!isDemoMode()) return post<SusRound>(`/sus/rounds/${roundId}/close`);
     const closedAt = new Date().toISOString();
-    writeDemo({ ...readDemo(), closedAt });
-    return { ...demoRound, closedAt };
+    const state = { ...readDemo(), closedAt };
+    writeDemo(state);
+    return { ...roundOf(state), closedAt };
   },
 };

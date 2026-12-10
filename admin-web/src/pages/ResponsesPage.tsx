@@ -18,6 +18,7 @@ import {
   AssessmentTemplate,
 } from "../types/assessment.types";
 import { useSaveFailure } from '../hooks/useSaveFailure';
+import { useAuth } from '../contexts/AuthContext';
 import { daysFromToday, localDay } from '../utils/localDay';
 
 type AnswerDraft = Record<string, string>;
@@ -34,12 +35,15 @@ const statusClasses = {
 const ResponsesPage: React.FC = () => {
   const { t } = useTranslation();
   const saveFailed = useSaveFailure();
+  const { user } = useAuth();
   const [responses, setResponses] = useState<AssessmentResponse[]>([]);
   const [templates, setTemplates] = useState<AssessmentTemplate[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const [answers, setAnswers] = useState<AnswerDraft>({});
-  const [respondent, setRespondent] = useState("Employee User");
-  const [department, setDepartment] = useState("Operations");
+  // Whoever is filling it in, until they say otherwise. The form used to start with an invented "Employee User"
+  // in "Operations", and an answer sent without changing them was filed under a person who does not exist.
+  const [respondent, setRespondent] = useState(user?.name ?? "");
+  const [department, setDepartment] = useState("");
   const [filter, setFilter] = useState("all");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
@@ -321,8 +325,7 @@ const ResponsesPage: React.FC = () => {
                         }
                       />
                       <div className="mt-1 text-xs text-gray-500">
-                        Score: {answers[question.id] || 0}/
-                        {question.maxScore || 5}
+                        {t("common.scoreOutOf", { score: answers[question.id] || 0, max: question.maxScore || 5 })}
                       </div>
                     </div>
                   )}

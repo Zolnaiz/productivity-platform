@@ -1,13 +1,13 @@
 /**
- * Facade for projects, tasks, work logs, audits and departments. Organisation checks are in OrganizationScope and
- * 5S records in FiveSRecords; this class keeps the public API controllers and tests use.
+ * Facade for projects, tasks, work logs, audits and departments. Organisation checks are in OrganizationScope, 5S
+ * records in FiveSRecords, tasks in TaskRecords and audits in AuditRecords; this class keeps the public API
+ * controllers and tests use, and the reports that read across all of them.
  */
 import { RoomLayout, roomsOf } from './five-s-rooms';
-import { assertNotStale } from '../shared/concurrency/expected';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Not, Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { Project } from './entities/project.entity';
 import { TaskSource, TaskStatus, WorkTask } from './entities/task.entity';
 import { WorkLog } from './entities/work-log.entity';
@@ -16,7 +16,7 @@ import { AuditTemplate } from './entities/audit-template.entity';
 import { AuditRun } from './entities/audit-run.entity';
 import { AssessmentTemplate } from './entities/assessment-template.entity';
 import { AssessmentResponse } from './entities/assessment-response.entity';
-import { ExpenseItem } from './entities/expense.entity';
+import { ExpenseItem, ExpenseStatus } from './entities/expense.entity';
 import { DailyGoal } from './entities/daily-goal.entity';
 import { FiveSLayout } from './entities/five-s-layout.entity';
 import { Department } from './entities/department.entity';
@@ -27,14 +27,14 @@ import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { projectProgressPercent, sumRecordedHours } from './monthly-people';
 import { WeeklyCheckin } from './entities/weekly-checkin.entity';
 import { verifyImprovements } from './improvement-verification';
-import { scoreFromAnswers } from './audit-score';
 import { buildMonthlyReport, MonthRecords, OrganizationRecords, selectMonthRecords } from './monthly-report';
 import { FiveSRecords } from './five-s-records';
+import { TaskRecords } from './task-records';
+import { AuditRecords } from './audit-records';
 import { OrganizationScope } from './organization-scope';
 import { NotificationsService } from './notifications.service';
 import { noteAuditBefore } from '../audit/audit-context';
-import { dayIn, organizationTimeZone, stampCompletion, todayIn, withoutCompletionDate } from './task-completion';
-import { completionRefusal, startsNow } from './project-plan';
+import { dayIn, organizationTimeZone, todayIn } from './task-completion';
 import { WorkloadService } from './workload.service';
 import { ApprovalsService } from './approvals.service';
 
@@ -43,39 +43,6 @@ type CurrentUser = {
   role?: string;
   organizationId?: string;
 };
-
-/**
- * The mark a 5S area has to reach, and the one below which it needs attention
- * this week rather than next.
- *
- * These lived in the browser, where only one of the three ways of submitting a
- * run could see them: an audit walked on a phone raised no follow-up work at
- * all, and the person walking it usually cannot create tasks in the first
- * place. Deciding here means the same score produces the same work whoever
- * recorded it and from wherever.
- */
-const PASSING_SCORE = 85;
-
-/**
- * Forgets the server's wording of a title or description somebody rewrote.
- *
- * A raised task carries a key its clients word in the reader's language. Left
- * in place after an edit, the key would keep showing the old sentence and hide
- * the new one - the edit would look as if it had not saved.
- */
-const withoutStaleWording = (task: WorkTask, payload: Partial<WorkTask>): Partial<WorkTask> => ({
-  ...payload,
-  ...('title' in payload && payload.title !== task.title ? { titleKey: null as never, titleParams: {} } : {}),
-  ...('description' in payload && payload.description !== task.description
-    ? { descriptionKey: null as never, descriptionParams: {} }
-    : {}),
-});
-const URGENT_SCORE = 70;
-const CORRECTIVE_DUE_DAYS = 7;
-
-/** Postgres unique-violation. Other drivers surface it differently. */
-const isUniqueViolation = (error: unknown) =>
-  typeof error === 'object' && error !== null && (error as { code?: string }).code === '23505';
 
 @Injectable()
 export class OperationsService {
@@ -111,6 +78,13 @@ export class OperationsService {
   ) {
     this.scope = new OrganizationScope(configService);
     this.fiveS = new FiveSRecords(fiveSLayouts, layoutVersions, guidelines, this.scope);
+    this.taskRecords = new TaskRecords({
+      tasks, projects, fiveSLayouts, guidelines, notifications, scope: this.scope, fiveS: this.fiveS, users, workload, approvals,
+    });
+    this.audits = new AuditRecords({
+      auditTemplates, auditRuns, fiveSLayouts, layoutVersions, scope: this.scope, fiveS: this.fiveS,
+      raiseTask: (payload, user) => this.taskRecords.createTask(payload, user),
+    });
   }
 
   /** Which organization a request acts in (organization-scope.ts). */
@@ -119,24 +93,11 @@ export class OperationsService {
   /** Floor plans, their versions and the 5S guideline (five-s-records.ts). */
   private readonly fiveS: FiveSRecords;
 
-  /**
-   * Refuses to give work to somebody outside the organization.
-   *
-   * The id arrives from the client. Without this a manager could hand a task
-   * to a person in another workspace, who would then be told — and emailed —
-   * its title: a leak across the one boundary this application promises.
-   */
-  private async isAssignable(assigneeId: string | null | undefined, organizationId: string | undefined) {
-    if (!assigneeId || !organizationId || !this.users) return true;
+  /** Raising, editing and removing tasks, and what each change sets off (task-records.ts). */
+  private readonly taskRecords: TaskRecords;
 
-    return Boolean(await this.users.findOne({ where: { id: assigneeId, organizationId } }));
-  }
-
-  private async assertAssignable(assigneeId: string | null | undefined, organizationId: string | undefined) {
-    if (!(await this.isAssignable(assigneeId, organizationId))) {
-      throw apiError(ErrorCode.ValidationFailed, 'assigneeId');
-    }
-  }
+  /** Checklists, audit runs, their scores on the plan and the work a failing run raises (audit-records.ts). */
+  private readonly audits: AuditRecords;
 
   /**
    * The organization's departments, in the order a person reads a list.
@@ -276,355 +237,22 @@ export class OperationsService {
     return { id, deleted: true };
   }
 
-  async removeTask(id: string, user: CurrentUser) {
-    const task = await this.scope.findOneScoped(this.tasks, id, user, 'Task');
-    await this.tasks.softRemove(task);
-    return { id, deleted: true };
+  // Tasks: the work is in TaskRecords (task-records.ts); these keep the routes calling the service they always did.
+
+  removeTask(id: string, user: CurrentUser) {
+    return this.taskRecords.removeTask(id, user);
   }
 
   findTasks(user: CurrentUser, projectId?: string) {
-    return this.tasks.find({
-      where: {
-        ...this.scope.organizationWhere(user),
-        ...(user?.role === 'user' ? { assigneeId: user.id } : {}),
-        ...(projectId ? { projectId } : {}),
-      },
-      order: { createdAt: 'DESC' },
-    });
+    return this.taskRecords.findTasks(user, projectId);
   }
 
-  async createTask(payload: Partial<WorkTask>, user: CurrentUser) {
-    const organizationId = this.scope.resolveOrganizationId(user, payload.organizationId);
-    const existing = await this.findOpenTaskForSource(payload, organizationId);
-
-    // A finding raises one task, not one per press of the button. Deduping
-    // here rather than in the browser means the mobile app gets it too.
-    if (existing) {
-      return existing;
-    }
-
-    /*
-      A person asking is told no. The scheduler, which calls with no person,
-      may name a zone owner whose account is gone or has moved on; refusing
-      would drop the audit entirely, so the work is raised with nobody on it
-      and shows up on the board as needing somebody.
-    */
-    // Work for somebody of another department is asked for, not given (M1): the task is made with nobody on
-    // it and that department's manager is asked to let them take it.
-    let askFor: string | null = null;
-    if (user?.id) {
-      await this.assertAssignable(payload.assigneeId, organizationId);
-      if (await this.approvals?.needsRequest(payload.assigneeId, user)) {
-        askFor = payload.assigneeId!;
-        payload = { ...payload, assigneeId: undefined };
-      } else {
-        await this.workload?.assertWithinLimit(payload.assigneeId, payload, user);
-      }
-    } else if (!(await this.isAssignable(payload.assigneeId, organizationId))) {
-      payload = { ...payload, assigneeId: undefined };
-    }
-
-    const task = this.tasks.create({
-      ...withoutCompletionDate(payload),
-      organizationId,
-      reporterId: payload.reporterId || user?.id,
-    });
-    stampCompletion(task, undefined);
-
-    try {
-      const saved = await this.tasks.save(task);
-
-      await this.tellTheAssignee(saved, user);
-
-      if (askFor) {
-        const request = await this.approvals!.askToAssign(saved, askFor, user);
-        return { ...saved, assignmentRequest: { id: request.id, approverId: request.approverId } };
-      }
-      return saved;
-    } catch (error) {
-      // The lookup above is a read before a write, so two callers can both
-      // pass it — two scheduler replicas at six, or a double-clicked button.
-      // A partial unique index makes the database the arbiter; losing that
-      // race means somebody else raised the work, which is the right outcome.
-      const raced = isUniqueViolation(error)
-        ? await this.findOpenTaskForSource(payload, organizationId)
-        : null;
-
-      if (raced) {
-        return raced;
-      }
-
-      throw error;
-    }
+  createTask(payload: Partial<WorkTask>, user: CurrentUser) {
+    return this.taskRecords.createTask(payload, user);
   }
 
-  /**
-   * Tells whoever the work was given to that it exists.
-   *
-   * Only for a task that was just created: the dedupe above returns the
-   * existing one without coming here, so an audit the scheduler re-raises
-   * every morning until it is done reaches its owner once rather than daily.
-   *
-   * Nobody is told about work they gave themselves — saying "you have a new
-   * task" to the person who has just typed it is how an inbox becomes
-   * something people stop reading. And a failure to deliver is swallowed on
-   * purpose: the task is the work, and it must survive the telling failing.
-   */
-  private async tellTheAssignee(task: WorkTask, user: CurrentUser) {
-    if (!task.assigneeId || task.assigneeId === user?.id) return;
-
-    try {
-      await this.notifications.notify({
-        userId: task.assigneeId,
-        organizationId: task.organizationId,
-        title: task.title,
-        // Carried through rather than re-derived: the inbox says exactly what
-        // the task says, in whatever language the reader has chosen.
-        titleKey: task.titleKey,
-        titleParams: task.titleParams,
-        body: task.dueDate ? `Due ${task.dueDate}` : '',
-        bodyKey: task.dueDate ? 'raised.dueOn' : undefined,
-        bodyParams: task.dueDate ? { date: String(task.dueDate).slice(0, 10) } : undefined,
-        link: '/tasks',
-        sourceType: 'work_task',
-        sourceId: task.id,
-      });
-    } catch {
-      // Deliberately silent: see above.
-    }
-  }
-
-  /**
-   * The open task already raised for a finding, if there is one.
-   *
-   * Only unfinished tasks count: a red tag that comes back after its task was
-   * completed is a new occurrence and deserves new work, which is also the
-   * signal that a standard is not holding.
-   */
-  private findOpenTaskForSource(payload: Partial<WorkTask>, organizationId?: string) {
-    if (!payload.sourceType || !payload.sourceId) {
-      return Promise.resolve(null);
-    }
-
-    return this.tasks.findOne({
-      where: {
-        organizationId,
-        sourceType: payload.sourceType,
-        sourceId: payload.sourceId,
-        status: Not(TaskStatus.DONE),
-      },
-    });
-  }
-
-  async updateTask(id: string, payload: Partial<WorkTask>, user: CurrentUser, expected: Record<string, unknown> | null = null) {
-    const task = await this.scope.findOneScoped(this.tasks, id, user, 'Task');
-    // Made from an out-of-date view (a change kept offline): refused if what it was made from has moved on.
-    assertNotStale(expected, { status: task.status, assigneeId: task.assigneeId ?? null, dueDate: task.dueDate ?? null }, payload);
-    if (user?.role === 'user') {
-      if (task.assigneeId !== user.id) {
-        throw apiError(ErrorCode.ResourceNotFound, 'Task');
-      }
-      // Moving it along, and saying why the area fell short when it is a fix.
-      if (Object.keys(payload).some((field) => field !== 'status' && field !== 'rootCause')) {
-        throw apiError(ErrorCode.AccessDenied);
-      }
-    }
-    const statusBefore = task.status;
-    const assigneeBefore = task.assigneeId;
-    let askFor: string | null = null;
-    // A project may say only approved documents finish a step (project-plan.ts); the approval itself comes
-    // through here too, after recording the approval, so it passes.
-    if (payload.status && task.projectId) {
-      const project = await this.projects.findOne({ where: { id: task.projectId }, select: ['id', 'requiresApproval'] });
-      if (completionRefusal(project, task, payload.status, statusBefore)) throw apiError(ErrorCode.ApprovalRequired);
-    }
-    if ('assigneeId' in payload) {
-      await this.assertAssignable(payload.assigneeId, task.organizationId);
-      // Only when it changes hands: editing a task somebody already holds is not giving them more.
-      if (payload.assigneeId && payload.assigneeId !== task.assigneeId) {
-        if (!(user as { approvedRequest?: boolean })?.approvedRequest && (await this.approvals?.needsRequest(payload.assigneeId, user))) {
-          // Asked for instead (M1): the rest of the edit is saved, the hand-over waits for the other manager.
-          askFor = payload.assigneeId;
-          const { assigneeId: _asked, ...rest } = payload;
-          payload = rest;
-        } else {
-          await this.workload?.assertWithinLimit(payload.assigneeId, { ...task, ...payload, id: task.id }, user);
-        }
-      }
-    }
-    // Sign-off, review and the place in the plan each have their own route; a task edit cannot write them.
-    const {
-      fixSignedOffBy: _by,
-      fixSignedOffAt: _at,
-      phaseId: _phase,
-      position: _position,
-      dependsOnTaskId: _dependsOn,
-      updatedBy: _updatedBy,
-      ...editable
-    } = payload;
-    this.scope.assignWithoutOrganizationChange(task, withoutStaleWording(task, withoutCompletionDate(editable)));
-    task.updatedBy = user?.id ?? task.updatedBy ?? null;
-    stampCompletion(task, statusBefore);
-    // A fix reopened is not the fix that was signed off.
-    if (task.status !== TaskStatus.DONE) {
-      task.fixSignedOffBy = null;
-      task.fixSignedOffAt = null;
-    }
-
-    const saved = await this.tasks.save(task);
-    await this.closeFindingForCompletedTask(saved, user);
-    await this.reviewImprovementForCompletedTask(saved);
-
-    // Work handed to somebody new reaches them the way new work does. Told
-    // only when it changed hands, so editing a task does not re-announce it.
-    if (saved.assigneeId && saved.assigneeId !== assigneeBefore) {
-      await this.tellTheAssignee(saved, user);
-    }
-    if (saved.status === TaskStatus.DONE && statusBefore !== TaskStatus.DONE) {
-      await this.tellWhoCanStartNow(saved, user);
-    }
-
-    if (askFor) {
-      const request = await this.approvals!.askToAssign(saved, askFor, user);
-      return { ...saved, assignmentRequest: { id: request.id, approverId: request.approverId } };
-    }
-    return saved;
-  }
-
-  /**
-   * A step that finished frees the steps waiting for it (project-plan.ts startsNow): their people are told they
-   * can begin, so nobody has to watch the plan for it. Not the person who just finished it, and a failed
-   * delivery never undoes the completion.
-   */
-  private async tellWhoCanStartNow(done: WorkTask, user: CurrentUser) {
-    if (!done.projectId) return;
-    try {
-      const steps = await this.tasks.find({
-        where: { projectId: done.projectId, organizationId: done.organizationId },
-        select: ['id', 'status', 'dependsOnTaskId', 'assigneeId', 'title', 'organizationId'],
-      });
-      for (const next of startsNow(done, steps)) {
-        if (!next.assigneeId || next.assigneeId === user?.id) continue;
-        const ready = next as WorkTask;
-        await this.notifications.notify({
-          userId: ready.assigneeId!,
-          organizationId: ready.organizationId,
-          title: `You can start: ${ready.title}`,
-          titleKey: 'raised.stepReady',
-          titleParams: { title: ready.title },
-          body: '',
-          link: '/tasks',
-          sourceType: 'work_task_ready',
-          sourceId: `${ready.id}:${done.id}`,
-        });
-      }
-    } catch {
-      // Deliberately silent: the step is finished either way.
-    }
-  }
-
-  /**
-   * Closes the red tag a finished task was raised from.
-   *
-   * This is the last joint of the 5S loop. Without it the link ran one way —
-   * work knew its finding, but clearing the item left the tag open for ever,
-   * so the map kept reporting a problem somebody had already fixed.
-   *
-   * Only red tags close. A task raised from an audit is verified by the next
-   * audit, not by someone ticking it off.
-   */
-  private async closeFindingForCompletedTask(task: WorkTask, user: CurrentUser) {
-    if (task.status !== TaskStatus.DONE || task.sourceType !== TaskSource.RED_TAG || !task.sourceId) {
-      return;
-    }
-
-    // Across every plan the organization has, not the first one. When a
-    // building had one floor plan these were the same thing; with a plan per
-    // floor, looking only at the first means a tag raised upstairs is never
-    // closed and nothing says why.
-    const layout = await this.fiveS.layoutHolding(user, (candidate) =>
-      (candidate.zones ?? []).some((zone) =>
-        (zone.redTags ?? []).some((redTag: Record<string, any>) => redTag.id === task.sourceId),
-      ),
-    );
-
-    if (!layout) {
-      return;
-    }
-
-    const closedAt = new Date().toISOString();
-    let matched = false;
-
-    const zones = layout.zones.map((zone) => {
-      if (!Array.isArray(zone.redTags)) {
-        return zone;
-      }
-
-      let changed = false;
-      const redTags = zone.redTags.map((redTag: Record<string, any>) => {
-        if (redTag.id !== task.sourceId || redTag.closedAt) {
-          return redTag;
-        }
-
-        changed = true;
-        matched = true;
-        // Only `closedAt` is set. Whether the item was disposed of or returned
-        // is a decision somebody makes in the holding-area review; finishing
-        // the cleanup task says the work happened, not which way it went.
-        return { ...redTag, closedAt };
-      });
-
-      // Only the zone holding the tag is rewritten; the rest keep their
-      // identity, so an unrelated concurrent edit has less to collide with.
-      return changed ? { ...zone, redTags } : zone;
-    });
-
-    if (!matched) {
-      return;
-    }
-
-    layout.zones = zones;
-    await this.fiveSLayouts.save(layout);
-  }
-
-  /**
-   * Hands a finished improvement to management.
-   *
-   * An improvement record's action plan becomes a task somebody is given; when
-   * that task is done the record moves on to management review, which is the
-   * register's own next step - somebody senior confirms the cause is gone.
-   * Not to closed: finishing the work says it happened, not that it worked.
-   *
-   * A record already past review, or no longer in the register, is left alone.
-   */
-  private async reviewImprovementForCompletedTask(task: WorkTask) {
-    if (task.status !== TaskStatus.DONE || task.sourceType !== TaskSource.IMPROVEMENT || !task.sourceId) {
-      return;
-    }
-
-    const register = await this.guidelines.findOne({ where: { organizationId: task.organizationId } });
-    const improvements = register?.records?.improvements;
-
-    if (!register || !Array.isArray(improvements)) {
-      return;
-    }
-
-    let matched = false;
-    const next = improvements.map((item: Record<string, unknown>) => {
-      if (item?.id !== task.sourceId || !['open', 'in_progress'].includes(String(item.status))) {
-        return item;
-      }
-
-      matched = true;
-      return { ...item, status: 'management_review' };
-    });
-
-    if (!matched) {
-      return;
-    }
-
-    register.records = { ...register.records, improvements: next, updatedAt: new Date().toISOString() };
-    await this.guidelines.save(register);
+  updateTask(id: string, payload: Partial<WorkTask>, user: CurrentUser, expected: Record<string, unknown> | null = null) {
+    return this.taskRecords.updateTask(id, payload, user, expected);
   }
 
   findWorkLogs(user: CurrentUser) {
@@ -760,256 +388,26 @@ export class OperationsService {
     return this.dailyGoals.save(goal);
   }
 
+  // 5S audits: the work is in AuditRecords (audit-records.ts); these keep the routes calling the service they always did.
+
   findAuditTemplates(user: CurrentUser) {
-    return this.auditTemplates.find({
-      where: this.scope.organizationWhere(user),
-      order: { createdAt: 'DESC' },
-    });
+    return this.audits.findAuditTemplates(user);
   }
 
   createAuditTemplate(payload: Partial<AuditTemplate>, user: CurrentUser) {
-    const template = this.auditTemplates.create({
-      ...payload,
-      organizationId: this.scope.resolveOrganizationId(user, payload.organizationId),
-      questions: payload.questions || [],
-    });
-    return this.auditTemplates.save(template);
+    return this.audits.createAuditTemplate(payload, user);
   }
 
-  /**
-   * Audit history, newest first.
-   *
-   * `zoneId` narrows it to one place on the floor plan, which is what the map
-   * asks for when somebody opens a zone: how has this area been scoring, and
-   * against what baseline.
-   */
   findAuditRuns(user: CurrentUser, zoneId?: string) {
-    const where = this.scope.organizationWhere(user);
-
-    return this.auditRuns.find({
-      where: zoneId ? { ...where, zoneId } : where,
-      order: { createdAt: 'DESC' },
-    });
+    return this.audits.findAuditRuns(user, zoneId);
   }
 
-  async createAuditRun(payload: Partial<AuditRun>, user: CurrentUser) {
-    // A run against a checklist that is not this organization's is refused
-    // here, as not found, rather than failing later as a server error.
-    const organizationId = this.scope.resolveOrganizationId(user, payload.organizationId);
-    const template = await this.auditTemplates.findOne({
-      where: { id: payload.templateId, ...(organizationId ? { organizationId } : {}) },
-    });
-    if (!template) {
-      throw apiError(ErrorCode.ResourceNotFound, 'AuditTemplate');
-    }
-
-    // The drawing this was walked against, decided before the run is written
-    // rather than matched to one afterwards by somebody's memory.
-    const version = await this.versionWalkedAgainst(payload, user);
-
-    // The score that decides corrective work and goes into K3 is the server's,
-    // worked out from the answers; one sent by the client stands only for a
-    // checklist that has nothing to score.
-    const answers = payload.answers || [];
-    const score = scoreFromAnswers(template.questions, answers) ?? payload.score;
-
-    const run = this.auditRuns.create({
-      ...payload,
-      organizationId: this.scope.resolveOrganizationId(user, payload.organizationId),
-      auditorId: payload.auditorId || user?.id,
-      answers,
-      score,
-      layoutVersionId: version?.id,
-      layoutVersionOn: version?.takenOn,
-    });
-
-    const saved = await this.auditRuns.save(run);
-    await this.applyAuditScoreToZone(saved, user);
-    await this.raiseCorrectiveWork(saved, user);
-
-    return saved;
+  createAuditRun(payload: Partial<AuditRun>, user: CurrentUser) {
+    return this.audits.createAuditRun(payload, user);
   }
 
-  /**
-   * The snapshot of the plan this run was walked against.
-   *
-   * The most recent one, because a plan that has not changed since June is
-   * still the June drawing. A plan that has never been snapshotted gets one
-   * now: a score with no drawing behind it is the state this was meant to end.
-   *
-   * Never fails the audit. The run is the measurement, and losing it because a
-   * copy of a drawing could not be made would be the wrong trade entirely.
-   */
-  private async versionWalkedAgainst(payload: Partial<AuditRun>, user: CurrentUser) {
-    if (!payload.zoneId) return null;
-
-    try {
-      const layout = await this.fiveS.layoutHolding(user, (candidate) =>
-        (candidate.zones ?? []).some((zone) => zone.id === payload.zoneId),
-      );
-
-      if (!layout) return null;
-
-      const latest = await this.layoutVersions.findOne({
-        where: { layoutId: layout.id },
-        order: { takenOn: 'DESC' },
-      });
-
-      return latest ?? (await this.fiveS.keepLayoutVersion(layout, user));
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * Raises the work a failing audit calls for.
-   *
-   * A score is a measurement, and a measurement nobody acts on is a number.
-   * The browser used to do this, which meant it happened only when an audit
-   * was typed up at a desk by somebody senior enough to create tasks — the
-   * daily checks that actually find things raised nothing.
-   *
-   * It goes through `createTask`, so the work is deduped by its source and the
-   * person it lands on is told. The audit is the record and must survive the
-   * follow-up failing, so a failure here is logged rather than thrown: losing
-   * the run because a task could not be raised would lose the measurement too.
-   */
-  private async raiseCorrectiveWork(run: AuditRun, user: CurrentUser) {
-    try {
-      await this.correctiveWorkFor(run, user);
-    } catch {
-      // Deliberately swallowed: see above.
-    }
-  }
-
-  /**
-   * Raises the follow-up for a run that has already been recorded.
-   *
-   * The same work the run itself raises, for the case where it did not: a run
-   * recorded before this was the server's job, or an area that has not
-   * improved since its first task was closed. It is the same code, so the task
-   * reads the same either way — a second wording for the same finding is how
-   * two lists of work stop matching.
-   */
-  async raiseAuditFollowUp(id: string, user: CurrentUser) {
-    const run = await this.scope.findOneScoped(this.auditRuns, id, user, 'Audit run');
-
-    return this.correctiveWorkFor(run, user);
-  }
-
-  private async correctiveWorkFor(run: AuditRun, user: CurrentUser) {
-    const score = Number(run.score) || 0;
-
-    if (run.status === 'draft' || score >= PASSING_SCORE) {
-      return null;
-    }
-
-    const layout = run.zoneId
-      ? await this.fiveS.layoutHolding(user, (candidate) =>
-          (candidate.zones ?? []).some((zone) => zone.id === run.zoneId),
-        )
-      : null;
-    const zone = (layout?.zones ?? []).find((item) => item.id === run.zoneId);
-    const place = zone
-      ? [zone.code, zone.name].filter(Boolean).join(' - ')
-      : run.location || 'the audited area';
-
-    const dueDate = new Date(Date.now() + CORRECTIVE_DUE_DAYS * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
-
-    return this.createTask(
-      {
-        title: `5S follow-up: ${place}`,
-        titleKey: 'raised.auditFollowUp',
-        titleParams: { place },
-        description: [
-          `The audit on ${todayIn(undefined, run.createdAt ?? new Date())} scored ${score}%.`,
-          `The standard for this area is ${PASSING_SCORE}%.`,
-          'Bring the area back to its standard; the next audit verifies it.',
-        ].join('\n'),
-        descriptionKey: 'raised.auditFollowUpBody',
-        descriptionParams: {
-          date: todayIn(undefined, run.createdAt ?? new Date()),
-          score,
-          standard: PASSING_SCORE,
-        },
-        // The area's owner, because a 5S finding belongs to whoever owns the
-        // area rather than to whoever happened to walk past it.
-        assigneeId: zone?.ownerId,
-        sourceType: TaskSource.AUDIT_RUN,
-        sourceId: run.id,
-        status: TaskStatus.TODO,
-        priority: score < URGENT_SCORE ? 'high' : 'medium',
-        dueDate,
-        estimatedHours: 2,
-        actualHours: 0,
-      } as Partial<WorkTask>,
-      user,
-    );
-  }
-
-  /**
-   * Writes a finished run's score onto the zone it audited.
-   *
-   * This is the joint that closes the 5S loop: the floor plan already carried
-   * `lastAuditScore` and `lastAuditAt` fields, but nothing ever set them, so a
-   * zone's colour meant whatever someone typed rather than measured condition.
-   *
-   * Draft runs are ignored — a half-finished checklist should not repaint the
-   * map. A run whose zone is no longer on the plan is ignored too, rather than
-   * failing the submission: the audit itself is still valid history.
-   */
-  private async applyAuditScoreToZone(run: AuditRun, user: CurrentUser) {
-    if (!run.zoneId || run.status === 'draft') {
-      return;
-    }
-
-    // The plan holding this zone, which is not necessarily the first one: an
-    // audit of a zone on the second floor has to repaint the second floor.
-    const layout = await this.fiveS.layoutHolding(user, (candidate) =>
-      (candidate.zones ?? []).some((zone) => zone.id === run.zoneId),
-    );
-
-    if (!layout) {
-      return;
-    }
-
-    const auditedAt = (run.createdAt ?? new Date()).toISOString();
-    let matched = false;
-
-    const zones = layout.zones.map((zone) => {
-      if (zone.id !== run.zoneId) {
-        return zone;
-      }
-
-      matched = true;
-      const score = Number(run.score) || 0;
-
-      // A layered audit resets its own tier's clock as well as the zone's
-      // overall condition, because the tiers run independently.
-      const tierAudits = run.tier
-        ? { ...(zone.tierAudits ?? {}), [String(run.tier)]: { lastAuditAt: auditedAt, lastAuditScore: score } }
-        : zone.tierAudits;
-
-      return {
-        ...zone,
-        ...(tierAudits ? { tierAudits } : {}),
-        lastAuditScore: score,
-        lastAuditAt: auditedAt,
-        // The first score a zone receives becomes its baseline, so later
-        // improvement is measurable rather than merely visible.
-        baselineScore: zone.baselineScore ?? score,
-        baselineAt: zone.baselineAt ?? auditedAt,
-      };
-    });
-
-    if (!matched) {
-      return;
-    }
-
-    layout.zones = zones;
-    await this.fiveSLayouts.save(layout);
+  raiseAuditFollowUp(id: string, user: CurrentUser) {
+    return this.audits.raiseAuditFollowUp(id, user);
   }
 
   findAssessmentTemplates(user: CurrentUser) {
@@ -1076,12 +474,26 @@ export class OperationsService {
       submittedBy: user?.id ?? payload.submittedBy,
       organizationId: this.scope.resolveOrganizationId(user, payload.organizationId),
       expenseDate: payload.expenseDate || todayIn(),
+      /*
+        A claim starts as a draft or as submitted, never decided. Anybody may
+        create one, and an expense sent in as "approved" went straight into the
+        month's approved total without a manager ever seeing it.
+      */
+      status: payload.status === ExpenseStatus.DRAFT ? ExpenseStatus.DRAFT : ExpenseStatus.SUBMITTED,
     });
     return this.expenses.save(expense);
   }
 
   async updateExpense(id: string, payload: Partial<ExpenseItem>, user: CurrentUser) {
     const expense = await this.scope.findOneScoped(this.expenses, id, user, 'Expense');
+
+    // Approving or rejecting is a decision about somebody else's claim, as with
+    // documents and requests (SELF_REVIEW): a manager's own expense goes to another.
+    const deciding = payload.status === ExpenseStatus.APPROVED || payload.status === ExpenseStatus.REJECTED;
+    if (deciding && payload.status !== expense.status && expense.submittedBy && expense.submittedBy === user?.id) {
+      throw apiError(ErrorCode.SelfReview);
+    }
+
     this.scope.assignWithoutOrganizationChange(expense, payload);
     return this.expenses.save(expense);
   }

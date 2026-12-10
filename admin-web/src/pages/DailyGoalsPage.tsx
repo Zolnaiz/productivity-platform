@@ -227,7 +227,7 @@ const DailyGoalsPage: React.FC = () => {
               {t('goals.doneOfTotal', { done: stats.completedAll, total: goals.length })}
             </span>
             <span className="font-medium text-gray-900 dark:text-white">
-              {goals.length ? Math.round((stats.completedAll / goals.length) * 100) : 0}% overall
+              {t('goals.overall', { percent: goals.length ? Math.round((stats.completedAll / goals.length) * 100) : 0 })}
             </span>
           </div>
           <div className="mt-3 h-2 rounded-full bg-gray-100 dark:bg-gray-700">

@@ -1,7 +1,7 @@
 # CI for pull requests and pushes to main. Jobs: backend (tests, lint, migration check, build, audit),
 # frontend (tests, lint, build, audit), browser (Playwright in demo mode), mobile (analyze, tests, release
-# APK), live-api (a real server: API smoke, use cases, live web and mobile suites) and docker-config (the
-# production compose file against .env.production.example).
+# APK), live-api (a real server: API smoke, use cases, live web and mobile suites), server-coverage (the unit
+# and use-case coverage merged) and docker-config (the production compose file against .env.production.example).
 
 name: CI
 
@@ -31,8 +31,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # With coverage, kept for the coverage job below, which merges it with the use-case tests' (STATUS P2-17).
       - name: Test
-        run: npm test -- --runInBand
+        run: npm test -- --runInBand --coverage --coverageReporters=json
+
+      - name: Keep the unit coverage
+        if: always() && hashFiles('backend/coverage/coverage-final.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-coverage-unit
+          path: backend/coverage/coverage-final.json
+          retention-days: 7
 
       - name: Lint
         run: npm run lint:check
@@ -71,8 +80,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # With coverage, measured and shown in the job summary, not enforced (STATUS P2-17).
       - name: Test
-        run: npm test -- run
+        run: npm test -- run --coverage
+
+      - name: Coverage summary
+        if: always() && hashFiles('admin-web/coverage/coverage-summary.json') != ''
+        run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
 
       - name: Lint
         run: npm run lint:check
@@ -159,7 +173,13 @@ jobs:
       # The live-server test skips itself without API_BASE_URL; the job
       # below runs it against a real server.
       - name: Test
-        run: flutter test
+        run: flutter test --coverage
+
+      # Line coverage from lcov (LF lines found, LH lines hit), measured and shown, not enforced (STATUS P2-17).
+      - name: Coverage summary
+        if: always() && hashFiles('mobile-flutter/coverage/lcov.info') != ''
+        run: |
+          awk -F: '/^LF:/{found+=$2} /^LH:/{hit+=$2} END{printf "### Phone test coverage\n\nLines: %.1f%% (%d / %d)\n", found ? 100*hit/found : 0, hit, found}' coverage/lcov.info >> "$GITHUB_STEP_SUMMARY"
 
       # The Android release build, shrunk as it would be shipped. It had never
       # been built until it was, and then it stopped on missing resources and,
@@ -251,7 +271,16 @@ jobs:
       # application on this database: main flow and a refused or alternative one.
       - name: Use-case acceptance tests
         working-directory: backend
-        run: npm run test:uc
+        run: npm run test:uc -- --coverage
+
+      # These tests drive the whole application, so they reach the services and controllers the unit tests mock.
+      - name: Keep the use-case coverage
+        if: always() && hashFiles('backend/coverage-uc/coverage-final.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-coverage-uc
+          path: backend/coverage-uc/coverage-final.json
+          retention-days: 7
 
       # The web's saves read back from the real server: a save that never
       # leaves the browser, or that the API refuses, looks fine in demo mode.
@@ -289,6 +318,44 @@ jobs:
         if: failure()
         working-directory: backend
         run: cat server.log || true
+
+  # The server's coverage as one figure: the unit tests' and the use-case tests' merged file by file, in the run's
+  # summary. Shown, not enforced; it runs whenever either suite left a report, so a failing suite still shows it.
+  server-coverage:
+    name: Server coverage
+    needs: [backend, live-api]
+    if: always()
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch both reports
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: server-coverage-*
+          path: backend/coverage-reports
+
+      - name: Merge and summarise
+        run: >-
+          node scripts/coverage-merge.js
+          coverage-reports/server-coverage-unit/coverage-final.json
+          coverage-reports/server-coverage-uc/coverage-final.json
+          >> "$GITHUB_STEP_SUMMARY"
 
   docker-config:
     name: Docker Compose Config

@@ -2,7 +2,6 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import {
   AUDIT_PASSING_SCORE,
   AUDIT_URGENT_SCORE,
-  auditBandFor,
   auditBands,
 } from '../charts/palette';
 import {
@@ -41,6 +40,9 @@ import FloorPlanPalette from './FloorPlanPalette';
 import FloorPlanZoneInspector from './FloorPlanZoneInspector';
 import FloorPlanObjectInspector from './FloorPlanObjectInspector';
 import FloorPlanAreaTables from './FloorPlanAreaTables';
+import FloorPlanStructureLayers from './FloorPlanStructureLayers';
+import FloorPlanZoneLayer from './FloorPlanZoneLayer';
+import { fileStem, repaintForPaper, saveFile, zoneLabelSheetHtml } from './floorPlanExport';
 import { fieldClass, routeColours, zoneTemplates } from './floorPlanPresets';
 import { FiveSSection } from './floorPlanEditorTypes';
 import { holdDatesFor } from './holdingRules';
@@ -78,7 +80,7 @@ import {
   resizeCorners,
   snapToGrid,
 } from './floorPlanGeometry';
-import { AuditWalkStatus, escapeCsvCell, escapeHtml } from './floorPlanFormats';
+import { AuditWalkStatus, escapeCsvCell } from './floorPlanFormats';
 import {
   FULL_VIEW,
   Viewport,
@@ -117,14 +119,10 @@ import {
   addRoutePoint,
   isDrawnRoute,
   nextRouteName,
-  routeLabelAnchor,
-  routeLength,
-  routePoints,
 } from './floorPlanRoutes';
 import { OrderMove, canReorder, reorder } from './floorPlanOrder';
 import {
   areaInMetres,
-  areaOf,
   calibrate,
   formatArea,
   formatLength,
@@ -141,25 +139,18 @@ import {
   detectRooms,
   mergeCorners,
   moveCorner,
-  endsOf,
-  roomCentre,
   roomKey,
-  roomPath,
   snapToAngle,
   wallLength,
-  wallsOn,
 } from './floorPlanWalls';
 import {
   Opening,
   OpeningKind,
   clampOffset,
   defaultWidth,
-  doorSwing,
-  openingGeometry,
   projectOntoWall,
   wallAtPoint,
   wallCanHold,
-  wallSegments,
 } from './floorPlanOpenings';
 
 /** Steps of undo kept in memory. Fifty is far more than anyone reaches for. */
@@ -2483,13 +2474,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
     if (!plan) return;
 
     const csv = fiveSLayoutService.buildZoneLabelsCsv(plan);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `5s-zone-labels-${plan.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveFile(csv, 'text/csv;charset=utf-8', `5s-zone-labels-${fileStem(plan.name)}.csv`);
     setActionMessage(t('fiveS.ui.msgLabelsCsv'));
   };
 
@@ -2532,13 +2517,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
         : setupRow;
     });
     const csv = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${plan.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-area-register.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveFile(csv, 'text/csv;charset=utf-8', `${fileStem(plan.name)}-area-register.csv`);
     setActionMessage(t('fiveS.ui.msgAreaRegisterExported', { count: filteredZones.length }));
   };
 
@@ -2561,13 +2540,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
       ];
     });
     const csv = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${plan.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-rollout-queue.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveFile(csv, 'text/csv;charset=utf-8', `${fileStem(plan.name)}-rollout-queue.csv`);
     setActionMessage(t('fiveS.ui.msgRolloutExported', { count: rolloutQueue.length }));
   };
 
@@ -2589,13 +2562,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
       redTag.disposition,
     ]);
     const csv = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${plan.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-red-tag-register.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveFile(csv, 'text/csv;charset=utf-8', `${fileStem(plan.name)}-red-tag-register.csv`);
     setActionMessage(t('fiveS.ui.msgRedTagExported', { count: redTagRegister.length }));
   };
 
@@ -2618,26 +2585,14 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
       getRedTagCount(item.zone),
     ]);
     const csv = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${plan.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-audit-walk.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveFile(csv, 'text/csv;charset=utf-8', `${fileStem(plan.name)}-audit-walk.csv`);
     setActionMessage(t('fiveS.ui.msgAuditWalkExported', { count: auditWalkItems.length }));
   };
 
   const downloadPlanJson = () => {
     if (!plan) return;
 
-    const blob = new Blob([JSON.stringify(plan, null, 2)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${plan.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-backup.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveFile(JSON.stringify(plan, null, 2), 'application/json;charset=utf-8', `${fileStem(plan.name)}-backup.json`);
     setActionMessage(t('fiveS.ui.msgBackupExported'));
   };
 
@@ -2691,28 +2646,10 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
       that prints as a black rectangle — and the dark set exists for looking
       at a screen, not for the wall of a plant.
     */
-    if (isDarkMode) {
-      const day = canvasColours(false);
-      svg.querySelectorAll('[data-canvas-background]').forEach((element) => {
-        if (element.getAttribute('fill') === colours.paper) element.setAttribute('fill', day.paper);
-      });
-      svg.querySelectorAll('[stroke], [fill]').forEach((element) => {
-        if (element.getAttribute('stroke') === colours.ink) element.setAttribute('stroke', day.ink);
-        if (element.getAttribute('fill') === colours.ink) element.setAttribute('fill', day.ink);
-        if (element.getAttribute('stroke') === colours.grid) element.setAttribute('stroke', day.grid);
-        if (element.getAttribute('stroke') === colours.measure) element.setAttribute('stroke', day.measure);
-        if (element.getAttribute('stroke') === colours.paper) element.setAttribute('stroke', day.paper);
-      });
-    }
+    if (isDarkMode) repaintForPaper(svg, colours, canvasColours(false));
 
     const source = new XMLSerializer().serializeToString(svg);
-    const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${plan.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-floorplan.svg`;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveFile(source, 'image/svg+xml;charset=utf-8', `${fileStem(plan.name)}-floorplan.svg`);
     setActionMessage(t('fiveS.ui.msgSvgExported'));
   };
 
@@ -2743,70 +2680,31 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
       return;
     }
 
-    printWindow.document.write(`
-      <html>
-        <head>
-          <title>5S Zone Labels</title>
-          <style>
-            body { font-family: Arial, sans-serif; margin: 24px; color: #111827; }
-            .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-            .label { border: 2px solid #111827; border-radius: 8px; padding: 14px; min-height: 180px; page-break-inside: avoid; }
-            .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-            .qr { width: 96px; height: 96px; flex: none; }
-            .code { font-size: 32px; font-weight: 800; }
-            .zone { font-size: 18px; font-weight: 700; margin-top: 4px; }
-            .meta { margin-top: 8px; font-size: 13px; line-height: 1.45; }
-            .standard { margin-top: 10px; border-top: 1px solid #d1d5db; padding-top: 8px; font-size: 12px; }
-            @media print { body { margin: 12mm; } }
-          </style>
-        </head>
-        <body>
-          <h1>${escapeHtml(plan.name)}</h1>
-          <div class="grid">
-            ${labels
-              .map(
-                (label) => `
-                  <div class="label">
-                    <div class="head">
-                      <div>
-                        <div class="code">${escapeHtml(label.code)}</div>
-                        <div class="zone">${escapeHtml(label.zone)}</div>
-                      </div>
-                      ${
-                        codes.has(label.id)
-                          ? `<svg class="qr" viewBox="0 0 ${codes.get(label.id)!.size} ${
-                              codes.get(label.id)!.size
-                            }" shape-rendering="crispEdges" role="img" aria-label="${escapeHtml(label.code)}">
-                              <rect width="${codes.get(label.id)!.size}" height="${
-                                codes.get(label.id)!.size
-                              }" fill="#ffffff"/>
-                              <path d="${codes.get(label.id)!.path}" fill="#111827"/>
-                            </svg>`
-                          : ''
-                      }
-                    </div>
-                    <div class="meta"><strong>${t('fiveS.ui.labelOwner')}</strong> ${escapeHtml(label.owner)}</div>
-                    <div class="meta"><strong>${t('fiveS.ui.labelStage')}</strong> ${escapeHtml(label.stage)}${
-                      showAuditControls ? ` / <strong>${t('fiveS.ui.labelCycle')}</strong> ${escapeHtml(label.auditCycle)}` : ''
-                    }</div>
-                    ${
-                      showAuditControls
-                        ? `<div class="meta"><strong>${t('fiveS.ui.labelLastScore')}</strong> ${escapeHtml(label.lastAuditScore || '-')}</div>
-                    <div class="meta"><strong>${t('fiveS.ui.labelLastAudit')}</strong> ${escapeHtml(label.lastAuditAt || '-')}</div>`
-                        : ''
-                    }
-                    <div class="meta"><strong>${t('fiveS.ui.labelRedTags')}</strong> ${escapeHtml(label.redTags)} / <strong>${t('fiveS.ui.labelCleaned')}</strong> ${escapeHtml(label.lastCleaned || '-')}</div>
-                    <div class="meta"><strong>${t('fiveS.ui.labelContents')}</strong> ${escapeHtml(label.contents || '-')}</div>
-                    <div class="standard"><strong>${t('fiveS.ui.labelStandard')}</strong> ${escapeHtml(label.standard || '-')}</div>
-                    <div class="meta"><strong>${t('fiveS.ui.labelLabel')}</strong> ${escapeHtml(label.labelNote || '-')}</div>
-                  </div>
-                `,
-              )
-              .join('')}
-          </div>
-        </body>
-      </html>
-    `);
+    // The labels in the reader's words: the stage by name, not its number, and nobody's area as the page says it.
+    const zones = new Map(plan.zones.map((zone) => [zone.id, zone]));
+    printWindow.document.write(
+      zoneLabelSheetHtml({
+        title: plan.name,
+        labels: labels.map((label) => {
+          const zone = zones.get(label.id)!;
+          return { ...label, owner: ownerOf(zone), stage: stageOf(zone) };
+        }),
+        codes,
+        showAuditControls,
+        words: {
+          owner: t('fiveS.ui.labelOwner'),
+          stage: t('fiveS.ui.labelStage'),
+          cycle: t('fiveS.ui.labelCycle'),
+          lastScore: t('fiveS.ui.labelLastScore'),
+          lastAudit: t('fiveS.ui.labelLastAudit'),
+          redTags: t('fiveS.ui.labelRedTags'),
+          cleaned: t('fiveS.ui.labelCleaned'),
+          contents: t('fiveS.ui.labelContents'),
+          standard: t('fiveS.ui.labelStandard'),
+          label: t('fiveS.ui.labelLabel'),
+        },
+      }),
+    );
     printWindow.document.close();
     printWindow.focus();
     printWindow.print();
@@ -4027,541 +3925,57 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
               )}
 
               {/*
-                Rooms first, then walls, then everything else: a room is the
-                floor and has to sit under what stands on it.
+                The plan's structure - rooms, walls, routes, doors and windows,
+                corners and whatever is being drawn - in FloorPlanStructureLayers;
+                zones, objects and the selection are drawn over it below.
               */}
-              {rooms.map((room) => {
-                const key = roomKey(room);
-                const selected = key === selectedRoomKey;
-                const label = labelIn(room, plan.roomLabels ?? []);
-                const centre = roomCentre(room);
+              <FloorPlanStructureLayers
+                plan={plan}
+                rooms={rooms}
+                view={view}
+                tool={tool}
+                colours={colours}
+                metresPerUnit={metresPerUnit}
+                selectedRoomKey={selectedRoomKey}
+                selectedOpeningId={selectedOpeningId}
+                cornerDrag={cornerDrag}
+                drawingRoute={drawingRoute}
+                drawingWall={drawingWall}
+                onSelectRoom={(key) => {
+                  setSelectedZoneId('');
+                  setSelectedObjectId('');
+                  setSelectedOpeningId('');
+                  setSelectedRoomKey(key);
+                }}
+                onGrabOpening={(id) => {
+                  setSelectedZoneId('');
+                  setSelectedObjectId('');
+                  setSelectedOpeningId(id);
+                  beginDragHistory();
+                  setOpeningDrag(id);
+                }}
+                onGrabCorner={(id) => {
+                  setSelectedZoneId('');
+                  setSelectedObjectId('');
+                  setSelectedOpeningId('');
+                  beginDragHistory();
+                  setCornerDrag({ id, over: '' });
+                }}
+              />
 
-                return (
-                  <g key={key}>
-                    {/*
-                      The floor is clickable, which is how a room gets named:
-                      there is nowhere else to click that means "this room".
-                      It stays behind everything, so a zone or a desk standing
-                      on it is still what a click on them means.
-                    */}
-                    <path
-                      d={roomPath(room)}
-                      fill={selected ? `${colours.roomSelected}20` : colours.roomFill}
-                      stroke={selected ? colours.roomSelected : 'none'}
-                      strokeWidth={selected ? 1.5 : 0}
-                      className={tool === 'select' ? 'cursor-pointer' : 'cursor-crosshair'}
-                      data-testid={`five-s-room-${key}`}
-                      aria-label={label?.name || t('fiveS.roomUnnamed')}
-                      onPointerDown={(event) => {
-                        if (tool !== 'select') return;
-
-                        event.stopPropagation();
-                        setSelectedZoneId('');
-                        setSelectedObjectId('');
-                        setSelectedOpeningId('');
-                        setSelectedRoomKey(key);
-                      }}
-                    />
-                    <text
-                      x={label?.x ?? centre.x}
-                      y={label?.y ?? centre.y}
-                      textAnchor="middle"
-                      className="fill-gray-600 font-medium dark:fill-gray-200"
-                      style={{ fontSize: view.width * 0.02 }}
-                      pointerEvents="none"
-                    >
-                      {label?.name ?? ''}
-                    </text>
-                    <text
-                      x={label?.x ?? centre.x}
-                      y={(label?.y ?? centre.y) + view.height * (label ? 0.034 : 0)}
-                      textAnchor="middle"
-                      className="fill-gray-500 tabular-nums dark:fill-gray-400"
-                      style={{ fontSize: view.width * 0.018 }}
-                      pointerEvents="none"
-                    >
-                      {formatArea(areaInMetres(room.area, metresPerUnit))}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {(plan.walls ?? []).map((wall) => {
-                const ends = endsOf(wall, plan.corners ?? []);
-                if (!ends) return null;
-
-                return (
-                  <g key={wall.id}>
-                    {/*
-                      The pieces left standing either side of the openings, not
-                      one line with a door drawn over it: a door that does not
-                      remove wall is a picture of a door.
-                    */}
-                    {wallSegments(wall, plan.corners ?? [], plan.openings ?? []).map((segment, index) => (
-                      <line
-                        key={`${wall.id}-${index}`}
-                        x1={segment.from.x}
-                        y1={segment.from.y}
-                        x2={segment.to.x}
-                        y2={segment.to.y}
-                        stroke={colours.ink}
-                        strokeWidth={wall.thickness}
-                        strokeLinecap="butt"
-                      />
-                    ))}
-                    {/*
-                      Only while the wall tool is in hand. Every wall labelled
-                      all the time buries the plan under its own measurements.
-                    */}
-                    {(tool === 'wall' || (plan.showDimensions ?? false)) && (
-                      <text
-                        x={(ends.from.x + ends.to.x) / 2}
-                        y={(ends.from.y + ends.to.y) / 2 - view.height * 0.016}
-                        textAnchor="middle"
-                        className="fill-gray-600 tabular-nums dark:fill-gray-300"
-                        style={{ fontSize: view.width * 0.016 }}
-                        pointerEvents="none"
-                      >
-                        {formatLength(toMetres(wallLength(wall, plan.corners ?? []), metresPerUnit))}
-                      </text>
-                    )}
-                  </g>
-                );
-              })}
-
-              {/*
-                The paths people and parts take. Drawn over the walls because
-                a route that disappears behind a partition is a route nobody
-                can follow, and dashed so it reads as a movement rather than
-                as something built.
-              */}
-              {(plan.routes ?? []).map((route) => {
-                const anchor = routeLabelAnchor(route.points ?? []);
-
-                return (
-                  <g key={route.id} pointerEvents="none">
-                    <polyline
-                      points={routePoints(route.points ?? [])}
-                      fill="none"
-                      stroke={route.colour}
-                      strokeWidth={Math.max(2, view.width * 0.004)}
-                      strokeDasharray={`${view.width * 0.012} ${view.width * 0.008}`}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      opacity={0.9}
-                    />
-                    {(route.points ?? []).map((point, index) => (
-                      <circle
-                        key={`${route.id}-${index}`}
-                        cx={point.x}
-                        cy={point.y}
-                        r={Math.max(2, view.width * 0.004)}
-                        fill={route.colour}
-                      />
-                    ))}
-                    {anchor && (
-                      <text
-                        x={anchor.x}
-                        y={anchor.y - view.height * 0.012}
-                        textAnchor="middle"
-                        className="tabular-nums"
-                        fill={route.colour}
-                        style={{ fontSize: view.width * 0.016 }}
-                      >
-                        {`${route.name} · ${formatLength(routeLength(route, metresPerUnit))}`}
-                      </text>
-                    )}
-                  </g>
-                );
-              })}
-
-              {/*
-                The one being drawn, so somebody can see what they have walked
-                so far and how long it is before they commit to it.
-              */}
-              {drawingRoute.length > 0 && (
-                <g pointerEvents="none">
-                  <polyline
-                    points={routePoints(drawingRoute)}
-                    fill="none"
-                    stroke={routeColours[(plan.routes ?? []).length % routeColours.length]}
-                    strokeWidth={Math.max(2, view.width * 0.004)}
-                    strokeDasharray={`${view.width * 0.012} ${view.width * 0.008}`}
-                  />
-                  {drawingRoute.map((point, index) => (
-                    <circle
-                      key={`drawing-${index}`}
-                      cx={point.x}
-                      cy={point.y}
-                      r={Math.max(2, view.width * 0.004)}
-                      fill={routeColours[(plan.routes ?? []).length % routeColours.length]}
-                    />
-                  ))}
-                  {drawingRoute.length > 1 && (
-                    <text
-                      x={drawingRoute[drawingRoute.length - 1].x}
-                      y={drawingRoute[drawingRoute.length - 1].y - view.height * 0.016}
-                      textAnchor="middle"
-                      className="tabular-nums"
-                      fill={routeColours[(plan.routes ?? []).length % routeColours.length]}
-                      style={{ fontSize: view.width * 0.016 }}
-                    >
-                      {formatLength(routeLength({ points: drawingRoute }, metresPerUnit))}
-                    </text>
-                  )}
-                </g>
-              )}
-
-              {/*
-                Doors and windows, in the gaps their walls were cut for them.
-                A door carries the quarter circle its leaf sweeps, which is the
-                one drawing convention here that is a fact about the floor: the
-                square metre it covers is not floor anything can stand on.
-              */}
-              {(plan.openings ?? []).map((opening) => {
-                const wall = (plan.walls ?? []).find((candidate) => candidate.id === opening.wallId);
-                const geometry = wall ? openingGeometry(opening, wall, plan.corners ?? []) : null;
-                if (!wall || !geometry) return null;
-
-                const selected = opening.id === selectedOpeningId;
-                const jamb = wall.thickness;
-                const swing = opening.kind === 'window' ? null : doorSwing(opening, geometry);
-
-                return (
-                  <g key={opening.id}>
-                    {/* The reveal: the wall's depth shown at each jamb. */}
-                    <line
-                      x1={geometry.start.x}
-                      y1={geometry.start.y}
-                      x2={geometry.end.x}
-                      y2={geometry.end.y}
-                      stroke={selected ? '#2563eb' : '#94a3b8'}
-                      strokeWidth={opening.kind === 'window' ? jamb * 0.45 : 1.2}
-                      pointerEvents="none"
-                    />
-                    {opening.kind === 'window' && (
-                      <line
-                        x1={geometry.start.x}
-                        y1={geometry.start.y}
-                        x2={geometry.end.x}
-                        y2={geometry.end.y}
-                        stroke={colours.paper}
-                        strokeWidth={jamb * 0.15}
-                        pointerEvents="none"
-                      />
-                    )}
-                    {swing && (
-                      <>
-                        <line
-                          x1={swing.hinge.x}
-                          y1={swing.hinge.y}
-                          x2={swing.tip.x}
-                          y2={swing.tip.y}
-                          stroke={selected ? '#2563eb' : '#1f2937'}
-                          strokeWidth={2}
-                          pointerEvents="none"
-                        />
-                        <path
-                          d={swing.path}
-                          fill="none"
-                          stroke={selected ? '#2563eb' : '#94a3b8'}
-                          strokeWidth={1}
-                          strokeDasharray="4 3"
-                          pointerEvents="none"
-                        />
-                      </>
-                    )}
-                    {/*
-                      A hit target as wide as the wall is thick. Aiming at a
-                      one-pixel line is not a thing anybody should have to do.
-                    */}
-                    <line
-                      x1={geometry.start.x}
-                      y1={geometry.start.y}
-                      x2={geometry.end.x}
-                      y2={geometry.end.y}
-                      stroke="transparent"
-                      strokeWidth={Math.max(jamb * 1.6, 12)}
-                      className={tool === 'select' ? 'cursor-move' : 'cursor-crosshair'}
-                      aria-label={t(`fiveS.opening_${opening.kind}`)}
-                      onPointerDown={(event) => {
-                        if (tool !== 'select') return;
-
-                        event.stopPropagation();
-                        capturePointer(event);
-                        setSelectedZoneId('');
-                        setSelectedObjectId('');
-                        setSelectedOpeningId(opening.id);
-                        beginDragHistory();
-                        setOpeningDrag(opening.id);
-                      }}
-                    />
-                    {selected && (
-                      <text
-                        x={geometry.centre.x}
-                        y={geometry.centre.y - view.height * 0.016}
-                        textAnchor="middle"
-                        className="fill-blue-600 tabular-nums"
-                        style={{ fontSize: view.width * 0.016 }}
-                        pointerEvents="none"
-                      >
-                        {formatLength(toMetres(opening.width, metresPerUnit))}
-                      </text>
-                    )}
-                  </g>
-                );
-              })}
-
-              {/*
-                Corners are handles, not decoration. Dragging one moves every
-                wall that ends on it, and dropping it on another joins them —
-                which is how a room that never quite closed gets closed.
-              */}
-              {(plan.corners ?? []).map((corner) => {
-                const dragging = cornerDrag?.id === corner.id;
-                const joining = Boolean(dragging && cornerDrag?.over) || cornerDrag?.over === corner.id;
-
-                return (
-                  <g key={corner.id}>
-                    <circle
-                      cx={corner.x}
-                      cy={corner.y}
-                      r={joining ? 9 : 5}
-                      fill={joining ? colours.roomSelected : colours.ink}
-                      pointerEvents="none"
-                    />
-                    <circle
-                      cx={corner.x}
-                      cy={corner.y}
-                      r={14}
-                      fill="transparent"
-                      className={tool === 'select' ? 'cursor-move' : 'cursor-crosshair'}
-                      aria-label={t('fiveS.corner')}
-                      data-testid={`five-s-corner-${corner.id}`}
-                      onPointerDown={(event) => {
-                        if (tool !== 'select') return;
-
-                        event.stopPropagation();
-                        capturePointer(event);
-                        setSelectedZoneId('');
-                        setSelectedObjectId('');
-                        setSelectedOpeningId('');
-                        beginDragHistory();
-                        setCornerDrag({ id: corner.id, over: '' });
-                      }}
-                    />
-                    {/*
-                      While a corner is moving, the walls on it say how long
-                      they now are. Dragging blind and measuring afterwards is
-                      how a room ends up 30 mm out.
-                    */}
-                    {dragging &&
-                      wallsOn(plan.walls ?? [], corner.id).map((wall) => {
-                        const ends = endsOf(wall, plan.corners ?? []);
-                        if (!ends) return null;
-
-                        return (
-                          <text
-                            key={wall.id}
-                            x={(ends.from.x + ends.to.x) / 2}
-                            y={(ends.from.y + ends.to.y) / 2 - view.height * 0.016}
-                            textAnchor="middle"
-                            className="fill-blue-600 tabular-nums"
-                            style={{ fontSize: view.width * 0.016 }}
-                            pointerEvents="none"
-                          >
-                            {formatLength(toMetres(wallLength(wall, plan.corners ?? []), metresPerUnit))}
-                          </text>
-                        );
-                      })}
-                  </g>
-                );
-              })}
-
-              {/*
-                The wall being drawn, with its length beside it. Seeing the
-                measurement while dragging is the difference between drawing a
-                room and drawing a shape and measuring it afterwards.
-              */}
-              {drawingWall && (
-                <g pointerEvents="none">
-                  <line
-                    x1={drawingWall.from.x}
-                    y1={drawingWall.from.y}
-                    x2={drawingWall.to.x}
-                    y2={drawingWall.to.y}
-                    stroke="#2563eb"
-                    strokeWidth={10}
-                    strokeLinecap="square"
-                    opacity={0.7}
-                  />
-                  <text
-                    x={(drawingWall.from.x + drawingWall.to.x) / 2}
-                    y={(drawingWall.from.y + drawingWall.to.y) / 2 - view.height * 0.02}
-                    textAnchor="middle"
-                    className="fill-blue-700 font-semibold tabular-nums"
-                    style={{ fontSize: view.width * 0.02 }}
-                  >
-                    {formatLength(
-                      toMetres(
-                        Math.hypot(
-                          drawingWall.to.x - drawingWall.from.x,
-                          drawingWall.to.y - drawingWall.from.y,
-                        ),
-                        metresPerUnit,
-                      ),
-                    )}
-                  </text>
-                </g>
-              )}
-
-              {plan.zones.map((zone) => {
-                // Every zone in the selection is outlined; the primary one — the
-                // one the properties panel describes — is outlined solid.
-                const selected = selectedZoneIds.includes(zone.id) || zone.id === selectedZoneId;
-                const primary = zone.id === selectedZoneId;
-                const focused = filteredZoneIds.has(zone.id);
-                // In condition mode the colour carries the audit score, so it
-                // stops being decoration and starts being the reading.
-                const paint =
-                  colorMode === 'condition'
-                    ? auditBands[auditBandFor(zone.lastAuditScore)]
-                    : zone.color;
-                return (
-                  <g key={zone.id} opacity={focused ? 1 : 0.22}>
-                    <rect
-                      x={zone.x}
-                      y={zone.y}
-                      width={zone.width}
-                      height={zone.height}
-                      rx="8"
-                      fill={`${paint}24`}
-                      stroke={selected ? colours.ink : paint}
-                      strokeWidth={selected ? 3 : 2}
-                      strokeDasharray={primary ? '0' : selected ? '4 3' : '8 6'}
-                      className="cursor-move"
-                      onPointerDown={(event) => handleZonePointerDown(event, zone)}
-                      onContextMenu={(event) => openContextMenu(event, { zone })}
-                    />
-                    <circle cx={zone.x + 24} cy={zone.y + 24} r="18" fill={paint} />
-                    <text
-                      x={zone.x + 24}
-                      y={zone.y + 29}
-                      textAnchor="middle"
-                      className="fill-white text-[14px] font-semibold"
-                    >
-                      {zone.code.replace(/^\D+/, '')}
-                    </text>
-                    <text x={zone.x + 52} y={zone.y + 28} className="fill-gray-900 text-[15px] font-semibold dark:fill-gray-100">
-                      {zone.name}
-                    </text>
-                    <text x={zone.x + 52} y={zone.y + 50} className="fill-gray-600 text-[12px] dark:fill-gray-400">
-                      {zone.ownerName || t('fiveS.inspector.noOwner')}
-                    </text>
-                    {/*
-                      The size, on the area itself. A floor plan whose parts
-                      cannot say how large they are is a drawing; this is what
-                      makes a 5S score comparable across rooms and red tags
-                      per square metre a number rather than a wish.
-                    */}
-                    <text
-                      x={zone.x + zone.width - 14}
-                      y={zone.y + 26}
-                      textAnchor="end"
-                      className="fill-gray-500 text-[11px] tabular-nums"
-                    >
-                      {formatSize(zone, metresPerUnit)}
-                    </text>
-                    <text
-                      x={zone.x + zone.width - 14}
-                      y={zone.y + 42}
-                      textAnchor="end"
-                      className="fill-gray-500 text-[11px] font-medium tabular-nums"
-                    >
-                      {formatArea(areaOf(zone, metresPerUnit))}
-                    </text>
-                    <text x={zone.x + 18} y={zone.y + zone.height - 18} className="fill-gray-700 text-[12px]">
-                      {t(`fiveS.stage.${stageKeys[zone.stage]}`)}
-                      {/* The score is printed whenever it exists, so colour is
-                          never the only thing carrying the reading. */}
-                      {zone.lastAuditScore !== undefined ? ` / ${zone.lastAuditScore}%` : ''}
-                    </text>
-                    {getRedTagCount(zone) > 0 && (
-                      <g>
-                        <rect
-                          x={zone.x + zone.width - 64}
-                          y={zone.y + 12}
-                          width="52"
-                          height="24"
-                          rx="12"
-                          fill="#dc2626"
-                        />
-                        <text
-                          x={zone.x + zone.width - 38}
-                          y={zone.y + 29}
-                          textAnchor="middle"
-                          className="fill-white text-[12px] font-semibold"
-                        >
-                          RT {getRedTagCount(zone)}
-                        </text>
-                      </g>
-                    )}
-                    {/*
-                      A pin per open red tag. Position is information — which
-                      corner of the area the item is actually in — so the tags
-                      are draggable within their own zone.
-                    */}
-                    {(zone.redTags || [])
-                      .map((redTag, index) => ({ redTag, spot: pinPosition(zone, redTag, index), index }))
-                      .filter(({ redTag }) => isOpenRedTag(redTag))
-                      .map(({ redTag, spot, index }) => (
-                        <g
-                          key={redTag.id}
-                          className="cursor-grab"
-                          onPointerDown={(event) => handleRedTagPointerDown(event, zone, redTag, index)}
-                        >
-                          <title>{`${redTag.title} - ${t(`fiveS.redTagStatus.${redTagStatusKey(redTag.status)}`)}`}</title>
-                          <circle
-                            cx={spot.x}
-                            cy={spot.y}
-                            r={PIN_RADIUS}
-                            fill={auditBands.poor}
-                            stroke={colours.paper}
-                            strokeWidth="2"
-                          />
-                          <text
-                            x={spot.x}
-                            y={spot.y + 4}
-                            textAnchor="middle"
-                            className="fill-white text-[10px] font-semibold"
-                          >
-                            {index + 1}
-                          </text>
-                        </g>
-                      ))}
-                    {showAuditControls && isAuditDue(zone) && (
-                      <g>
-                        <rect
-                          x={zone.x + zone.width - 68}
-                          y={zone.y + 42}
-                          width="56"
-                          height="22"
-                          rx="11"
-                          fill="#2563eb"
-                        />
-                        <text
-                          x={zone.x + zone.width - 40}
-                          y={zone.y + 57}
-                          textAnchor="middle"
-                          className="fill-white text-[11px] font-semibold"
-                        >
-                          {t('fiveS.ui.badgeAudit')}
-                        </text>
-                      </g>
-                    )}
-                  </g>
-                );
-              })}
+              <FloorPlanZoneLayer
+                zones={plan.zones}
+                selectedZoneIds={selectedZoneIds}
+                selectedZoneId={selectedZoneId}
+                filteredZoneIds={filteredZoneIds}
+                colorMode={colorMode}
+                colours={colours}
+                metresPerUnit={metresPerUnit}
+                showAuditControls={showAuditControls}
+                onZonePointerDown={handleZonePointerDown}
+                onZoneContextMenu={(event, zone) => openContextMenu(event, { zone })}
+                onRedTagPointerDown={handleRedTagPointerDown}
+              />
               {/*
                 Drawn after the zones so it sits on top, and `pointer-events`
                 off so the band never swallows the release that ends it.

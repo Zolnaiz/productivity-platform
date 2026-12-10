@@ -329,6 +329,7 @@ const en = {
     system: 'Follow system',
   },
   common: {
+    scoreOutOf: 'Score: {{score}}/{{max}}',
     notSaved: 'Not saved',
     close: 'Close',
     cancel: 'Cancel',
@@ -2433,6 +2434,7 @@ const en = {
     saveFailed: 'Could not save the goal.',
     updateFailed: 'Could not update the goal.',
     progressSnapshot: 'Progress snapshot',
+    overall: '{{percent}}% overall',
   },
   pomodoro: {
     subtitleLong: 'Record focus sessions to measure the concentrated time worked each day.',

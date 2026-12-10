@@ -343,6 +343,7 @@ const mn: Translations<typeof en> = {
     adminSubtitle: 'Ажлын орчны удирдлага',
   },
   common: {
+    scoreOutOf: 'Оноо: {{score}}/{{max}}',
     notSaved: 'Хадгалагдсангүй',
     close: 'Хаах',
     cancel: 'Болих',
@@ -2428,6 +2429,7 @@ const mn: Translations<typeof en> = {
     saveFailed: 'Зорилго хадгалах үед алдаа гарлаа.',
     updateFailed: 'Зорилгын төлөв шинэчлэх үед алдаа гарлаа.',
     progressSnapshot: 'Явцын товч',
+    overall: 'Нийт {{percent}}%',
   },
   pomodoro: {
     subtitleLong: 'Төвлөрлийн хугацааг бүртгэж, өдөр бүр төвлөрч ажилласан цагаа хэмжинэ.',

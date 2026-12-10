@@ -50,5 +50,13 @@ export default defineConfig(({ mode }) => ({
     // each took over 6 seconds, and a different one failed on each run. That
     // said nothing about the code. 15 seconds still stops a test that hangs.
     testTimeout: 15_000,
+    // Measured, not enforced (STATUS P2-17): `npm run test:coverage` and CI print how much of the source the tests
+    // run; scripts/coverage-summary.mjs turns the json summary into CI's job summary.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/**/*.d.ts', 'src/main.tsx'],
+      reporter: ['text-summary', 'json-summary'],
+    },
   },
 }));

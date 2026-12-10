@@ -39,6 +39,7 @@ lerna-debug.log*
 
 # Coverage
 coverage/
+coverage-uc/
 *.lcov
 
 # Editor
@@ -119,8 +120,6 @@ backend/src/**/*.js.map
 # Mobile
 mobile-flutter/android/app/src/main/res/raw/*
 mobile-flutter/android/app/src/main/res/values/strings.xml
-mobile-flutter/ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png
-mobile-flutter/ios/Runner/Assets.xcassets/LaunchImage.imageset/*.png
 
 # Custom
 .aws/
