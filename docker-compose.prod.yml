@@ -95,6 +95,8 @@ services:
       # address mailed through the SMTP above. Both empty: errors are only logged.
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
       ALERT_EMAIL: ${ALERT_EMAIL:-}
+      ANDROID_APP_PACKAGE: ${ANDROID_APP_PACKAGE:-mn.bilzeno.productivity}
+      ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
       # The jobs that run without anybody pressing anything: 5S audits raised
       # at six, last month's report closed on the fifth, and the morning
       # reminder of work due and late. The reminder follows the plant's clock,

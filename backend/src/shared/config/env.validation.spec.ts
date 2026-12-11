@@ -146,4 +146,12 @@ describe('envValidationSchema', () => {
       }).error,
     ).toBeUndefined();
   });
+  it('takes Android signing fingerprints only in the form keytool prints them', () => {
+    const fingerprint = Array.from({ length: 32 }, () => 'AB').join(':');
+    expect(envValidationSchema.validate({ ANDROID_CERT_SHA256: fingerprint }).error).toBeUndefined();
+    expect(envValidationSchema.validate({ ANDROID_CERT_SHA256: `${fingerprint}, ${fingerprint}` }).error).toBeUndefined();
+    expect(envValidationSchema.validate({ ANDROID_CERT_SHA256: 'AB:CD' }).error).toBeDefined();
+    expect(envValidationSchema.validate({ ANDROID_APP_PACKAGE: 'not a package' }).error).toBeDefined();
+    expect(envValidationSchema.validate({}).value.ANDROID_APP_PACKAGE).toBe('mn.bilzeno.productivity');
+  });
 });

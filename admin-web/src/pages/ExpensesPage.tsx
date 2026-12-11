@@ -37,7 +37,10 @@ const statusClasses = {
 const ExpensesPage: React.FC = () => {
   const { t } = useTranslation();
   const saveFailed = useSaveFailure();
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  // Deciding a claim is a manager's (expenses:update), and never on one's own claim: the server refuses both
+  // (SELF_REVIEW), so the buttons are not offered where they could only fail.
+  const mayDecide = (expense: ExpenseItem) => hasPermission('expenses:update') && expense.submittedBy !== user?.id;
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [members, setMembers] = useState<TeamUser[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -241,7 +244,11 @@ const ExpensesPage: React.FC = () => {
               header: t('expenses.project'),
               render: (expense) => (expense.projectId ? projectById[expense.projectId]?.name || '-' : '-'),
             },
-            { key: 'category', header: t('expenses.category'), className: 'py-3 capitalize' },
+            {
+              key: 'category',
+              header: t('expenses.category'),
+              render: (expense) => t(`expenses.categories.${expense.category}`, { defaultValue: expense.category }),
+            },
             {
               key: 'amount',
               header: t('expenses.amount'),
@@ -262,7 +269,7 @@ const ExpensesPage: React.FC = () => {
               header: t('expenses.actions'),
               render: (expense) => (
                 <div className="flex gap-2">
-                  {expense.status !== 'approved' && (
+                  {mayDecide(expense) && expense.status !== 'approved' && (
                     <button
                       className="text-xs font-medium text-green-700"
                       onClick={() => updateStatus(expense, 'approved')}
@@ -271,7 +278,7 @@ const ExpensesPage: React.FC = () => {
                       {t('expenses.approve')}
                     </button>
                   )}
-                  {expense.status !== 'rejected' && (
+                  {mayDecide(expense) && expense.status !== 'rejected' && (
                     <button
                       className="text-xs font-medium text-red-600"
                       onClick={() => updateStatus(expense, 'rejected')}

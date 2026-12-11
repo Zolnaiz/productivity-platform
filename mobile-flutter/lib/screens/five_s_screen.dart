@@ -25,12 +25,18 @@ Future<({String planId, String zoneId})?> scanWithCamera(
 /// Tapping one walks its checklist; scanning its label opens it too.
 class FiveSScreen extends StatefulWidget {
   const FiveSScreen(
-      {super.key, this.scanLabel = scanWithCamera, this.scanRequests});
+      {super.key,
+      this.scanLabel = scanWithCamera,
+      this.scanRequests,
+      this.zoneRequests});
 
   final LabelScanner scanLabel;
 
   /// Bumped from elsewhere (the Today tab's big button) to start a scan here.
   final ValueListenable<int>? scanRequests;
+
+  /// An area to open, named by a label's link that opened the app.
+  final ValueListenable<({String planId, String zoneId})?>? zoneRequests;
   @override
   State<FiveSScreen> createState() => _FiveSScreenState();
 }
@@ -40,12 +46,17 @@ class _FiveSScreenState extends State<FiveSScreen> {
   void initState() {
     super.initState();
     widget.scanRequests?.addListener(_scan);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    widget.zoneRequests?.addListener(_openRequested);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _load();
+      _openRequested();
+    });
   }
 
   @override
   void dispose() {
     widget.scanRequests?.removeListener(_scan);
+    widget.zoneRequests?.removeListener(_openRequested);
     super.dispose();
   }
 
@@ -61,12 +72,22 @@ class _FiveSScreenState extends State<FiveSScreen> {
   /// has not heard of yet - drawn on the plan since it loaded - is looked for
   /// again once before it is called unknown.
   Future<void> _scan() async {
+    final label = await widget.scanLabel(context);
+    if (label == null || !mounted) return;
+    await _open(label);
+  }
+
+  void _openRequested() {
+    final label = widget.zoneRequests?.value;
+    if (label != null && mounted) _open(label);
+  }
+
+  /// Opens the area a label names, whether scanned here or followed as a link.
+  Future<void> _open(({String planId, String zoneId}) label) async {
     final strings = PhaseOneStrings(Localizations.localeOf(context));
     final fiveS = context.read<FiveSProvider>();
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final label = await widget.scanLabel(context);
-    if (label == null) return;
 
     (FiveSPlan, FiveSZone)? find() {
       for (final plan in fiveS.plans) {

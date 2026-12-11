@@ -568,6 +568,42 @@ describe('OperationsService organization scoping', () => {
       expect(saved).toMatchObject({ submittedBy: 'u7', organizationId: 'org-1' });
     });
 
+    it('starts an expense as submitted or draft, whatever status was sent', async () => {
+      // An expense created as "approved" counted in the month's approved total with no manager seeing it.
+      const { service, repositories } = createService();
+      repositories.expenses.create.mockImplementation((value: any) => value);
+      repositories.expenses.save.mockImplementation(async (value: any) => value);
+      const employee = { id: 'u7', role: 'user', organizationId: 'org-1' };
+
+      await expect(service.createExpense({ title: 'Gloves', status: 'approved' } as never, employee)).resolves.toMatchObject({
+        status: 'submitted',
+      });
+      await expect(service.createExpense({ title: 'Gloves', status: 'draft' } as never, employee)).resolves.toMatchObject({
+        status: 'draft',
+      });
+    });
+
+    it("lets a manager decide another person's expense but not their own", async () => {
+      const { service, repositories } = createService();
+      const manager = { id: 'm1', role: 'manager', organizationId: 'org-1' };
+      repositories.expenses.save.mockImplementation(async (value: any) => value);
+
+      repositories.expenses.findOne.mockResolvedValue({ id: 'e1', organizationId: 'org-1', status: 'submitted', submittedBy: 'u7' });
+      await expect(service.updateExpense('e1', { status: 'approved' } as never, manager)).resolves.toMatchObject({
+        status: 'approved',
+      });
+
+      repositories.expenses.findOne.mockResolvedValue({ id: 'e2', organizationId: 'org-1', status: 'submitted', submittedBy: 'm1' });
+      await expect(service.updateExpense('e2', { status: 'approved' } as never, manager)).rejects.toMatchObject({
+        response: expect.objectContaining({ errorCode: 'SELF_REVIEW' }),
+      });
+      await expect(service.updateExpense('e2', { status: 'rejected' } as never, manager)).rejects.toMatchObject({
+        response: expect.objectContaining({ errorCode: 'SELF_REVIEW' }),
+      });
+      // Correcting one's own claim is not deciding it.
+      await expect(service.updateExpense('e2', { amount: 1200 } as never, manager)).resolves.toMatchObject({ amount: 1200 });
+    });
+
     it('can take work off somebody', async () => {
       const { service, repositories } = createService();
       repositories.tasks.findOne.mockResolvedValue({ id: 't1', organizationId: 'org-1', status: 'todo', assigneeId: 'u1' });
@@ -1268,6 +1304,147 @@ describe('OperationsService organization scoping', () => {
       where: {
         organizationId: 'org-1',
       },
+    });
+  });
+
+  // GET /operations/summary: the figures across the top of the web dashboard.
+  describe('the dashboard summary', () => {
+    const fill = (repositories: ReturnType<typeof createService>['repositories']) => {
+      repositories.projects.find.mockResolvedValue([
+        { id: 'p-mine', ownerId: 'u1', progress: 10 },
+        { id: 'p-worked', ownerId: 'u2', progress: 0 },
+        { id: 'p-other', ownerId: 'u2', progress: 90 },
+      ]);
+      repositories.tasks.find.mockResolvedValue([
+        { id: 't1', projectId: 'p-worked', assigneeId: 'u1', status: 'done' },
+        { id: 't2', projectId: 'p-worked', assigneeId: 'u1', status: 'todo' },
+        { id: 't3', projectId: 'p-other', assigneeId: 'u2', status: 'done' },
+      ]);
+      // u1's second log is the clock entry's, so its hours are counted once.
+      repositories.workLogs.find.mockResolvedValue([
+        { id: 'w1', userId: 'u1', hours: 2 },
+        { id: 'w2', userId: 'u1', hours: 3 },
+        { id: 'w3', userId: 'u2', hours: 8 },
+      ]);
+      repositories.timeEntries.find.mockResolvedValue([{ userId: 'u1', hours: 3, workLogId: 'w2' }]);
+      repositories.auditRuns.find.mockResolvedValue([
+        { auditorId: 'u1', score: 80 },
+        { auditorId: 'u2', score: 41 },
+      ]);
+      repositories.assessmentResponses.find.mockResolvedValue([
+        { respondentId: 'u1', score: 70 },
+        { respondentId: 'u2', score: 90 },
+      ]);
+      repositories.expenses.find.mockResolvedValue([
+        { submittedBy: 'u1', status: 'approved', amount: '1000' },
+        { submittedBy: 'u1', status: 'submitted', amount: '5000' },
+        { submittedBy: 'u2', status: 'approved', amount: 250 },
+      ]);
+    };
+
+    it('shows an employee only their own work, and the projects they own or work on', async () => {
+      const { service, repositories } = createService();
+      fill(repositories);
+
+      const summary = await service.dashboardSummary({ id: 'u1', organizationId: 'org-1', role: 'user' } as any);
+
+      expect(summary.totals).toEqual({
+        projects: 2,
+        tasks: 2,
+        completedTasks: 1,
+        workLogs: 2,
+        totalHours: 5,
+        auditRuns: 1,
+        assessmentResponses: 1,
+        approvedExpenseTotal: 1000,
+      });
+      // p-mine has no tasks, so its typed 10% stands; p-worked is half done: (10 + 50) / 2.
+      expect(summary.kpis).toEqual({
+        taskCompletionRate: 50,
+        averageProjectProgress: 30,
+        averageAuditScore: 80,
+        averageAssessmentScore: 70,
+      });
+      expect(summary.recent.projects.map((project: { id: string }) => project.id)).toEqual(['p-mine', 'p-worked']);
+    });
+
+    it('shows a manager the whole organization, and reads it in that organization only', async () => {
+      const { service, repositories } = createService();
+      fill(repositories);
+
+      const summary = await service.dashboardSummary({ id: 'u9', organizationId: 'org-1', role: 'manager' } as any);
+
+      expect(summary.totals).toMatchObject({ projects: 3, tasks: 3, completedTasks: 2, totalHours: 13, approvedExpenseTotal: 1250 });
+      // (10 + 50 + 100) / 3, (80 + 41) / 2 and (70 + 90) / 2, rounded.
+      expect(summary.kpis).toEqual({
+        taskCompletionRate: 67,
+        averageProjectProgress: 53,
+        averageAuditScore: 61,
+        averageAssessmentScore: 80,
+      });
+      expect(repositories.expenses.find).toHaveBeenCalledWith({ where: { organizationId: 'org-1' } });
+    });
+
+    it('answers nothing recorded with zeros, not a division by zero', async () => {
+      const { service, repositories } = createService();
+      Object.values(repositories).forEach((repository) => (repository as any).find?.mockResolvedValue([]));
+
+      const summary = await service.dashboardSummary({ id: 'u1', organizationId: 'org-1', role: 'admin' } as any);
+
+      expect(summary.kpis).toEqual({
+        taskCompletionRate: 0,
+        averageProjectProgress: 0,
+        averageAuditScore: 0,
+        averageAssessmentScore: 0,
+      });
+      expect(summary.totals.totalHours).toBe(0);
+    });
+  });
+
+  describe('assessments', () => {
+    it('keeps templates and answers in the caller’s organization, newest first', async () => {
+      const { service, repositories } = createService();
+      repositories.assessmentTemplates.find.mockResolvedValue([]);
+      repositories.assessmentResponses.find.mockResolvedValue([]);
+      const user = { id: 'u1', organizationId: 'org-1' };
+
+      await service.findAssessmentTemplates(user);
+      await service.findAssessmentResponses(user);
+
+      expect(repositories.assessmentTemplates.find).toHaveBeenCalledWith({
+        where: { organizationId: 'org-1' },
+        order: { createdAt: 'DESC' },
+      });
+      expect(repositories.assessmentResponses.find).toHaveBeenCalledWith({
+        where: { organizationId: 'org-1' },
+        order: { submittedAt: 'DESC', createdAt: 'DESC' },
+      });
+    });
+
+    it('files a new template and answer under the caller, whatever organization the payload names', async () => {
+      const { service } = createService();
+      const user = { id: 'u1', organizationId: 'org-1' };
+
+      const template = await service.createAssessmentTemplate({ title: 'Onboarding', organizationId: 'org-2' } as any, user);
+      const response = await service.createAssessmentResponse({ templateId: 'a1', organizationId: 'org-2' } as any, user);
+
+      expect(template).toMatchObject({ organizationId: 'org-1', questions: [] });
+      expect(response).toMatchObject({ organizationId: 'org-1', respondentId: 'u1', answers: [] });
+      expect(response.submittedAt).toBeInstanceOf(Date);
+    });
+
+    it('edits a template or answer only inside the caller’s organization, and never moves it out', async () => {
+      const { service, repositories } = createService();
+      const user = { id: 'u1', organizationId: 'org-1' };
+      repositories.assessmentTemplates.findOne.mockResolvedValue({ id: 'a1', organizationId: 'org-1', title: 'Old' });
+      repositories.assessmentResponses.findOne.mockResolvedValue(null);
+
+      const template = await service.updateAssessmentTemplate('a1', { title: 'New', organizationId: 'org-2' } as any, user);
+
+      expect(template).toMatchObject({ title: 'New', organizationId: 'org-1' });
+      expect(repositories.assessmentTemplates.findOne).toHaveBeenCalledWith({ where: { id: 'a1', organizationId: 'org-1' } });
+      await expect(service.updateAssessmentResponse('r1', { score: 100 } as any, user)).rejects.toThrow();
+      expect(repositories.assessmentResponses.save).not.toHaveBeenCalled();
     });
   });
 });

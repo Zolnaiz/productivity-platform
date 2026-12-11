@@ -789,7 +789,7 @@ const MonthlyReportPage: React.FC = () => {
             </div>
             {dailyGoals.length > 0 && (
               <p className="mt-3 text-sm text-gray-500">
-                {completedDailyGoals.length}/{dailyGoals.length} daily goals completed in this period.
+                {t('monthlyReport.dailyGoalsCompleted', { done: completedDailyGoals.length, total: dailyGoals.length })}
               </p>
             )}
           </Card>

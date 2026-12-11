@@ -26,7 +26,19 @@
 
   A quick tunnel gets a new address every time it starts. The phone app does
   not need rebuilding for that: on its sign-in screen, Server > Change takes the
-  new address. A fixed address needs a named tunnel on a Cloudflare account.
+  new address.
+
+  A fixed address (STATUS P0-4) is a named tunnel on a Cloudflare account. Make
+  it in the Cloudflare dashboard (Zero Trust > Networks > Tunnels), give it a
+  public hostname that points at http://localhost:3101, save the token it shows
+  to a file outside the repository, and set two lines in .env.production:
+    PUBLIC_URL=https://<the public hostname>
+    TUNNEL_TOKEN_FILE=<full path of the token file>
+  With both set, step 3 runs that tunnel instead of a quick one and step 4 uses
+  PUBLIC_URL rather than reading an address from the log; everything else is
+  the same, and the address no longer changes between runs. The token is read
+  by cloudflared from its file, so it never appears on a command line, in a
+  log, or in this repository.
 
   Every run writes the address it ends with to public-url.txt at the top of
   the repository (ignored by git).
@@ -71,6 +83,24 @@ $dockerDesktop = 'C:\Program Files\Docker\Docker\Docker Desktop.exe'
 $tunnelLog = Join-Path $env:TEMP 'productivity-tunnel.log'
 $runLog = Join-Path $env:TEMP 'productivity-start-public.log'
 $urlFile = Join-Path $root 'public-url.txt'
+
+# One value from .env.production, or '' when the line is missing or empty.
+# Quotes around the value are dropped, as compose drops them.
+function Get-EnvValue([string]$name) {
+  if (-not (Test-Path $envFile)) { return '' }
+  $line = Get-Content -Encoding UTF8 $envFile | Where-Object { $_ -match "^$name=" } | Select-Object -First 1
+  if (-not $line) { return '' }
+  return ($line.Substring($name.Length + 1).Trim()).Trim('"', "'")
+}
+
+# Named tunnel (see the description): both set, or it is a quick tunnel.
+$fixedUrl = (Get-EnvValue 'PUBLIC_URL').TrimEnd('/')
+$tokenFile = Get-EnvValue 'TUNNEL_TOKEN_FILE'
+$named = [bool]($fixedUrl -and $tokenFile)
+if (($fixedUrl -or $tokenFile) -and -not $named) {
+  throw 'PUBLIC_URL and TUNNEL_TOKEN_FILE in .env.production go together: set both for a named tunnel, or neither for a quick one.'
+}
+if ($named -and -not (Test-Path $tokenFile)) { throw "TUNNEL_TOKEN_FILE names a file that is not there: $tokenFile" }
 
 # A message box, for the unwatched run: the address is the one thing the
 # person needs from it, and nothing else would tell them. It closes itself
@@ -122,11 +152,14 @@ function Start-Detached([string]$commandLine) {
   if ($started.ReturnValue -ne 0) { throw "Could not start: $commandLine (Win32_Process.Create returned $($started.ReturnValue))." }
 }
 
-# The quick tunnels to this stack that are running: other cloudflared
-# processes are never touched.
+# The tunnels to this stack that are running, quick or named: other
+# cloudflared processes are never touched.
 function Get-StackTunnel {
   Get-CimInstance Win32_Process -Filter "Name = 'cloudflared.exe'" |
-    Where-Object { $_.CommandLine -like '*--url http://localhost:3101*' }
+    Where-Object {
+      $_.CommandLine -like '*--url http://localhost:3101*' -or
+      ($tokenFile -and $_.CommandLine -like "*--token-file*$tokenFile*")
+    }
 }
 
 # -Hold: stays while the tunnel at $address runs and answers. Returns when it
@@ -175,6 +208,8 @@ if ($LASTEXITCODE -ne 0) { throw 'docker compose up failed.' }
 
 Step '3. Tunnel'
 $current = if (Test-Path $urlFile) { (Get-Content $urlFile -Raw).Trim() } else { '' }
+# A named tunnel's address is the one in PUBLIC_URL, whatever the last run wrote.
+if ($named) { $current = $fixedUrl }
 if (-not $NewTunnel -and $current -and (Test-PublicAddress $current)) {
   Write-Host "Already public at $current; the tunnel is left as it is."
   # A tunnel started by hand still answers: this run takes it over, so the
@@ -185,8 +220,13 @@ if (-not $NewTunnel -and $current -and (Test-PublicAddress $current)) {
 }
 Get-StackTunnel | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Remove-Item $tunnelLog, "$tunnelLog.out" -ErrorAction SilentlyContinue
-# cloudflared logs to stderr, where the address appears once it has one.
-$tunnelArguments = 'tunnel --no-autoupdate --protocol http2 --url http://localhost:3101'
+# cloudflared logs to stderr, where a quick tunnel's address appears once it
+# has one. A named tunnel's route to localhost:3101 is set in the dashboard.
+$tunnelArguments = if ($named) {
+  "tunnel --no-autoupdate --protocol http2 run --token-file `"$tokenFile`""
+} else {
+  'tunnel --no-autoupdate --protocol http2 --url http://localhost:3101'
+}
 if ($Hold) {
   # Held by this run, as its own child: it lives exactly as long as the run
   # holds it. Started detached from the scheduled task instead, it was stopped
@@ -200,12 +240,12 @@ if ($Hold) {
 }
 
 Step '4. Public address'
-$url = Wait-Until {
+$url = if ($named) { $fixedUrl } else { Wait-Until {
   if (Test-Path $tunnelLog) {
     $found = Select-String -Path $tunnelLog -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' | Select-Object -First 1
     if ($found) { $found.Matches[0].Value }
   }
-} 90 'the tunnel address'
+} 90 'the tunnel address' }
 Write-Host $url
 
 Step '5. .env.production'

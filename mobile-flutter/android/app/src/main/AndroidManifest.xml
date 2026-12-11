@@ -51,6 +51,16 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="productivity" />
             </intent-filter>
+
+            <!-- Android App Links: a 5S label's QR code (https://<site>/zone/<plan>/<zone>)
+                 opens the area in this app. The host comes from the build (build.gradle,
+                 appLinksHost); autoVerify has Android check the site's assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${appLinksHost}" android:pathPrefix="/zone/" />
+            </intent-filter>
         </activity>
 
         <provider

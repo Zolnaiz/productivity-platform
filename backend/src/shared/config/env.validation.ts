@@ -129,6 +129,16 @@ export const envValidationSchema = Joi.object({
   // Discord, Mattermost) and/or an address mailed through SMTP. Both empty: alerts are only logged.
   ALERT_WEBHOOK_URL: Joi.string().uri({ scheme: ['https', 'http'] }).allow('').default(''),
   ALERT_EMAIL: Joi.string().email().allow('').default(''),
+  // Android App Links (app.controller.ts assetlinks): the app a zone label's https link may open, and the SHA-256
+  // fingerprints of the certificates its releases are signed with, comma-separated, as `keytool -list` prints them.
+  // No fingerprint: the file lists no app, and a label opens in the browser as before.
+  ANDROID_APP_PACKAGE: Joi.string()
+    .pattern(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/i)
+    .default('mn.bilzeno.productivity'),
+  ANDROID_CERT_SHA256: Joi.string()
+    .pattern(/^\s*[0-9A-F]{2}(:[0-9A-F]{2}){31}\s*(,\s*[0-9A-F]{2}(:[0-9A-F]{2}){31}\s*)*$/i)
+    .allow('')
+    .default(''),
   ALLOW_PUBLIC_OPERATIONS: Joi.boolean()
     .truthy('true')
     .falsy('false')

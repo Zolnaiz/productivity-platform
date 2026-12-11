@@ -184,9 +184,11 @@ const demoKey = 'productivity-demo-org';
 const demoId = () => `demo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 const seedDemo = (memberIds: string[]): DemoOrg => {
+  // Members are seated round the departments in this order (below), so the first member sits in IT and the second
+  // in Office: each manages the department they sit in, as a manager on the map does.
   const departments = [
-    { id: 'dd-it', name: 'IT', branchId: 'db-hq', managerId: memberIds[1] ?? null },
-    { id: 'dd-office', name: 'Office', branchId: 'db-hq', managerId: memberIds[0] ?? null },
+    { id: 'dd-it', name: 'IT', branchId: 'db-hq', managerId: memberIds[0] ?? null },
+    { id: 'dd-office', name: 'Office', branchId: 'db-hq', managerId: memberIds[1] ?? null },
     { id: 'dd-market', name: 'Marketing', branchId: 'db-hq', managerId: null },
     { id: 'dd-plant', name: 'Production', branchId: 'db-plant', managerId: null },
   ];

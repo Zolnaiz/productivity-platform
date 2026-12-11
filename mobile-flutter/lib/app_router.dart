@@ -7,6 +7,7 @@ import 'providers/auth_provider.dart';
 import 'screens/login_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/home_screen.dart';
+import 'services/zone_links.dart';
 
 class AppRouter {
   static GoRouter createRouter(AuthProvider? authProvider) {
@@ -35,6 +36,18 @@ class AppRouter {
         // own screen so a refusal is said there.
         final isRestoring = authProvider?.isRestoring ?? true;
         final isLoggedIn = authProvider?.isAuthenticated ?? false;
+
+        // A zone label's link (Android App Links): kept for the 5S tab, which
+        // opens it once somebody is signed in; meanwhile the app goes where it
+        // would have gone anyway.
+        final zone = state.uri.pathSegments.firstOrNull == 'zone'
+            ? zoneFromLabel(state.uri.toString())
+            : null;
+        if (zone != null) {
+          pendingZoneLink.value = zone;
+          if (isRestoring) return '/';
+          return isLoggedIn ? '/dashboard' : '/login';
+        }
 
         if (isRestoring) {
           return location == '/' ? null : '/';

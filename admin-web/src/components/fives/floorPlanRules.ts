@@ -107,53 +107,23 @@ export const pinPosition = (zone: FiveSZone, redTag: FiveSRedTag, index: number)
     ? { x: redTag.x, y: redTag.y }
     : nextPinSpot(zone, index);
 
-export const getAuditWalkStatus = (zone: FiveSZone, today = formatLocalDate()) => {
+/**
+ * Where an area stands on the audit walk: its status, the date it is due and how many days away that is.
+ *
+ * Words are left to the screen (fiveS.walk.<status> in the locale files), so this returns no text. An area never
+ * audited has no cycle to count from and is the one most worth walking, so it is due today, dated today.
+ */
+export const getAuditWalkStatus = (
+  zone: FiveSZone,
+  today = formatLocalDate(),
+): { status: AuditWalkStatus; dueDate: string; daysUntil: number } => {
   const dueDate = getAuditDueDate(zone);
-
-  if (!dueDate) {
-    return {
-      status: 'due_today' as AuditWalkStatus,
-      dueDate: 'Now',
-      label: 'Due now',
-      daysUntil: 0,
-    };
-  }
+  if (!dueDate) return { status: 'due_today', dueDate: today, daysUntil: 0 };
 
   const daysUntil = getDaysUntilDate(dueDate, today);
-
-  if (daysUntil < 0) {
-    return {
-      status: 'overdue' as AuditWalkStatus,
-      dueDate,
-      label: `${Math.abs(daysUntil)} day(s) overdue`,
-      daysUntil,
-    };
-  }
-
-  if (daysUntil === 0) {
-    return {
-      status: 'due_today' as AuditWalkStatus,
-      dueDate,
-      label: 'Due today',
-      daysUntil,
-    };
-  }
-
-  if (daysUntil <= 7) {
-    return {
-      status: 'upcoming' as AuditWalkStatus,
-      dueDate,
-      label: `Due in ${daysUntil} day(s)`,
-      daysUntil,
-    };
-  }
-
-  return {
-    status: 'scheduled' as AuditWalkStatus,
-    dueDate,
-    label: `Scheduled in ${daysUntil} day(s)`,
-    daysUntil,
-  };
+  const status: AuditWalkStatus =
+    daysUntil < 0 ? 'overdue' : daysUntil === 0 ? 'due_today' : daysUntil <= 7 ? 'upcoming' : 'scheduled';
+  return { status, dueDate, daysUntil };
 };
 
 /**
@@ -336,7 +306,7 @@ export const getDateFromToday = (days: number) => {
   return formatLocalDate(date);
 };
 
-export const getZoneTaskPriority = (zone: FiveSZone, gaps: ZoneAction[], includeAudit = true) =>
+export const getZoneTaskPriority = (zone: FiveSZone, gaps: ZoneAction[], includeAudit = true): 'high' | 'medium' =>
   getRedTagCount(zone) > 0 ||
   (includeAudit && (Number(zone.lastAuditScore || 100) < 85 || isAuditDue(zone))) ||
   gaps.length > 2

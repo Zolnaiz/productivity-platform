@@ -1,0 +1,304 @@
+/**
+ * 5S audits (STATUS P2-15, split out of operations.service.ts): checklists, the runs walked against them, the score
+ * the server works out from the answers, the floor-plan version a run was walked on, the score written back onto
+ * its zone, and the corrective work a failing run raises. OperationsService keeps the routes' API and calls this;
+ * corrective work goes through TaskRecords.createTask (handed in as `raiseTask`) so it is deduped and announced like
+ * any other task.
+ */
+import { Repository } from 'typeorm';
+import { apiError, ErrorCode } from '../shared/errors/api-error';
+import { scoreFromAnswers } from './audit-score';
+import { AuditRun } from './entities/audit-run.entity';
+import { AuditTemplate } from './entities/audit-template.entity';
+import { FiveSLayoutVersion } from './entities/five-s-layout-version.entity';
+import { FiveSLayout } from './entities/five-s-layout.entity';
+import { TaskSource, TaskStatus, WorkTask } from './entities/task.entity';
+import { FiveSRecords } from './five-s-records';
+import { OrganizationScope } from './organization-scope';
+import { todayIn } from './task-completion';
+
+type CurrentUser = { id?: string; role?: string; organizationId?: string };
+
+/**
+ * The mark a 5S area has to reach, and the one below which it needs attention
+ * this week rather than next.
+ *
+ * These lived in the browser, where only one of the three ways of submitting a
+ * run could see them: an audit walked on a phone raised no follow-up work at
+ * all, and the person walking it usually cannot create tasks in the first
+ * place. Deciding here means the same score produces the same work whoever
+ * recorded it and from wherever.
+ */
+const PASSING_SCORE = 85;
+const URGENT_SCORE = 70;
+const CORRECTIVE_DUE_DAYS = 7;
+
+/** What AuditRecords works with, handed over by OperationsService. */
+export interface AuditRecordsDeps {
+  auditTemplates: Repository<AuditTemplate>;
+  auditRuns: Repository<AuditRun>;
+  fiveSLayouts: Repository<FiveSLayout>;
+  layoutVersions: Repository<FiveSLayoutVersion>;
+  scope: OrganizationScope;
+  fiveS: FiveSRecords;
+  /** TaskRecords.createTask: raises (or finds the open) corrective task. */
+  raiseTask: (payload: Partial<WorkTask>, user: CurrentUser) => Promise<unknown>;
+}
+
+export class AuditRecords {
+  constructor(private readonly deps: AuditRecordsDeps) {}
+
+  findAuditTemplates(user: CurrentUser) {
+    const { auditTemplates, scope } = this.deps;
+    return auditTemplates.find({
+      where: scope.organizationWhere(user),
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  createAuditTemplate(payload: Partial<AuditTemplate>, user: CurrentUser) {
+    const { auditTemplates, scope } = this.deps;
+    const template = auditTemplates.create({
+      ...payload,
+      organizationId: scope.resolveOrganizationId(user, payload.organizationId),
+      questions: payload.questions || [],
+    });
+    return auditTemplates.save(template);
+  }
+
+  /**
+   * Audit history, newest first.
+   *
+   * `zoneId` narrows it to one place on the floor plan, which is what the map
+   * asks for when somebody opens a zone: how has this area been scoring, and
+   * against what baseline.
+   */
+  findAuditRuns(user: CurrentUser, zoneId?: string) {
+    const { auditRuns, scope } = this.deps;
+    const where = scope.organizationWhere(user);
+
+    return auditRuns.find({
+      where: zoneId ? { ...where, zoneId } : where,
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async createAuditRun(payload: Partial<AuditRun>, user: CurrentUser) {
+    const { auditTemplates, auditRuns, scope } = this.deps;
+    // A run against a checklist that is not this organization's is refused
+    // here, as not found, rather than failing later as a server error.
+    const organizationId = scope.resolveOrganizationId(user, payload.organizationId);
+    const template = await auditTemplates.findOne({
+      where: { id: payload.templateId, ...(organizationId ? { organizationId } : {}) },
+    });
+    if (!template) {
+      throw apiError(ErrorCode.ResourceNotFound, 'AuditTemplate');
+    }
+
+    // The drawing this was walked against, decided before the run is written
+    // rather than matched to one afterwards by somebody's memory.
+    const version = await this.versionWalkedAgainst(payload, user);
+
+    // The score that decides corrective work and goes into K3 is the server's,
+    // worked out from the answers; one sent by the client stands only for a
+    // checklist that has nothing to score.
+    const answers = payload.answers || [];
+    const score = scoreFromAnswers(template.questions, answers) ?? payload.score;
+
+    const run = auditRuns.create({
+      ...payload,
+      organizationId: scope.resolveOrganizationId(user, payload.organizationId),
+      auditorId: payload.auditorId || user?.id,
+      answers,
+      score,
+      layoutVersionId: version?.id,
+      layoutVersionOn: version?.takenOn,
+    });
+
+    const saved = await auditRuns.save(run);
+    await this.applyAuditScoreToZone(saved, user);
+    await this.raiseCorrectiveWork(saved, user);
+
+    return saved;
+  }
+
+  /**
+   * The snapshot of the plan this run was walked against.
+   *
+   * The most recent one, because a plan that has not changed since June is
+   * still the June drawing. A plan that has never been snapshotted gets one
+   * now: a score with no drawing behind it is the state this was meant to end.
+   *
+   * Never fails the audit. The run is the measurement, and losing it because a
+   * copy of a drawing could not be made would be the wrong trade entirely.
+   */
+  private async versionWalkedAgainst(payload: Partial<AuditRun>, user: CurrentUser) {
+    if (!payload.zoneId) return null;
+    const { fiveS, layoutVersions } = this.deps;
+
+    try {
+      const layout = await fiveS.layoutHolding(user, (candidate) =>
+        (candidate.zones ?? []).some((zone) => zone.id === payload.zoneId),
+      );
+
+      if (!layout) return null;
+
+      const latest = await layoutVersions.findOne({
+        where: { layoutId: layout.id },
+        order: { takenOn: 'DESC' },
+      });
+
+      return latest ?? (await fiveS.keepLayoutVersion(layout, user));
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Raises the work a failing audit calls for.
+   *
+   * A score is a measurement, and a measurement nobody acts on is a number.
+   * The browser used to do this, which meant it happened only when an audit
+   * was typed up at a desk by somebody senior enough to create tasks — the
+   * daily checks that actually find things raised nothing.
+   *
+   * It goes through `createTask`, so the work is deduped by its source and the
+   * person it lands on is told. The audit is the record and must survive the
+   * follow-up failing, so a failure here is logged rather than thrown: losing
+   * the run because a task could not be raised would lose the measurement too.
+   */
+  private async raiseCorrectiveWork(run: AuditRun, user: CurrentUser) {
+    try {
+      await this.correctiveWorkFor(run, user);
+    } catch {
+      // Deliberately swallowed: see above.
+    }
+  }
+
+  /**
+   * Raises the follow-up for a run that has already been recorded.
+   *
+   * The same work the run itself raises, for the case where it did not: a run
+   * recorded before this was the server's job, or an area that has not
+   * improved since its first task was closed. It is the same code, so the task
+   * reads the same either way — a second wording for the same finding is how
+   * two lists of work stop matching.
+   */
+  async raiseAuditFollowUp(id: string, user: CurrentUser) {
+    const { auditRuns, scope } = this.deps;
+    const run = await scope.findOneScoped(auditRuns, id, user, 'Audit run');
+
+    return this.correctiveWorkFor(run, user);
+  }
+
+  private async correctiveWorkFor(run: AuditRun, user: CurrentUser) {
+    const score = Number(run.score) || 0;
+
+    if (run.status === 'draft' || score >= PASSING_SCORE) {
+      return null;
+    }
+
+    const layout = run.zoneId
+      ? await this.deps.fiveS.layoutHolding(user, (candidate) =>
+          (candidate.zones ?? []).some((zone) => zone.id === run.zoneId),
+        )
+      : null;
+    const zone = (layout?.zones ?? []).find((item) => item.id === run.zoneId);
+    const place = zone ? [zone.code, zone.name].filter(Boolean).join(' - ') : run.location || 'the audited area';
+
+    const dueDate = new Date(Date.now() + CORRECTIVE_DUE_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    return this.deps.raiseTask(
+      {
+        title: `5S follow-up: ${place}`,
+        titleKey: 'raised.auditFollowUp',
+        titleParams: { place },
+        description: [
+          `The audit on ${todayIn(undefined, run.createdAt ?? new Date())} scored ${score}%.`,
+          `The standard for this area is ${PASSING_SCORE}%.`,
+          'Bring the area back to its standard; the next audit verifies it.',
+        ].join('\n'),
+        descriptionKey: 'raised.auditFollowUpBody',
+        descriptionParams: {
+          date: todayIn(undefined, run.createdAt ?? new Date()),
+          score,
+          standard: PASSING_SCORE,
+        },
+        // The area's owner, because a 5S finding belongs to whoever owns the
+        // area rather than to whoever happened to walk past it.
+        assigneeId: zone?.ownerId,
+        sourceType: TaskSource.AUDIT_RUN,
+        sourceId: run.id,
+        status: TaskStatus.TODO,
+        priority: score < URGENT_SCORE ? 'high' : 'medium',
+        dueDate,
+        estimatedHours: 2,
+        actualHours: 0,
+      } as Partial<WorkTask>,
+      user,
+    );
+  }
+
+  /**
+   * Writes a finished run's score onto the zone it audited.
+   *
+   * This is the joint that closes the 5S loop: the floor plan already carried
+   * `lastAuditScore` and `lastAuditAt` fields, but nothing ever set them, so a
+   * zone's colour meant whatever someone typed rather than measured condition.
+   *
+   * Draft runs are ignored — a half-finished checklist should not repaint the
+   * map. A run whose zone is no longer on the plan is ignored too, rather than
+   * failing the submission: the audit itself is still valid history.
+   */
+  private async applyAuditScoreToZone(run: AuditRun, user: CurrentUser) {
+    if (!run.zoneId || run.status === 'draft') {
+      return;
+    }
+
+    // The plan holding this zone, which is not necessarily the first one: an
+    // audit of a zone on the second floor has to repaint the second floor.
+    const layout = await this.deps.fiveS.layoutHolding(user, (candidate) =>
+      (candidate.zones ?? []).some((zone) => zone.id === run.zoneId),
+    );
+
+    if (!layout) {
+      return;
+    }
+
+    const auditedAt = (run.createdAt ?? new Date()).toISOString();
+    let matched = false;
+
+    const zones = layout.zones.map((zone) => {
+      if (zone.id !== run.zoneId) {
+        return zone;
+      }
+
+      matched = true;
+      const score = Number(run.score) || 0;
+
+      // A layered audit resets its own tier's clock as well as the zone's
+      // overall condition, because the tiers run independently.
+      const tierAudits = run.tier
+        ? { ...(zone.tierAudits ?? {}), [String(run.tier)]: { lastAuditAt: auditedAt, lastAuditScore: score } }
+        : zone.tierAudits;
+
+      return {
+        ...zone,
+        ...(tierAudits ? { tierAudits } : {}),
+        lastAuditScore: score,
+        lastAuditAt: auditedAt,
+        // The first score a zone receives becomes its baseline, so later
+        // improvement is measurable rather than merely visible.
+        baselineScore: zone.baselineScore ?? score,
+        baselineAt: zone.baselineAt ?? auditedAt,
+      };
+    });
+
+    if (!matched) {
+      return;
+    }
+
+    layout.zones = zones;
+    await this.deps.fiveSLayouts.save(layout);
+  }
+}

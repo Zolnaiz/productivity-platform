@@ -404,16 +404,19 @@ async function seed() {
       INSERT INTO expenses (
         id, title, organization_id, project_id, category, amount, status, expense_date, submitted_by, note
       ) VALUES
-        ($1, 'Dashboard reporting tools', $2, $3, 'software', 450000, 'approved', '2026-06-10', 'Demo Owner', 'Reporting and export preparation.')
+        ($1, 'Dashboard reporting tools', $2, $3, 'software', 450000, 'approved', '2026-06-10', $4, 'Reporting and export preparation.')
       ON CONFLICT (id) DO UPDATE SET
         organization_id = EXCLUDED.organization_id,
+        -- The owner's id, as the server records it: the monthly report finds a person's expenses by id, and the
+        -- words "Demo Owner" written here before matched nobody.
+        submitted_by = EXCLUDED.submitted_by,
         project_id = EXCLUDED.project_id,
         amount = EXCLUDED.amount,
         status = EXCLUDED.status,
         note = EXCLUDED.note,
         "updatedAt" = now()
     `,
-    [expenseOne, organizationId, projectOne],
+    [expenseOne, organizationId, projectOne, ownerId],
   );
 
   /*

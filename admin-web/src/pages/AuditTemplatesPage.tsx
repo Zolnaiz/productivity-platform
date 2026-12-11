@@ -13,16 +13,17 @@ import { AuditAnswers, answersForRun, scoreAnswers } from '../components/fives/a
 import { useSaveFailure } from '../hooks/useSaveFailure';
 import FiveSTemplateLibrary from '../components/fives/FiveSTemplateLibrary';
 import { useAuth } from '../contexts/AuthContext';
+import { AUDIT_PASSING_SCORE } from '../components/charts/palette';
 
 /**
- * The mark an area has to reach. 85 is the common 5S pass mark.
+ * The mark an area has to reach: the one 5S pass mark the charts and the map use too.
  *
- * Only the wording on this screen depends on it now: what a failing score
- * actually causes — the corrective task, its urgency and its due date — is
- * decided in `backend/src/operations/operations.service.ts`, so every way of
- * submitting a run produces the same work.
+ * Only the wording on this screen depends on it: what a failing score actually
+ * causes — the corrective task, its urgency and its due date — is decided in
+ * `backend/src/operations/audit-records.ts`, so every way of submitting a run
+ * produces the same work.
  */
-const PASSING_SCORE = 85;
+const PASSING_SCORE = AUDIT_PASSING_SCORE;
 
 const AuditTemplatesPage: React.FC = () => {
   const { t } = useTranslation();
@@ -120,7 +121,13 @@ const AuditTemplatesPage: React.FC = () => {
    * the task, which is why nothing about its wording is decided here.
    */
   const raiseFollowUp = async (run: AuditRun) => {
-    await operationsService.raiseAuditFollowUp(run.id);
+    try {
+      await operationsService.raiseAuditFollowUp(run.id);
+    } catch (error) {
+      // Said, not left as a rejected promise nobody hears and a message that it worked.
+      saveFailed(error);
+      return;
+    }
     setActionMessage(
       t('auditTemplates.correctiveCreated', {
         place: run.location || t('auditTemplates.noZone'),
@@ -296,7 +303,7 @@ const AuditTemplatesPage: React.FC = () => {
                         }
                       />
                       <div className="mt-1 text-xs text-gray-500">
-                        Score: {answers[question.id] || 0}/{question.maxScore || 5}
+                        {t('common.scoreOutOf', { score: answers[question.id] || 0, max: question.maxScore || 5 })}
                       </div>
                     </div>
                   )}
