@@ -51,7 +51,9 @@ android {
         // Android checks https://<host>/.well-known/assetlinks.json, which the
         // server writes from ANDROID_CERT_SHA256. Unset: a host that exists
         // nowhere, so labels open in the browser as before.
-        manifestPlaceholders = [appLinksHost: project.findProperty('appLinksHost') ?: 'app-links.invalid']
+        // Added to, not assigned: the Flutter plugin has already put
+        // applicationName here, and the manifest needs it.
+        manifestPlaceholders += [appLinksHost: project.findProperty('appLinksHost') ?: 'app-links.invalid']
     }
 
     signingConfigs {
