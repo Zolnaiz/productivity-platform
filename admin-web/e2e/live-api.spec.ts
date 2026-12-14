@@ -411,16 +411,16 @@ test('a red tag raised on a zone page is still there after a reload', async ({ p
 });
 
 test('an idea put in and taken up is still taken up after a reload, with its task', async ({ page }) => {
+  // Nobody takes up their own idea (the server refuses it as SELF_REVIEW and
+  // the page offers no button), so the seed's operator puts it in and the
+  // owner, signed in here, takes it up - as a team uses it.
+  const title = `Live check idea ${Date.now()}`;
+  const operator = await apiHeaders(page, process.env.E2E_OPERATOR_EMAIL || 'operator@example.com', password);
+  const created = await page.request.post(`${apiUrl}/ideas`, { headers: operator, data: { title, area: 'Live check' } });
+  expect(created.status()).toBe(201);
+
   await signIn(page);
   await page.goto('/ideas');
-
-  const title = `Live check idea ${Date.now()}`;
-  await page.getByLabel('The idea').fill(title);
-  const created = page.waitForResponse(
-    (response) => new URL(response.url()).pathname.endsWith('/ideas') && response.request().method() === 'POST',
-  );
-  await page.getByRole('button', { name: 'Send the idea' }).click();
-  expect((await created).status()).toBe(201);
 
   const card = page.getByTestId('idea').filter({ hasText: title });
   await card.getByRole('button', { name: 'Take it up' }).click();
