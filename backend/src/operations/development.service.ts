@@ -40,6 +40,7 @@ import { PositionRequirement } from './entities/skill.entity';
 import { TaskStatus, WorkTask } from './entities/task.entity';
 import { WorkLog } from './entities/work-log.entity';
 import { periodDays } from './performance';
+import { clockFrom } from './organization-clock';
 import { gapsFor, positionKey } from './skills';
 import { dayOf, finishedOnTime, todayIn } from './task-completion';
 
@@ -180,7 +181,11 @@ export class DevelopmentService {
 
   /** The awards for one month (YYYY-MM) to every active member of the organisation. Safe to run again. */
   async award(organizationId: string, month: string) {
-    const rules = await this.rules(organizationId);
+    // One read gives both the credit rules and the workspace's time zone, which
+    // decides on which day a task was finished and so whether it was on time.
+    const organization = await this.organizations.findOne({ where: { id: organizationId } });
+    const rules = creditRulesFrom(organization?.settings);
+    const { timeZone } = clockFrom(organization?.settings);
     const { from, to } = periodDays(month);
     const window = Between(new Date(`${from}T00:00:00Z`), new Date(`${to}T23:59:59Z`));
     const members = await this.users.find({ where: { organizationId, isActive: true }, select: ['id', 'createdAt'] });
@@ -195,7 +200,7 @@ export class DevelopmentService {
         this.ideas.find({ where: { organizationId, authorId: member.id, status: IdeaStatus.DONE }, select: ['id', 'title'] }),
       ]);
       const dated = finished.filter((task) => task.dueDate);
-      const onTime = dated.filter((task) => finishedOnTime(task));
+      const onTime = dated.filter((task) => finishedOnTime(task, timeZone));
       if (onTimeMonth(dated.length, onTime.length, late) && (await this.earn(organizationId, member.id, 'on_time_month', `k1:${month}`, rules.onTimeMonth, to, rules))) awarded += 1;
       const loggedDays = new Set(logged.map((log) => String(log.logDate).slice(0, 10)));
       if (days.every((day) => loggedDays.has(day)) && (await this.earn(organizationId, member.id, 'logs_month', `logs:${month}`, rules.logsMonth, to, rules))) awarded += 1;

@@ -102,8 +102,11 @@ export class PeopleService {
 
   async organization(organizationId: string) {
     const organization = await this.organizations.findOne({ where: { id: organizationId } });
+    const { timeZone } = clockFrom(organization?.settings);
     return {
-      today: todayIn(clockFrom(organization?.settings).timeZone),
+      // The workspace's own zone: "today" and whether work was finished on time are both its days.
+      timeZone,
+      today: todayIn(timeZone),
       showAge: organization?.settings?.people?.showAge === true,
     };
   }
@@ -112,7 +115,7 @@ export class PeopleService {
   async cards(user: CurrentUser) {
     const me = this.me(user);
     const { organizationId } = me;
-    const { today, showAge } = await this.organization(organizationId);
+    const { today, timeZone, showAge } = await this.organization(organizationId);
     const since = new Date(Date.parse(`${today}T00:00:00Z`) - 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
     const [members, profiles, departments, teams, finished, approved, ideas, audits, checkins, workload, projects] =
@@ -151,7 +154,7 @@ export class PeopleService {
     };
     const done = count(finished, (row) => row.assigneeId);
     const onTime = count(
-      finished.filter((row) => finishedOnTime(row)),
+      finished.filter((row) => finishedOnTime(row, timeZone)),
       (row) => row.assigneeId,
     );
     const approvedBy = count(approved, (row) => row.assigneeId);
