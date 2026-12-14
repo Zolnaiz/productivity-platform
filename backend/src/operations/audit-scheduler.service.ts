@@ -52,7 +52,7 @@ export class AuditSchedulerService {
    * belong to different departments, and the point of the exercise is that the
    * supervisor's check reaches that area's supervisor.
    */
-  private async candidatesFor(zone: SchedulableZone) {
+  private async candidatesFor(zone: SchedulableZone, organizationId: string) {
     /*
       The id comes from the plan and the role from the staff list, separately:
       a zone can name an owner whose row cannot be read — deleted, or simply
@@ -62,17 +62,18 @@ export class AuditSchedulerService {
       sends the higher layers to the department's manager as intended.
     */
     const ownerRecord = zone.ownerId
-      ? await this.users.findOne({ where: { id: zone.ownerId } })
+      ? await this.users.findOne({ where: { id: zone.ownerId, organizationId } })
       : null;
     const owner = zone.ownerId ? { id: zone.ownerId, role: ownerRecord?.role } : null;
 
     const departmentId = (zone as { departmentId?: string }).departmentId;
     const department = departmentId
-      ? await this.departments.findOne({ where: { id: departmentId } })
+      ? // Only this organization's: the id comes from a plan anybody who edits it can write.
+        await this.departments.findOne({ where: { id: departmentId, organizationId } })
       : null;
 
     const departmentManager = department?.managerId
-      ? await this.users.findOne({ where: { id: department.managerId } })
+      ? await this.users.findOne({ where: { id: department.managerId, organizationId } })
       : null;
 
     return { owner, departmentManager };
@@ -199,7 +200,7 @@ export class AuditSchedulerService {
     const place = [zone.code, zone.name].filter(Boolean).join(' - ') || zone.id!;
     const lastAt = tierAuditOf(zone as TieredZone, tier.tier).lastAuditAt;
     const dueDate = tierDueDate(zone as TieredZone, tier) || today;
-    const candidates = await this.candidatesFor(zone);
+    const candidates = await this.candidatesFor(zone, organizationId);
 
     await this.operations.createTask(
       {

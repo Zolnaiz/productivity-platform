@@ -9,13 +9,8 @@ import {
   ClipboardList,
   Download,
   FileText,
-  ListPlus,
-  Plus,
-  Tag,
-  Trash2,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import Button from '../common/Button';
 import Card from '../common/Card';
 import ConfirmDialog from '../common/ConfirmDialog';
@@ -25,34 +20,17 @@ import { operationsService } from '../../services/operations.service';
 import { WorkTask } from '../../types/operations.types';
 import { useAuth } from '../../contexts/AuthContext';
 import FiveSStandardEditor from './FiveSStandardEditor';
+import { ImplementationCards, ImprovementRegister, fieldClass } from './FiveSRegisterTables';
 import {
   FiveSAssessmentScore,
   FiveSGuidelineContent,
   FiveSChecklistProgress,
   FiveSGuidelineState,
   FiveSImplementationCard,
-  FiveSImplementationReason,
-  FiveSImplementationStatus,
   FiveSImprovementRecord,
-  FiveSImprovementStatus,
 } from '../../types/fiveS.types';
-import { scrollArea } from '../common/scrollArea';
+import { CsvCell, downloadCsv as saveCsv } from '../../utils/csvFile';
 
-const fieldClass =
-  'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900';
-
-const textareaClass = `${fieldClass} min-h-[72px]`;
-
-/*
-  The choices are worded from the locale files. They were half English and
-  half Mongolian here, so each language got a register that was partly in the
-  other one.
-*/
-const improvementStatuses: FiveSImprovementStatus[] = ['open', 'in_progress', 'management_review', 'closed'];
-
-const reasons: FiveSImplementationReason[] = ['defective', 'unused', 'excess', 'unnecessary'];
-
-const implementationStatuses: FiveSImplementationStatus[] = ['identified', 'review', 'approved', 'removed', 'returned'];
 
 
 /*
@@ -63,18 +41,8 @@ const implementationStatuses: FiveSImplementationStatus[] = ['identified', 'revi
   `backend/src/operations/five-s-guideline-content.ts` for what a new one is
   created with.
 */
-const escapeCsvCell = (value: string | number | undefined) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-
-const downloadCsv = (filename: string, headers: string[], rows: Array<Array<string | number | undefined>>) => {
-  const csv = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-};
+/** A register as a CSV file: its headings, then its rows (utils/csvFile). */
+const downloadCsv = (filename: string, headers: string[], rows: CsvCell[][]) => saveCsv(filename, [headers, ...rows]);
 
 /** Which row the trash icon was clicked on, and which register it belongs to. */
 type PendingRemoval = { kind: 'improvement' | 'implementationCard'; id: string };
@@ -125,6 +93,9 @@ const FiveSGuidelineRegisters: React.FC = () => {
     the row was gone.
   */
   const [loaded, setLoaded] = useState(false);
+  // The same, for the refresh on returning to the tab, which reads it after the fact.
+  const loadedRef = useRef(false);
+  loadedRef.current = loaded;
   const [content, setContent] = useState<FiveSGuidelineContent>(emptyContent);
   const [actionMessage, setActionMessage] = useState('');
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null);
@@ -147,15 +118,22 @@ const FiveSGuidelineRegisters: React.FC = () => {
     let active = true;
 
     const refresh = () => {
-      void fiveSGuidelineService.getRegister().then((register) => {
-        // Not over a change still on its way: the save brings it back.
-        if (!active || pendingRef.current.length) return;
-        setContent(register.content);
-        stateRef.current = register.records;
-        versionRef.current = register.version;
-        setState(register.records);
-        setLoaded(true);
-      });
+      void fiveSGuidelineService
+        .getRegister()
+        .then((register) => {
+          // Not over a change still on its way: the save brings it back.
+          if (!active || pendingRef.current.length) return;
+          setContent(register.content);
+          stateRef.current = register.records;
+          versionRef.current = register.version;
+          setState(register.records);
+          setLoaded(true);
+        })
+        .catch(() => {
+          // Left unsaid, the page sat empty with its add buttons asleep and
+          // nothing to say why. A copy already shown stays as it was.
+          if (active && !loadedRef.current) setActionMessage(t('fiveSRegisters.loadFailed'));
+        });
 
       if (!canReadTasks) return;
       operationsService
@@ -195,9 +173,14 @@ const FiveSGuidelineRegisters: React.FC = () => {
     [state.checklistProgress],
   );
 
+  /*
+    The criteria the standard has now. A score is kept when its criterion is
+    taken out of the standard (it may come back), so summing every stored score
+    counted ones nobody could see and pushed the total past the maximum.
+  */
   const assessmentTotal = useMemo(
-    () => state.assessmentScores.reduce((total, item) => total + Number(item.score || 0), 0),
-    [state.assessmentScores],
+    () => content.assessmentCriteria.reduce((total, criterion) => total + Number(scoreById.get(criterion.id)?.score || 0), 0),
+    [content.assessmentCriteria, scoreById],
   );
 
   const assessmentPercent = Math.min(100, Math.round((assessmentTotal / (content.maxScore || 1)) * 100));
@@ -491,206 +474,27 @@ const FiveSGuidelineRegisters: React.FC = () => {
         </Card>
       </div>
 
-      <Card
-        title={t('fiveSRegisters.improvementsTitle')}
-        subtitle={t('fiveSRegisters.improvementsSubtitle')}
-        actions={
-          <>
-            <Button variant="outline" size="sm" icon={Download} onClick={exportImprovements} type="button">
-              CSV
-            </Button>
-            <Button size="sm" icon={Plus} onClick={addImprovement} type="button" disabled={!loaded}>
-              {t('fiveSRegisters.addRow')}
-            </Button>
-          </>
-        }
-      >
-        <div className={scrollArea} tabIndex={0}>
-          <table className="min-w-[1280px] divide-y divide-gray-200 text-sm dark:divide-gray-700">
-            <thead className="bg-gray-50 text-left text-xs font-medium uppercase text-gray-500 dark:bg-gray-800">
-              <tr>
-                <th className="px-3 py-3">{t('fiveSRegisters.areaOwner')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.date')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.when')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.duration')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.symptomLoss')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.rootCause')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.teamDecision')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.actionPlan')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.management')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.status')}</th>
-                <th className="px-3 py-3" aria-label={t('fiveSRegisters.actions')} />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-              {state.improvements.map((item) => (
-                <tr key={item.id}>
-                  <td className="px-3 py-3 align-top">
-                    <div className="space-y-2">
-                      <input className={fieldClass} aria-label={t('fiveSRegisters.areaPlaceholder')} value={item.area} placeholder={t('fiveSRegisters.areaPlaceholder')} onChange={(event) => updateImprovement(item.id, { area: event.target.value })} />
-                      <input className={fieldClass} aria-label={t('fiveSRegisters.ownerPlaceholder')} value={item.responsible} placeholder={t('fiveSRegisters.ownerPlaceholder')} onChange={(event) => updateImprovement(item.id, { responsible: event.target.value })} />
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <input className={fieldClass} aria-label={t('fiveSRegisters.date')} type="date" value={item.recordDate} onChange={(event) => updateImprovement(item.id, { recordDate: event.target.value })} />
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <input className={fieldClass} aria-label={t('fiveSRegisters.when')} value={item.whenObserved} onChange={(event) => updateImprovement(item.id, { whenObserved: event.target.value })} />
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <input className={fieldClass} aria-label={t('fiveSRegisters.duration')} value={item.duration} onChange={(event) => updateImprovement(item.id, { duration: event.target.value })} />
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <textarea className={textareaClass} aria-label={t('fiveSRegisters.symptomLoss')} value={item.symptomLoss} onChange={(event) => updateImprovement(item.id, { symptomLoss: event.target.value })} />
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <textarea className={textareaClass} aria-label={t('fiveSRegisters.rootCause')} value={item.rootCause} onChange={(event) => updateImprovement(item.id, { rootCause: event.target.value })} />
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <textarea className={textareaClass} aria-label={t('fiveSRegisters.teamDecision')} value={item.teamDecision} onChange={(event) => updateImprovement(item.id, { teamDecision: event.target.value })} />
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <textarea className={textareaClass} aria-label={t('fiveSRegisters.actionPlan')} value={item.actionPlan} onChange={(event) => updateImprovement(item.id, { actionPlan: event.target.value })} />
-                    {(() => {
-                      const task = improvementTasks.get(item.id);
+      {/* The two row-by-row registers (FiveSRegisterTables): this page keeps their rows and saves them. */}
+      <ImprovementRegister
+        items={state.improvements}
+        loaded={loaded}
+        onExport={exportImprovements}
+        onAdd={addImprovement}
+        onRemove={(id) => setPendingRemoval({ kind: 'improvement', id })}
+        onChange={updateImprovement}
+        tasks={improvementTasks}
+        canRaiseTasks={canRaiseTasks}
+        onRaiseTask={(item) => void raiseImprovementTask(item)}
+      />
 
-                      if (task && task.status !== 'done') {
-                        return (
-                          <Link
-                            to="/progress"
-                            className="mt-2 inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 hover:underline dark:bg-blue-900/30 dark:text-blue-300"
-                          >
-                            {t('fiveSRegisters.improvementTaskStatus', {
-                              status: t(`tasks.status.${task.status === 'in_progress' ? 'inProgress' : task.status}`),
-                            })}
-                          </Link>
-                        );
-                      }
-
-                      return canRaiseTasks && item.status !== 'closed' ? (
-                        <Button
-                          className="mt-2"
-                          variant="outline"
-                          size="sm"
-                          icon={ListPlus}
-                          onClick={() => void raiseImprovementTask(item)}
-                          type="button"
-                        >
-                          {t('fiveSRegisters.raiseImprovementTask')}
-                        </Button>
-                      ) : null;
-                    })()}
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <textarea className={textareaClass} aria-label={t('fiveSRegisters.management')} value={item.managementDecision} onChange={(event) => updateImprovement(item.id, { managementDecision: event.target.value })} />
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <select className={fieldClass} aria-label={t('fiveSRegisters.status')} value={item.status} onChange={(event) => updateImprovement(item.id, { status: event.target.value as FiveSImprovementStatus })}>
-                      {improvementStatuses.map((value) => (
-                        <option key={value} value={value}>
-                          {t(`fiveSRegisters.improvementStatus.${value}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <Button variant="ghost" size="sm" icon={Trash2} onClick={() => setPendingRemoval({ kind: 'improvement', id: item.id })} aria-label={t('fiveS.deleteImprovement')} type="button" />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-
-      <Card
-        title={t('fiveSRegisters.cardsTitle')}
-        subtitle={t('fiveSRegisters.cardsSubtitle')}
-        actions={
-          <>
-            <Button variant="outline" size="sm" icon={Download} onClick={exportImplementationCards} type="button">
-              CSV
-            </Button>
-            <Button size="sm" icon={Tag} onClick={addImplementationCard} type="button" disabled={!loaded}>
-              {t('fiveSRegisters.addCard')}
-            </Button>
-          </>
-        }
-      >
-        <div className={scrollArea} tabIndex={0}>
-          <table className="min-w-[1040px] divide-y divide-gray-200 text-sm dark:divide-gray-700">
-            <thead className="bg-gray-50 text-left text-xs font-medium uppercase text-gray-500 dark:bg-gray-800">
-              <tr>
-                <th className="px-3 py-3">{t('fiveSRegisters.tag')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.numberQuantity')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.item')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.reason')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.department')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.date')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.owner')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.decision')}</th>
-                <th className="px-3 py-3">{t('fiveSRegisters.status')}</th>
-                <th className="px-3 py-3" aria-label={t('fiveSRegisters.actions')} />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-              {state.implementationCards.map((item) => (
-                <tr key={item.id}>
-                  <td className="px-3 py-3 align-top">
-                    <select className={fieldClass} aria-label={t('fiveSRegisters.tag')} value={item.tagType} onChange={(event) => updateImplementationCard(item.id, { tagType: event.target.value as FiveSImplementationCard['tagType'] })}>
-                      <option value="1C">1C</option>
-                      <option value="2C">2C</option>
-                      <option value="3C">3C</option>
-                    </select>
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <div className="space-y-2">
-                      <input className={fieldClass} aria-label={t('fiveSRegisters.numberPlaceholder')} value={item.itemNumber} placeholder={t('fiveSRegisters.numberPlaceholder')} onChange={(event) => updateImplementationCard(item.id, { itemNumber: event.target.value })} />
-                      <input className={fieldClass} aria-label={t('fiveSRegisters.quantityPlaceholder')} value={item.quantity} placeholder={t('fiveSRegisters.quantityPlaceholder')} onChange={(event) => updateImplementationCard(item.id, { quantity: event.target.value })} />
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <input className={fieldClass} aria-label={t('fiveSRegisters.item')} value={item.itemName} onChange={(event) => updateImplementationCard(item.id, { itemName: event.target.value })} />
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <select className={fieldClass} aria-label={t('fiveSRegisters.reason')} value={item.reason} onChange={(event) => updateImplementationCard(item.id, { reason: event.target.value as FiveSImplementationReason })}>
-                      {reasons.map((value) => (
-                        <option key={value} value={value}>
-                          {t(`fiveSRegisters.reasons.${value}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <input className={fieldClass} aria-label={t('fiveSRegisters.department')} value={item.department} onChange={(event) => updateImplementationCard(item.id, { department: event.target.value })} />
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <input className={fieldClass} aria-label={t('fiveSRegisters.date')} type="date" value={item.date} onChange={(event) => updateImplementationCard(item.id, { date: event.target.value })} />
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <input className={fieldClass} aria-label={t('fiveSRegisters.owner')} value={item.owner} onChange={(event) => updateImplementationCard(item.id, { owner: event.target.value })} />
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <textarea className={textareaClass} aria-label={t('fiveSRegisters.decision')} value={item.decision} onChange={(event) => updateImplementationCard(item.id, { decision: event.target.value })} />
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <select className={fieldClass} aria-label={t('fiveSRegisters.status')} value={item.status} onChange={(event) => updateImplementationCard(item.id, { status: event.target.value as FiveSImplementationStatus })}>
-                      {implementationStatuses.map((value) => (
-                        <option key={value} value={value}>
-                          {t(`fiveSRegisters.cardStatus.${value}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-3 py-3 align-top">
-                    <Button variant="ghost" size="sm" icon={Trash2} onClick={() => setPendingRemoval({ kind: 'implementationCard', id: item.id })} aria-label={t('fiveS.deleteImplementationCard')} type="button" />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      <ImplementationCards
+        items={state.implementationCards}
+        loaded={loaded}
+        onExport={exportImplementationCards}
+        onAdd={addImplementationCard}
+        onRemove={(id) => setPendingRemoval({ kind: 'implementationCard', id })}
+        onChange={updateImplementationCard}
+      />
 
       <Card
         title={t('fiveSRegisters.assessmentTitle')}

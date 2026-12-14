@@ -110,11 +110,13 @@ describe('the idea box', () => {
     expect(notifications.notify).toHaveBeenCalledWith(expect.objectContaining({ titleKey: 'raised.ideaDeclined' }));
   });
 
-  it('does not tell a reviewer about their own idea', async () => {
-    const { service, notifications } = createService({ ...submitted, authorId: 'mgr-1' });
+  it('leaves a reviewer’s own idea to somebody else, since taking it up earns its author credits', async () => {
+    const { service, ideas, notifications } = createService({ ...submitted, authorId: 'mgr-1' });
 
-    await service.review('idea-1', { status: IdeaStatus.DONE }, manager);
-
+    await expect(service.review('idea-1', { status: IdeaStatus.APPROVED }, manager)).rejects.toMatchObject({
+      response: expect.objectContaining({ errorCode: 'SELF_REVIEW' }),
+    });
+    expect(ideas.save).not.toHaveBeenCalled();
     expect(notifications.notify).not.toHaveBeenCalled();
   });
 

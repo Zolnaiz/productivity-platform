@@ -17,6 +17,17 @@ import { withAuditContext } from './audit/audit-context';
 export const API_PREFIX = 'api';
 
 /**
+ * The largest JSON or form body a request may carry.
+ *
+ * A 5S plan carries its blueprint image inline, as a data URL, and the editor
+ * saves the plan whole on every change. Express's default of 100 kB refused any
+ * real photo of a floor plan with a 413 - and then every later save of that
+ * plan, so nothing drawn on it was kept. 10 MB stays under the web server in
+ * front of the API (admin-web/nginx.conf, client_max_body_size 16m).
+ */
+export const REQUEST_BODY_LIMIT = '10mb';
+
+/**
  * How a request is handled before and after a controller sees it.
  *
  * This lives apart from `bootstrap` so a test can build the application the
@@ -42,6 +53,11 @@ export const configureRequestHandling = (app: INestApplication, metrics: Metrics
     after the scope opened inside it has closed.
   */
   app.use((_request: unknown, _response: unknown, next: () => void) => withAuditContext(next));
+
+  // Registered here, the parsers Nest would add with the 100 kB default are skipped.
+  const parsers = app as unknown as { useBodyParser?: (type: 'json' | 'urlencoded', options: object) => unknown };
+  parsers.useBodyParser?.('json', { limit: REQUEST_BODY_LIMIT });
+  parsers.useBodyParser?.('urlencoded', { limit: REQUEST_BODY_LIMIT, extended: true });
 
   app.useGlobalPipes(
     new ValidationPipe({

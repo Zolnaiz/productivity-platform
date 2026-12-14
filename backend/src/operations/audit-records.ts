@@ -16,6 +16,7 @@ import { TaskSource, TaskStatus, WorkTask } from './entities/task.entity';
 import { FiveSRecords } from './five-s-records';
 import { OrganizationScope } from './organization-scope';
 import { todayIn } from './task-completion';
+import { addDays } from './leave';
 
 type CurrentUser = { id?: string; role?: string; organizationId?: string };
 
@@ -206,7 +207,8 @@ export class AuditRecords {
     const zone = (layout?.zones ?? []).find((item) => item.id === run.zoneId);
     const place = zone ? [zone.code, zone.name].filter(Boolean).join(' - ') : run.location || 'the audited area';
 
-    const dueDate = new Date(Date.now() + CORRECTIVE_DUE_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    // Counted from today on the organization's calendar, not from UTC's.
+    const dueDate = addDays(todayIn(), CORRECTIVE_DUE_DAYS);
 
     return this.deps.raiseTask(
       {

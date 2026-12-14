@@ -22,6 +22,7 @@ import { TaskStatus, WorkTask } from './entities/task.entity';
 import { clockFrom } from './organization-clock';
 import { MAX_TEMPLATES, anchorOf, cleanTemplateName, layOut, stepCount, templateFrom } from './project-templates';
 import { todayIn } from './task-completion';
+import { isCalendarDay } from '../shared/dates/calendar-day';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 
@@ -98,7 +99,7 @@ export class ProjectTemplatesService {
     if (!name) throw apiError(ErrorCode.ValidationFailed, 'name');
     let start = await this.today(me.organizationId);
     if (input?.startDate !== undefined && input.startDate !== null && input.startDate !== '') {
-      if (typeof input.startDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.startDate)) throw apiError(ErrorCode.ValidationFailed, 'startDate');
+      if (!isCalendarDay(input.startDate)) throw apiError(ErrorCode.ValidationFailed, 'startDate');
       start = input.startDate;
     }
     const laid = layOut(template.plan, start);

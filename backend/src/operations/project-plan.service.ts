@@ -32,6 +32,7 @@ import {
   waitingOn,
 } from './project-plan';
 import { todayIn } from './task-completion';
+import { isCalendarDay } from '../shared/dates/calendar-day';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 
@@ -48,7 +49,7 @@ export interface StepPlacement {
 /** A date the client sent, as YYYY-MM-DD, or null to clear it. Anything else is refused rather than guessed. */
 const dateOrNull = (value: unknown): string | null => {
   if (value === null || value === undefined || value === '') return null;
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+  if (typeof value === 'string' && isCalendarDay(value.slice(0, 10))) return value.slice(0, 10);
   throw apiError(ErrorCode.ValidationFailed, 'dueDate');
 };
 

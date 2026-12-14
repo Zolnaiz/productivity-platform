@@ -37,12 +37,12 @@ export class CreateProjectDto extends OrganizationScopedDto {
 
   @EmptyIsAbsent()
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   startDate?: string;
 
   @EmptyIsAbsent()
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   dueDate?: string;
 
   @IsOptional()
@@ -98,7 +98,7 @@ export class CreateTaskDto extends OrganizationScopedDto {
 
   @EmptyIsAbsent()
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   dueDate?: string;
 
   @IsOptional()
@@ -131,7 +131,7 @@ export class CreateWorkLogDto extends OrganizationScopedDto {
 
   @EmptyIsAbsent()
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   logDate?: string;
 
   @IsString()
@@ -162,17 +162,17 @@ export class CreateTimeEntryDto extends OrganizationScopedDto {
 
   @EmptyIsAbsent()
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   workDate?: string;
 
   @EmptyIsAbsent()
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   startedAt?: string;
 
   @EmptyIsAbsent()
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   endedAt?: string;
 
   @IsOptional()
@@ -195,7 +195,7 @@ export class CreateDailyGoalDto extends OrganizationScopedDto {
 
   @EmptyIsAbsent()
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   date?: string;
 
   @IsOptional()
@@ -227,7 +227,7 @@ export class CreateExpenseDto extends OrganizationScopedDto {
 
   @EmptyIsAbsent()
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   expenseDate?: string;
 
   @IsOptional()

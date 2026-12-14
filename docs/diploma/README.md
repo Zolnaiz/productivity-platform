@@ -43,6 +43,6 @@ python scripts/fill_task_form.py
 
 - Зөвлөгч, шүүмжлэгч багшийн нэр (`latex/main.tex`)
 - Хэрэглэгчийн судалгаа (1.4) — асуулга бэлэн (Хавсралт A, `output/survey_form.txt`); Google Forms-оор илгээж, хариуг `python scripts/make_survey.py results хариу.csv`-ээр нэгтгэнэ
-- Үзлэг 2-ын бэлтгэлийн үлдсэн ажил (судалгаа, демо, шинэ дэлгэцийн зураг) — `Uzleg2_beltgel.md`
+- Урьдчилсан хамгаалалт (12.28): илтгэл `python scripts/build_slides4.py`, бэлтгэл `Urdchilsan_hamgaalalt_beltgel.md`
 - Эдийн засгийн тооцооны таамаглалыг бодит тоогоор солих (4-р бүлэг)
-- Үзлэг 3: туршилтын ажиллагаа, SUS үнэлгээ, дүгнэлт
+- Туршилтын ажиллагаа, SUS үнэлгээ (K1–K7-ийн бодит утга) — `Appendices/summary.tex`-ийн TODO

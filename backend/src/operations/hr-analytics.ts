@@ -68,8 +68,22 @@ export const creditUse = (lines: Array<{ userId: string; amount: number; reason:
   };
 };
 
-/** Rows for a CSV file: a header and one line per row, every cell quoted. */
+/**
+ * Rows for a CSV file: a header and one line per row, every cell quoted.
+ *
+ * Department and skill names are typed by people, so text that a spreadsheet
+ * would run as a formula (=, +, -, @ first) is marked as text with a leading
+ * apostrophe; plain signed numbers are left alone. The controller puts the
+ * byte-order mark in front. The web's own exports follow the same rules
+ * (admin-web/src/utils/csvFile.ts).
+ */
 export const toCsv = (header: string[], rows: Array<Array<string | number | null>>) => {
-  const cell = (value: string | number | null) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const cell = (value: string | number | null) => {
+    let text = String(value ?? '');
+    if (typeof value === 'string' && text.length > 1 && /^[=+\-@\t\r]/.test(text) && !/^[+-]?\d+(\.\d+)?%?$/.test(text)) {
+      text = `'${text}`;
+    }
+    return `"${text.replace(/"/g, '""')}"`;
+  };
   return [header, ...rows].map((row) => row.map(cell).join(',')).join('\n');
 };

@@ -11,13 +11,26 @@ import { Organization } from '../organizations/entities/organization.entity';
 import { clockFrom } from './organization-clock';
 import { User } from '../users/entities/user.entity';
 import { UserRole } from '../shared/constants';
+import { MailLanguage, mailLanguageOf } from '../shared/mail/wording';
+import { wordRaised } from './raised-wording';
 
 /** How many tasks a reminder names before it says "and more". */
 const NAMED = 5;
 
+/**
+ * A task's title in the reader's language. Tasks the server raises keep their
+ * title as a key (an audit's follow-up, a Gemba finding); the stored sentence
+ * is English, so a Mongolian digest listed "5S follow-up: A02" where every
+ * other screen said "5S залруулах ажил: A02".
+ */
+const titleOf = (task: WorkTask, language?: MailLanguage) =>
+  wordRaised(task.titleKey, task.titleParams, language, task.title);
+
 /** A list of tasks as data - titles and dates, no words - for the inbox to frame. */
-const listOf = (tasks: WorkTask[]) => {
-  const shown = tasks.slice(0, NAMED).map((task) => `- ${task.title} (${String(task.dueDate).slice(0, 10)})`);
+const listOf = (tasks: WorkTask[], language?: MailLanguage) => {
+  const shown = tasks
+    .slice(0, NAMED)
+    .map((task) => `- ${titleOf(task, language)} (${String(task.dueDate).slice(0, 10)})`);
   const rest = tasks.length - shown.length;
 
   return [...shown, rest > 0 ? `+${rest}` : ''].filter(Boolean).join('\n');
@@ -141,6 +154,8 @@ export class DailyReminderService {
     // down all morning skips the day.
     const organizations = await this.organizations.find({ select: { id: true, settings: true } });
     const todayOf = new Map<string, string>();
+    // The workspace's language, for whoever has not chosen their own.
+    const languageOf = new Map(organizations.map((organization) => [organization.id, mailLanguageOf(organization.settings)]));
     for (const organization of organizations) {
       const { timeZone } = clockFrom(organization.settings);
       const hour = hourIn(timeZone, now);
@@ -176,8 +191,11 @@ export class DailyReminderService {
         return Boolean(createdAt && new Date(createdAt).getTime() >= runStartedAt - 1000);
       };
 
-      for (const digest of digestsFor(theirs, today)) {
-        if (madeNow(await this.notifications.notify(this.notificationFor(digest, today)))) sent += 1;
+      const digests = digestsFor(theirs, today);
+      const own = await this.ownLanguages(digests.map((digest) => digest.userId));
+      for (const digest of digests) {
+        const language = own.get(digest.userId) ?? languageOf.get(organizationId);
+        if (madeNow(await this.notifications.notify(this.notificationFor(digest, today, language)))) sent += 1;
       }
 
       // The people who run the work get the team's picture, and only when
@@ -186,10 +204,15 @@ export class DailyReminderService {
       if (team.late.length || team.unassigned.length) {
         const managers = await this.users.find({
           where: { organizationId, role: In(TEAM_ROLES), isActive: true },
-          select: { id: true },
+          select: { id: true, language: true },
         });
         for (const manager of managers) {
-          if (madeNow(await this.notifications.notify(this.teamNotificationFor(team, manager.id, organizationId, today)))) {
+          const language = mailLanguageOf({ language: manager.language }) ?? languageOf.get(organizationId);
+          if (
+            madeNow(
+              await this.notifications.notify(this.teamNotificationFor(team, manager.id, organizationId, today, language)),
+            )
+          ) {
             sent += 1;
           }
         }
@@ -203,7 +226,21 @@ export class DailyReminderService {
     return sent;
   }
 
-  private teamNotificationFor(team: TeamDigest, userId: string, organizationId: string, today: string) {
+  /** The language each of these people chose for themselves, where they chose one. */
+  private async ownLanguages(userIds: string[]) {
+    if (!userIds.length) return new Map<string, MailLanguage | undefined>();
+    const people = await this.users.findBy({ id: In(userIds) });
+
+    return new Map(people.map((person) => [person.id, mailLanguageOf({ language: person.language })]));
+  }
+
+  private teamNotificationFor(
+    team: TeamDigest,
+    userId: string,
+    organizationId: string,
+    today: string,
+    language?: MailLanguage,
+  ) {
     const late = team.late.length;
     const unassigned = team.unassigned.length;
     const named = [...team.unassigned, ...team.late.filter((task) => !team.unassigned.includes(task))].slice(0, NAMED);
@@ -216,14 +253,20 @@ export class DailyReminderService {
       titleKey: 'raised.teamDigest',
       titleParams: { late, unassigned },
       body: named
-        .map((task) => `- ${task.title} (${String(task.dueDate).slice(0, 10)})${task.assigneeId ? '' : ' - nobody on it'}`)
+        .map(
+          (task) =>
+            `- ${titleOf(task, language)} (${String(task.dueDate).slice(0, 10)})${task.assigneeId ? '' : ' - nobody on it'}`,
+        )
         .join('\n'),
       // For the inbox: the two lists as data, the words around them from
       // the reader's locale.
       bodyKey: 'raised.teamDigestBody',
       bodyParams: {
-        unassigned: listOf(team.unassigned) || '-',
-        late: listOf(team.late.filter((task) => task.assigneeId)) || '-',
+        unassigned: listOf(team.unassigned, language) || '-',
+        late: listOf(
+          team.late.filter((task) => task.assigneeId),
+          language,
+        ) || '-',
       },
       // The board is where late and unassigned work is dealt with.
       link: '/progress',
@@ -232,7 +275,7 @@ export class DailyReminderService {
     };
   }
 
-  private notificationFor(digest: PersonDigest, today: string) {
+  private notificationFor(digest: PersonDigest, today: string, language?: MailLanguage) {
     const dueToday = digest.dueToday.length;
     const overdue = digest.overdue.length;
     const named = [...digest.overdue, ...digest.dueToday].slice(0, NAMED);
@@ -248,13 +291,16 @@ export class DailyReminderService {
       titleKey: 'raised.dailyDigest',
       titleParams: { dueToday, overdue },
       body: [
-        ...named.map((task) => `- ${task.title} (${String(task.dueDate).slice(0, 10)})`),
+        ...named.map((task) => `- ${titleOf(task, language)} (${String(task.dueDate).slice(0, 10)})`),
         rest > 0 ? `- and ${rest} more` : '',
       ]
         .filter(Boolean)
         .join('\n'),
       bodyKey: 'raised.dailyDigestBody',
-      bodyParams: { overdue: listOf(digest.overdue) || '-', dueToday: listOf(digest.dueToday) || '-' },
+      bodyParams: {
+        overdue: listOf(digest.overdue, language) || '-',
+        dueToday: listOf(digest.dueToday, language) || '-',
+      },
       link: '/tasks',
       sourceType: 'daily_digest',
       sourceId: today,

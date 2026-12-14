@@ -7,6 +7,7 @@
  * approval matrix the reduced capacity; leave.spec.ts states the rules.
  */
 import { HORIZON_DAYS } from './workload';
+import { isCalendarDay } from '../shared/dates/calendar-day';
 
 export const LEAVE_KINDS = ['vacation', 'sick', 'training', 'other'] as const;
 export type LeaveKind = (typeof LEAVE_KINDS)[number];
@@ -20,8 +21,8 @@ export interface LeaveSpan {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const isDay = (value: unknown): value is string =>
-  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+/** A real calendar day, YYYY-MM-DD (shared/dates/calendar-day.ts). */
+const isDay = isCalendarDay;
 const toTime = (day: string) => Date.parse(`${day.slice(0, 10)}T00:00:00Z`);
 
 export const addDays = (day: string, days: number) => new Date(toTime(day) + days * DAY_MS).toISOString().slice(0, 10);

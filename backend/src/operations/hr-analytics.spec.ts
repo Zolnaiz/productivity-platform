@@ -37,5 +37,7 @@ describe('HR analytics', () => {
       { userId: 'b', amount: -5, reason: 'reversal' },
     ])).toEqual({ earned: 30, spent: 10, spenders: 1 });
     expect(toCsv(['a', 'b'], [['x "y"', 1]])).toBe('"a","b"\n"x ""y""","1"');
+    // A department named like a formula stays text in the spreadsheet; numbers stay numbers.
+    expect(toCsv(['name', 'value'], [['=cmd()', -2], ['-3.5', '@x']])).toBe(`"name","value"\n"'=cmd()","-2"\n"-3.5","'@x"`);
   });
 });

@@ -18,6 +18,15 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
 
+  /// Why the last sign-in failed, as an error key, until the person types
+  /// again. It was a snackbar, gone four seconds later - often before anyone
+  /// looked up from the keyboard.
+  String? _failure;
+
+  void _clearFailure() {
+    if (_failure != null) setState(() => _failure = null);
+  }
+
   @override
   void dispose() {
     _email.dispose();
@@ -26,13 +35,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    _clearFailure();
     if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthProvider>();
     final success = await auth.login(_email.text.trim(), _password.text);
     if (!mounted || success) return;
-    final strings = PhaseOneStrings(Localizations.localeOf(context));
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.error(auth.error ?? 'error.unknown'))));
+    setState(() => _failure = auth.error ?? 'error.unknown');
   }
 
   Future<void> _changeServer() => showDialog<void>(
@@ -96,6 +104,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextFormField(
                       controller: _email,
                       keyboardType: TextInputType.emailAddress,
+                      // The keyboard's own key moves on to the password, and
+                      // from there signs in, so nobody has to find the button
+                      // behind the keyboard.
+                      textInputAction: TextInputAction.next,
+                      onChanged: (_) => _clearFailure(),
                       autofillHints: const [AutofillHints.username],
                       decoration:
                           InputDecoration(labelText: strings.text('email')),
@@ -106,6 +119,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextFormField(
                       controller: _password,
                       obscureText: true,
+                      textInputAction: TextInputAction.done,
+                      onChanged: (_) => _clearFailure(),
                       autofillHints: const [AutofillHints.password],
                       decoration:
                           InputDecoration(labelText: strings.text('password')),
@@ -113,6 +128,18 @@ class _LoginScreenState extends State<LoginScreen> {
                           ? null
                           : strings.text('error.VALIDATION_FAILED'),
                       onFieldSubmitted: (_) => _submit()),
+                  if (_failure != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      // Read out as it appears, like the snackbar it replaces.
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(strings.error(_failure!),
+                            key: const Key('sign-in-failure'),
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error)),
+                      ),
+                    ),
                   const SizedBox(height: 24),
                   Consumer<AuthProvider>(
                       builder: (context, auth, _) => FilledButton(

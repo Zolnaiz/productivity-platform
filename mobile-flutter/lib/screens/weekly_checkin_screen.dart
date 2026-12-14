@@ -135,6 +135,9 @@ class _WeeklyCheckinScreenState extends State<WeeklyCheckinScreen> {
                     label: Text(['😞', '🙁', '😐', '🙂', '😄'][value - 1]),
                     tooltip: strings.text('feeling.$value'),
                     selected: _feeling == value,
+                    // The fill already says which; a checkmark widened the
+                    // chosen face and shoved the rest of the row along.
+                    showCheckmark: false,
                     onSelected: (on) => setState(() => _feeling = on ? value : null),
                   ),
               ]),

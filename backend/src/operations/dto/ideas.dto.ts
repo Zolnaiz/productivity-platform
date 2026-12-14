@@ -42,6 +42,6 @@ export class ReviewIdeaDto {
   assigneeId?: string;
 
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   dueDate?: string;
 }

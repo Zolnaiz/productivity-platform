@@ -502,6 +502,7 @@ const en = {
     priorities: { low: 'Low', medium: 'Medium', high: 'High' },
     hoursOf: '{{actual}} h of {{estimated}} h',
     assignFailed: 'Could not change who the task is for.',
+    assignUnderReview: 'Its documents are waiting for review. The task can change hands once they are approved or returned.',
     projectOnly: 'Showing the work of {{project}}. New tasks are filed under it.',
     allProjects: 'Show every project',
     empty: 'No tasks yet. Add your first one to track it through the kanban stages.',
@@ -513,6 +514,7 @@ const en = {
       audit_run: 'From an audit',
       five_s_improvement: 'From a 5S improvement',
       idea: 'From an idea',
+      gemba_walk: 'From a Gemba walk',
     },
     status: {
       backlog: 'Backlog',
@@ -724,6 +726,7 @@ const en = {
       'Security events, report exports, permission changes, and audit submissions will appear here.',
   },
   fiveSRegisters: {
+    loadFailed: 'The 5S registers could not be loaded. Reload the page to try again.',
     improvementAdded: '5S improvement row added.',
     improvementRemoved: '5S improvement row removed.',
     cardAdded: '1C/2C/3C implementation card added.',
@@ -894,6 +897,7 @@ const en = {
     takeUp: 'Take it up',
     decline: 'Not now',
     markDone: 'It is in place',
+    ownIdeaReviewer: 'Another manager decides on your own idea.',
     whoDoesIt: 'Who puts it in place',
     dueDate: 'By when',
     noteToAuthor: 'A word to whoever had it',
@@ -1132,6 +1136,17 @@ const en = {
     readNews: 'What I was told',
   },
   monthPlan: {
+    csv: {
+      period: 'Period',
+      span: '{{from}} to {{to}}',
+      person: 'Person',
+      task: 'Task',
+      due: 'Due',
+      status: 'Status',
+      estimatedHours: 'Estimated hours',
+      carriedOver: 'Carried over',
+      yes: 'yes',
+    },
     title: 'Plan',
     subtitle: 'Read off the work already given out: what each person has due in the period, and what they carry into it unfinished.',
     month: 'Plan month',
@@ -1289,6 +1304,8 @@ const en = {
     reportMonth: 'Report month',
     exportCsv: 'Export CSV',
     copySummary: 'Copy summary',
+    summaryCopied: 'Summary copied',
+    copyUnavailable: 'This browser does not allow copying; select the summary and copy it by hand.',
     print: 'Print',
     executiveSummary: 'Executive summary',
     reportingPeriod: 'Reporting period {{period}}',
@@ -2396,6 +2413,7 @@ const en = {
     unknown: 'Something went wrong. Try again.',
   },
   notes: {
+    loadFailed: 'Your notes could not be loaded. Reload the page to try again.',
     pin: 'Pin',
     pinned: 'Pinned',
     remindOn: 'Remind me on',
@@ -2404,6 +2422,7 @@ const en = {
     delete: 'Delete',
     deleteNamed: 'Delete the note “{{title}}”',
     confirmDelete: 'Delete the note “{{title}}”?',
+    deleteMessage: 'It leaves your notes, and its reminder stops.',
     title: 'Notes',
     subtitle: 'Keep work notes, meeting notes, report ideas and blockers.',
     newNote: 'New note',
@@ -2438,6 +2457,7 @@ const en = {
     overall: '{{percent}}% overall',
   },
   pomodoro: {
+    loadFailed: 'Your focus sessions could not be loaded. Reload the page to try again.',
     subtitleLong: 'Record focus sessions to measure the concentrated time worked each day.',
     title: 'Pomodoro / Focus',
     subtitle: 'Log focus sessions and see how much deep work each day holds.',
@@ -2674,6 +2694,44 @@ const en = {
       disposed: 'Disposed',
       returned: 'Returned',
     },
+    // What an area made from a preset starts with: its contents, standard and label note (floorPlanPresets).
+    presetText: {
+      reception: {
+        contents: 'Visitor desk, waiting chairs, incoming document tray',
+        standard: 'Front desk clear, visitor chairs aligned, incoming documents sorted daily.',
+        labelText: 'Reception owner and visitor standard visible',
+      },
+      workstations: {
+        contents: 'Employee desks, laptops, stationery, shared printer access',
+        standard: 'Only active work items on desks, cables tied, shared items returned to labeled place.',
+        labelText: 'Desk standard photo and cable labels',
+      },
+      storage: {
+        contents: 'Office supplies, PPE, spare labels, cleaning tools',
+        standard: 'Shelf positions labeled, min/max stock visible, red-tag box checked weekly.',
+        labelText: 'Shelf labels and red-tag location',
+      },
+      meetingRoom: {
+        contents: 'Meeting table, chairs, screen, whiteboard markers',
+        standard: 'Table clear after each meeting, chairs reset, markers tested.',
+        labelText: 'Meeting reset standard',
+      },
+      breakArea: {
+        contents: 'Coffee machine, sink, fridge, waste bins',
+        standard: 'Counters wiped, food labeled, waste bins emptied, spill kit visible.',
+        labelText: 'Food and cleaning labels',
+      },
+      archive: {
+        contents: 'Document folders, binders, archive boxes',
+        standard: 'Folder names follow naming rule, archive index visible, obsolete documents red-tagged.',
+        labelText: 'Archive index and folder color rule',
+      },
+      walkway: {
+        contents: 'Common passage, emergency route, shared access',
+        standard: 'Walkway clear, emergency route visible, no temporary storage.',
+        labelText: 'Keep clear',
+      },
+    },
     preset: {
       reception: 'Reception',
       workstations: 'Workstations',
@@ -2768,6 +2826,9 @@ const en = {
       route: 'Route',
       frequency: 'Frequency',
       nextAudit: 'Next audit',
+      contents: 'Contents',
+      standard: 'Standard',
+      labelNote: 'Label note',
     },
     // The words of a task raised from this page, in the raiser's language.
     task: {
@@ -2805,6 +2866,7 @@ const en = {
       msgObjectRemoved: '{{label}} removed from the floor plan.',
       msgDuplicated: '{{label}} duplicated.',
       msgBlueprintImported: 'Blueprint image imported: {{file}}.',
+      msgBlueprintFailed: '{{file}} could not be read as an image. Choose a PNG or JPEG of the floor plan.',
       msgCopiedToClipboard: '{{count}} area(s) copied to the clipboard.',
       msgAuditLocation: 'Audit location selected: {{area}}.',
       msgSelected: '{{area}} selected.',
@@ -2863,6 +2925,10 @@ const en = {
       colStatus: 'Status',
       colorLegend: 'Color legend',
       colourByScore: 'Colour by audit score',
+      legendPassing: 'Passing ({{pass}}%+)',
+      legendBelowPass: 'Below pass ({{urgent}}–{{below}}%)',
+      legendNeedsAttention: 'Needs attention (under {{urgent}}%)',
+      legendNotAudited: 'Not audited yet',
       contents: 'Contents',
       createLaunchTasks: 'Create launch tasks',
       createQueueTasks: 'Create queue tasks',
@@ -2916,6 +2982,7 @@ const en = {
       msgPrintFailed: 'Print window could not be opened.',
       msgRedTagTasksFailed: 'Could not create red-tag cleanup tasks.',
       msgRedone: 'Redid the last undone change.',
+      msgResetFailed: 'The floorplan could not be reset. Your version is kept.',
       msgReset: 'Floorplan reset to the starting layout. Undo restores your version.',
       msgRolloutTasksFailed: 'Could not create all filtered rollout tasks.',
       msgSvgExported: 'Floorplan exported as SVG.',
@@ -3099,6 +3166,8 @@ const en = {
       'This implementation card and everything typed into it will be removed. This cannot be undone.',
   },
   notifications: {
+    actionsLoadFailed: 'What is waiting for you could not be loaded. Reload the page to try again.',
+    markFailed: 'The notification could not be marked as read. Try again.',
     inbox: 'Sent to you',
     inboxSubtitle: 'Work raised for you, by the schedule or by a colleague.',
     inboxEmpty: 'Nothing has been sent to you.',
@@ -3180,6 +3249,7 @@ const en = {
     saved: 'Saved',
   },
   badges: {
+    loadFailed: 'Your badges could not be loaded. Reload the page to try again.',
     progress: 'Progress: {{current}} of {{target}}',
     items: {
       firstWorkLog: { title: 'First work log', description: 'Kept the daily work log at least once.' },
@@ -3253,6 +3323,33 @@ const en = {
     loadFailed: 'Could not load audit templates.',
   },
   assessments: {
+    // Starting points offered on the questionnaires page, in the reader's language.
+    presets: {
+      fiveS: {
+        title: '5S workplace assessment',
+        industry: 'Manufacturing',
+        description: 'Sort, set in order, shine, standardize, and sustain checks for daily workplace discipline.',
+        sort: 'Unneeded items are removed from the work area.',
+        order: 'Tools and materials have clear labeled locations.',
+        action: 'Improvement action or blocker',
+      },
+      safety: {
+        title: 'Safety walk checklist',
+        industry: 'Construction',
+        description: 'Quick supervisor checklist for hazards, PPE, access routes, and corrective actions.',
+        ppe: 'Required PPE is worn correctly.',
+        hazards: 'Visible hazards are controlled or marked.',
+        note: 'Safety note or corrective action',
+      },
+      service: {
+        title: 'Service quality review',
+        industry: 'Hospitality',
+        description: 'Frontline service quality review for cleanliness, handover, and guest/customer experience.',
+        clean: 'Area cleanliness meets the agreed standard.',
+        handover: 'Shift handover information is complete.',
+        feedback: 'Customer or employee feedback',
+      },
+    },
     title: 'Assessments & Checklists',
     subtitle:
       'One shared engine for employee assessments, daily checklists, 5S, safety, quality, and compliance forms.',

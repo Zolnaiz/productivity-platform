@@ -16,6 +16,7 @@ import { apiErrorMessage } from '../../i18n/apiError';
 import { peopleService } from '../../services/people.service';
 import { flattenPositions, PositionNode, positionsService } from '../../services/positions.service';
 import { Department, memberName, TeamUser } from '../../types/people.types';
+import { dayOfStamp } from '../../utils/localDay';
 
 interface Props {
   /** The organisation's people, already loaded by the page. */
@@ -120,7 +121,7 @@ const PositionsStructure: React.FC<Props> = ({ members }) => {
                   {node.holders.length > 0 && <div className="mt-1 text-sm text-gray-700 dark:text-gray-300">{node.holders.map((holder) => holder.name).join(', ')}</div>}
                   {node.extraHolders.map((holder) => (
                     <div key={holder.id} className="mt-1 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                      <span>{t('positions.extraHolder', { name: holder.name, since: holder.startedAt.slice(0, 10) })}</span>
+                      <span>{t('positions.extraHolder', { name: holder.name, since: dayOfStamp(holder.startedAt) })}</span>
                       {canGive && (
                         <button type="button" className="text-xs text-gray-600 hover:underline dark:text-gray-400" disabled={busy} onClick={() => run(() => positionsService.endExtra(holder.id))}>
                           {t('positions.endExtra')}

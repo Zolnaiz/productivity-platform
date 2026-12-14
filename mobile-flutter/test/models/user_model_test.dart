@@ -120,5 +120,24 @@ void main() {
 
       expect(user.createdAt, DateTime.fromMillisecondsSinceEpoch(0));
     });
+
+    // The same rule as the web (AuthContext): the person's own language, else
+    // the organization's, else none so the phone's own is used.
+    test('takes the person’s own language before the organization’s', () {
+      final organization = {
+        'settings': {'language': 'en'}
+      };
+      expect(
+          User.fromJson({'language': 'mn', 'organization': organization})
+              .language,
+          'mn');
+      expect(User.fromJson({'organization': organization}).language, 'en');
+      expect(User.fromJson({}).language, isNull);
+    });
+
+    test('keeps the language when written out and read back', () {
+      final user = User.fromJson({'id': 'u1', 'language': 'en'});
+      expect(User.fromJson(user.toJson()).language, 'en');
+    });
   });
 }

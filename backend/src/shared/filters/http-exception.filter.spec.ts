@@ -67,6 +67,32 @@ describe('HttpExceptionFilter', () => {
     );
   });
 
+  it('answers a value the database cannot read (a malformed id) as the caller’s mistake, without its details', () => {
+    const alerts = { serverError: jest.fn() };
+    const filter = new HttpExceptionFilter(alerts);
+    const { host, status, json } = createHost();
+    const malformed = Object.assign(new Error('invalid input syntax for type uuid: "not-an-id"'), {
+      name: 'QueryFailedError',
+      driverError: { code: '22P02' },
+    });
+
+    filter.catch(malformed, host);
+
+    expect(status).toHaveBeenCalledWith(400);
+    expect(json).toHaveBeenCalledWith(expect.objectContaining({ errorCode: 'VALIDATION_FAILED' }));
+    expect(JSON.stringify(json.mock.calls[0][0])).not.toContain('not-an-id');
+    expect(alerts.serverError).not.toHaveBeenCalled();
+  });
+
+  it('still treats any other database failure as ours', () => {
+    const filter = new HttpExceptionFilter();
+    const { host, status } = createHost();
+
+    filter.catch(Object.assign(new Error('deadlock'), { name: 'QueryFailedError', driverError: { code: '40P01' } }), host);
+
+    expect(status).toHaveBeenCalledWith(500);
+  });
+
   it('passes a coded error through to the client unchanged', () => {
     const filter = new HttpExceptionFilter();
     const { host, status, json } = createHost();

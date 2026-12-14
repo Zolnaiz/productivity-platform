@@ -8,6 +8,8 @@ describe('leave', () => {
   it('refuses missing or reversed dates, a year and a day, and an unknown kind', () => {
     expect(leaveRefusal({ startsOn: MONDAY, endsOn: MONDAY, kind: 'vacation' })).toBeNull();
     expect(leaveRefusal({ startsOn: 'soon', endsOn: MONDAY, kind: 'vacation' })).toBe('startsOn');
+    // A day that does not exist was read as 3 March and then refused by the database as a server error.
+    expect(leaveRefusal({ startsOn: '2026-02-27', endsOn: '2026-02-31', kind: 'vacation' })).toBe('endsOn');
     expect(leaveRefusal({ startsOn: MONDAY, endsOn: '2026-11-29', kind: 'vacation' })).toBe('endsOn');
     expect(leaveRefusal({ startsOn: '2026-01-01', endsOn: '2027-01-02', kind: 'vacation' })).toBe('endsOn');
     expect(leaveRefusal({ startsOn: MONDAY, endsOn: MONDAY, kind: 'holiday' })).toBe('kind');

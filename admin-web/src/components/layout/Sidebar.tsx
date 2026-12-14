@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "../../contexts/AuthContext";
 import { notificationService } from "../../services/notification.service";
 import { currentPage, visibleSections } from "./navigation";
+import ThemeToggle from "./ThemeToggle";
 
 const Sidebar: React.FC = () => {
   const [collapsed, setCollapsed] = React.useState(false);
@@ -46,9 +47,8 @@ const Sidebar: React.FC = () => {
       }`}
     >
       <div className="flex items-center justify-between border-b border-gray-800 p-4">
-        {!collapsed && (
-          <h2 className="text-lg font-bold">Productivity Platform</h2>
-        )}
+        {/* The product's name, not a section: as a heading it came before each page's h1. */}
+        {!collapsed && <p className="text-lg font-bold">Productivity Platform</p>}
         <button
           type="button"
           onClick={() => setCollapsed(!collapsed)}
@@ -82,7 +82,11 @@ const Sidebar: React.FC = () => {
                   {!collapsed && <span className="flex-1">{t(section.labelKey)}</span>}
                   {section.id === "notifications" && unread > 0 && (
                     <span
-                      className="ml-auto rounded-full bg-blue-500 px-2 py-0.5 text-xs font-semibold text-white"
+                      // blue-600: white on blue-500 read at 3.7:1, under the 4.5:1 small
+                      // text needs. Inverted on the current page's own blue row.
+                      className={`ml-auto rounded-full px-2 py-0.5 text-xs font-semibold ${
+                        active ? "bg-white text-blue-700" : "bg-blue-600 text-white"
+                      }`}
                       aria-label={t("nav.unread", { count: unread })}
                     >
                       {unread}
@@ -100,7 +104,7 @@ const Sidebar: React.FC = () => {
           <div className="flex items-center space-x-3">
             {/* Who is signed in. It said "Admin, Workspace owner" to everybody,
                 which on a shared shift computer is the one thing it must not get wrong. */}
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-500">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600">
               <span className="text-sm font-bold">{(user?.name || user?.email || '?').charAt(0).toUpperCase()}</span>
             </div>
             <div className="min-w-0">
@@ -111,6 +115,10 @@ const Sidebar: React.FC = () => {
                 <p className="text-xs text-gray-400">{t(`users.roles.${user.roles[0]}`)}</p>
               )}
             </div>
+          </div>
+          {/* The header has no room for it on a phone (Header.tsx), so it is here instead. */}
+          <div className="mt-3 sm:hidden">
+            <ThemeToggle />
           </div>
         </div>
       )}

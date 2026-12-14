@@ -16,6 +16,7 @@ import { operationsService } from '../services/operations.service';
 import { peopleService } from '../services/people.service';
 import { WorkTask } from '../types/operations.types';
 import { TeamUser, memberName } from '../types/people.types';
+import { dayOfStamp } from '../utils/localDay';
 
 const empty = { progress: '', plans: '', problems: '', feeling: null as number | null, shareFeeling: false };
 
@@ -101,7 +102,7 @@ const WeeklyCheckinPage: React.FC = () => {
   const finishedThisWeek = useMemo(
     () =>
       tasks.filter((task) => {
-        const done = task.completedAt?.slice(0, 10);
+        const done = dayOfStamp(task.completedAt) || undefined;
         return task.assigneeId === user?.id && task.status === 'done' && done && done >= week && done <= weekEnd;
       }),
     [tasks, user?.id, week, weekEnd],

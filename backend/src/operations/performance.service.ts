@@ -36,6 +36,7 @@ import {
   reviewStepRefusal,
   weightsComplete,
 } from './performance';
+import { finishedOnTime } from './task-completion';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 
@@ -86,7 +87,7 @@ export class PerformanceService {
         });
         const dated = done.filter((task) => task.dueDate);
         if (!dated.length) return null;
-        const onTime = dated.filter((task) => new Date(task.completedAt!).toISOString().slice(0, 10) <= String(task.dueDate).slice(0, 10));
+        const onTime = dated.filter((task) => finishedOnTime(task));
         return Math.round((onTime.length / dated.length) * 1000) / 10;
       }
       case 'tasks_done':
@@ -150,10 +151,20 @@ export class PerformanceService {
       kpi.verifiedAt = null;
     }
     if (Array.isArray(change.milestones)) {
-      kpi.milestones = kpi.milestones.map((milestone, index) => ({ ...milestone, done: (change.milestones as unknown[])[index] === true }));
+      const ticks = change.milestones as unknown[];
+      const milestones = kpi.milestones.map((milestone, index) => ({ ...milestone, done: ticks[index] === true }));
+      // Like a new actual, different ticks are a different result from the one
+      // the manager confirmed, so the confirmation no longer stands.
+      if (milestones.some((milestone, index) => milestone.done !== Boolean(kpi.milestones[index].done))) {
+        kpi.verifiedBy = null;
+        kpi.verifiedAt = null;
+      }
+      kpi.milestones = milestones;
     }
     if (change.verified === true) {
-      if (!me.isManager || kpi.userId === me.id) throw apiError(ErrorCode.AccessDenied);
+      if (!me.isManager) throw apiError(ErrorCode.AccessDenied);
+      // Said as what it is, as for every other decision on one's own work.
+      if (kpi.userId === me.id) throw apiError(ErrorCode.SelfReview);
       kpi.verifiedBy = me.id;
       kpi.verifiedAt = new Date();
     }

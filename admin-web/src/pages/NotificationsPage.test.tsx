@@ -56,6 +56,14 @@ describe('NotificationsPage', () => {
     serviceMocks.markAllRead.mockResolvedValue({ read: 1 });
   });
 
+  it('says when what is waiting could not be loaded, rather than showing nothing to do', async () => {
+    serviceMocks.getActionItems.mockRejectedValue(new Error('offline'));
+
+    renderPage();
+
+    expect((await screen.findByRole('alert')).textContent).toContain('could not be loaded');
+  });
+
   it('shows what was sent to this person in the words of the work', async () => {
     // A notification that words the task differently from the task is one
     // people learn to distrust.
@@ -75,6 +83,17 @@ describe('NotificationsPage', () => {
 
     await waitFor(() => expect(serviceMocks.markRead).toHaveBeenCalledWith('n1'));
     expect(screen.queryByText('Mark read')).toBeNull();
+  });
+
+  it('puts it back unread, and says so, when the server refuses', async () => {
+    serviceMocks.list.mockResolvedValue([notification()]);
+    serviceMocks.markRead.mockRejectedValue(new Error('offline'));
+
+    renderPage();
+    fireEvent.click(await screen.findByText('Mark read'));
+
+    expect(await screen.findByText('The notification could not be marked as read. Try again.')).toBeTruthy();
+    expect(screen.getByText('Mark read')).toBeTruthy();
   });
 
   it('marks it read on the way to the work', async () => {

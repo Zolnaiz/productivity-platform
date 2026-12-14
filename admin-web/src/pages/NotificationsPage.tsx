@@ -34,6 +34,7 @@ const NotificationsPage: React.FC = () => {
   const { t } = useTranslation();
   const { user, hasPermission } = useAuth();
   const [items, setItems] = useState<ActionItem[]>([]);
+  const [actionsFailed, setActionsFailed] = useState(false);
   /**
    * What has been delivered, as opposed to what the browser works out.
    *
@@ -43,29 +44,45 @@ const NotificationsPage: React.FC = () => {
    * everything outstanding, which nobody sent and nobody can clear.
    */
   const [delivered, setDelivered] = useState<Notification[]>([]);
+  // Marking read is shown at once; a refusal puts the list back and says so.
+  const [markFailed, setMarkFailed] = useState(false);
 
   const canReview = hasPermission('deliverables:review');
   useEffect(() => {
-    actionService.getActionItems({ id: user?.id, canReview }).then(setItems);
+    actionService
+      .getActionItems({ id: user?.id, canReview })
+      .then((value) => {
+        setItems(value);
+        setActionsFailed(false);
+      })
+      .catch(() => setActionsFailed(true));
     notificationService.list().then(setDelivered).catch(() => setDelivered([]));
   }, [user?.id, canReview]);
 
   const unread = delivered.filter((item) => !item.readAt);
 
-  const markRead = async (id: string) => {
-    setDelivered((current) =>
-      current.map((item) => (item.id === id ? { ...item, readAt: new Date().toISOString() } : item)),
-    );
-
-    await notificationService.markRead(id).catch(() => undefined);
-  };
-
-  const markAllRead = async () => {
+  /*
+    Shown as read straight away, and put back if the server refused: it used
+    to stay read on screen and come back unread on the next visit, which reads
+    as the app forgetting.
+  */
+  const markAs = async (read: (item: Notification) => boolean, save: () => Promise<unknown>) => {
+    const before = delivered;
     const stamp = new Date().toISOString();
-    setDelivered((current) => current.map((item) => ({ ...item, readAt: item.readAt ?? stamp })));
+    setMarkFailed(false);
+    setDelivered((current) => current.map((item) => (read(item) ? { ...item, readAt: item.readAt ?? stamp } : item)));
 
-    await notificationService.markAllRead().catch(() => undefined);
+    try {
+      await save();
+    } catch {
+      setDelivered(before);
+      setMarkFailed(true);
+    }
   };
+
+  const markRead = (id: string) => markAs((item) => item.id === id, () => notificationService.markRead(id));
+
+  const markAllRead = () => markAs(() => true, () => notificationService.markAllRead());
 
   const grouped = useMemo(
     () => ({
@@ -103,6 +120,18 @@ const NotificationsPage: React.FC = () => {
         <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('notifications.title')}</h1>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('notifications.subtitle')}</p>
       </div>
+
+      {/* The action centre could not be read: said, rather than shown as nothing to do. */}
+      {markFailed && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+          {t('notifications.markFailed')}
+        </p>
+      )}
+      {actionsFailed && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+          {t('notifications.actionsLoadFailed')}
+        </p>
+      )}
 
       {/*
         Delivered first, because it is the part addressed to this person. The

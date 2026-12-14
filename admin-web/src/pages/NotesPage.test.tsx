@@ -33,10 +33,35 @@ describe('NotesPage', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('says the notes could not be loaded, rather than inviting a first one', async () => {
+    mocks.getNotes.mockRejectedValue(new Error('offline'));
+    render(<NotesPage />);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('could not be loaded');
+    expect(screen.queryByText('No notes yet')).toBeNull();
+  });
+
   it('invites the first note when there are none', async () => {
     render(<NotesPage />);
 
     expect(await screen.findByText('No notes yet')).toBeTruthy();
+  });
+
+  it('writes a note once however often the form is sent while it is on its way', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    mocks.createNote.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    render(<NotesPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New note' }));
+    fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: 'Shift handover' } });
+    fireEvent.change(screen.getByLabelText(/^Note/), { target: { value: 'Line 3 is short of gloves' } });
+    const form = screen.getByRole('button', { name: 'Add note' }).closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    finish(note({ id: 'n2', title: 'Shift handover' }));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Add note' })).toBeNull());
+    expect(mocks.createNote).toHaveBeenCalledTimes(1);
   });
 
   it('adds a new note at the top, dated today, and closes the form', async () => {
@@ -122,15 +147,16 @@ describe('NotesPage', () => {
   it('deletes a note only once the person confirms', async () => {
     mocks.getNotes.mockResolvedValue([note()]);
     mocks.deleteNote.mockResolvedValue(undefined);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     render(<NotesPage />);
 
     const remove = await screen.findByRole('button', { name: 'Delete the note “Supplier call”' });
     fireEvent.click(remove);
-    expect(confirm).toHaveBeenCalledWith('Delete the note “Supplier call”?');
+    expect(await screen.findByText('Delete the note “Supplier call”?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(mocks.deleteNote).not.toHaveBeenCalled();
 
     fireEvent.click(remove);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(mocks.deleteNote).toHaveBeenCalledWith('n1'));
     expect(await screen.findByText('No notes yet')).toBeTruthy();
   });
@@ -138,10 +164,10 @@ describe('NotesPage', () => {
   it('keeps a note on screen when deleting it fails', async () => {
     mocks.getNotes.mockResolvedValue([note()]);
     mocks.deleteNote.mockRejectedValue(new Error('offline'));
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<NotesPage />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete the note “Supplier call”' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
 
     await waitFor(() => expect(mocks.deleteNote).toHaveBeenCalled());
     expect(screen.getByRole('heading', { level: 2, name: 'Supplier call' })).toBeTruthy();

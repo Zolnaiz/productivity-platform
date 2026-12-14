@@ -89,15 +89,19 @@ ThemeData buildLightTheme() {
         shadowColor: const Color(0xFF4361EE).withValues(alpha: 0.3),
       ),
     ),
+    // Same text size and padding as the (unthemed) FilledButton and the dark
+    // theme, so an outlined button beside a filled one - "Take photo" next to
+    // "Send for review" - reads as a pair instead of one shouting over the
+    // other and wrapping on a small phone.
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         side: const BorderSide(color: Color(0xFF4361EE), width: 1),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),
         textStyle: GoogleFonts.inter(
-          fontSize: 16,
+          fontSize: 14,
           fontWeight: FontWeight.w600,
           color: const Color(0xFF4361EE),
         ),
@@ -205,16 +209,17 @@ ThemeData buildLightTheme() {
 }
 
 ThemeData buildDarkTheme() {
+  // Seeded from the same blue as the light theme and the web, so dark mode is
+  // the same app rather than a lilac one. No primary of our own: the brand's
+  // colours are too deep to read on a dark ground (1.9:1 as text), and the
+  // seed's dark tones read at better than 4.5:1 both ways.
+  final scheme = ColorScheme.fromSeed(
+    seedColor: const Color(0xFF4361EE),
+    brightness: Brightness.dark,
+    surface: const Color(0xFF1E1E2E),
+  );
   return ThemeData(
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xFF7209B7),
-      brightness: Brightness.dark,
-      // No primary of our own: the brand's deep purple is text on a dark
-      // ground wherever a button is outlined or plain (1.9:1), and the seed's
-      // dark scheme paired it with dark ink (1.5:1). The seed's own dark tones
-      // read at better than 4.5:1 both ways.
-      surface: const Color(0xFF1E1E2E),
-    ),
+    colorScheme: scheme,
     useMaterial3: true,
     fontFamily: GoogleFonts.inter().fontFamily,
     appBarTheme: const AppBarTheme(
@@ -238,17 +243,19 @@ ThemeData buildDarkTheme() {
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: Colors.grey.shade700, width: 1),
       ),
+      // The scheme's primary, not the deep purple it was: that ring sat at
+      // 1.7:1 on the field, under the 3:1 a focus mark needs to be seen.
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF7209B7), width: 2),
+        borderSide: BorderSide(color: scheme.primary, width: 2),
       ),
       filled: true,
       fillColor: Colors.grey.shade900,
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF7209B7),
-        foregroundColor: Colors.white,
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
       ),
     ),
     textTheme: TextTheme(

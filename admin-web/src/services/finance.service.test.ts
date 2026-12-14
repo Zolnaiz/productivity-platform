@@ -25,4 +25,15 @@ describe('financeService demo storage', () => {
     expect(expenses[0]).toHaveProperty('amount');
     expect(localStorage.getItem('productivity-demo-expenses')).not.toBe('{broken-json');
   });
+
+  it('leaves the demo person’s own claim to somebody else, as the server does', async () => {
+    const { financeService } = await import('./finance.service');
+    const own = await financeService.createExpense({ title: 'Gloves', category: 'materials', amount: 9000, status: 'submitted' } as never);
+
+    await expect(financeService.updateExpense(own.id, { status: 'approved' })).rejects.toMatchObject({
+      response: { data: { errorCode: 'SELF_REVIEW' } },
+    });
+    // Somebody else's claim (the seed's second) is theirs to decide.
+    await expect(financeService.updateExpense('ex-2', { status: 'approved' })).resolves.toMatchObject({ status: 'approved' });
+  });
 });

@@ -423,7 +423,7 @@ export class UpsertFiveSLayoutDto extends OrganizationScopedDto {
    */
   @EmptyIsAbsent()
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   baseUpdatedAt?: string;
 
   @IsString()
@@ -555,7 +555,7 @@ export class SaveFiveSGuidelineRecordsDto extends OrganizationScopedDto {
    */
   @EmptyIsAbsent()
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   baseUpdatedAt?: string;
 }
 

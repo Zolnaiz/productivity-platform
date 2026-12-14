@@ -23,6 +23,7 @@ import { creditUse, gradeStructure, kpiByDepartment, levelDistribution, retentio
 import { isPeriod } from './performance';
 import { PerformanceService } from './performance.service';
 import { SkillsService } from './skills.service';
+import { dayOf, todayIn } from './task-completion';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 
@@ -54,7 +55,7 @@ export class HrAnalyticsService {
       this.skills.gaps(user),
       this.kpis.createQueryBuilder('k').select('DISTINCT k.user_id', 'userId').where('k.organization_id = :organizationId AND k.period = :period AND k."deletedAt" IS NULL', { organizationId, period }).getRawMany<{ userId: string }>(),
       this.ledger.find({ where: { organizationId }, select: ['userId', 'amount', 'reason'] }),
-      this.checkins.averageFeeling(mondayOf(new Date().toISOString().slice(0, 10)), user),
+      this.checkins.averageFeeling(mondayOf(todayIn()), user),
     ]);
     const active = members.filter((member) => member.isActive);
     const profileOf = new Map(profiles.map((profile) => [profile.userId, profile]));
@@ -81,9 +82,9 @@ export class HrAnalyticsService {
       credits: creditUse(credits),
       retention: retention(
         members.map((member) => ({
-          joinedOn: profileOf.get(member.id)?.hiredOn ?? new Date(member.createdAt).toISOString().slice(0, 10),
+          joinedOn: profileOf.get(member.id)?.hiredOn ?? dayOf(member.createdAt)!,
           active: member.isActive,
-          leftOn: member.isActive ? null : new Date(member.updatedAt).toISOString().slice(0, 10),
+          leftOn: member.isActive ? null : dayOf(member.updatedAt)!,
         })),
         `${year}-01-01`,
         `${year}-12-31`,

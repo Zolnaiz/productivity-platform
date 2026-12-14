@@ -3,6 +3,7 @@
  */
 import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
 import { X, CheckCircle, AlertCircle, AlertTriangle, Info } from 'lucide-react';
+import { localTime } from '../utils/localDay';
 
 export type NotificationType = 'success' | 'error' | 'warning' | 'info';
 
@@ -183,11 +184,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                   {notification.action.label}
                 </button>
               )}
-              <div className="mt-2 text-xs text-gray-500 dark:text-gray-500">
-                {notification.createdAt.toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
+              <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                {localTime(notification.createdAt)}
               </div>
             </div>
           </div>

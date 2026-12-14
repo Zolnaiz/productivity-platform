@@ -17,6 +17,7 @@ import { ideaService } from '../services/idea.service';
 import { peopleService } from '../services/people.service';
 import { Idea, IdeaDecision, IdeaStatus } from '../types/idea.types';
 import { TeamUser, memberName } from '../types/people.types';
+import { dayOfStamp } from '../utils/localDay';
 
 type Filter = 'all' | IdeaStatus;
 
@@ -245,7 +246,7 @@ const IdeasPage: React.FC = () => {
                   <div className="min-w-0">
                     <h2 className="font-semibold text-gray-900 dark:text-white">{idea.title}</h2>
                     <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-400">
-                      {t('ideas.byWhen', { name: nameOf(idea.authorId), date: idea.createdAt?.slice(0, 10) ?? '' })}
+                      {t('ideas.byWhen', { name: nameOf(idea.authorId), date: dayOfStamp(idea.createdAt) })}
                       {idea.area && ` · ${idea.area}`}
                     </p>
                   </div>
@@ -282,7 +283,12 @@ const IdeasPage: React.FC = () => {
                       {t('ideas.openTask')}
                     </Link>
                   )}
-                  {canReview && idea.status === 'submitted' && (
+                  {/* A taken-up idea earns its author credits, so the server
+                      leaves a reviewer's own idea to another manager (SELF_REVIEW). */}
+                  {canReview && idea.authorId === user?.id && (idea.status === 'submitted' || idea.status === 'approved') && (
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{t('ideas.ownIdeaReviewer')}</span>
+                  )}
+                  {canReview && idea.authorId !== user?.id && idea.status === 'submitted' && (
                     <>
                       <Button size="sm" icon={Check} type="button" onClick={() => startDeciding(idea, 'approved')}>
                         {t('ideas.takeUp')}
@@ -292,7 +298,7 @@ const IdeasPage: React.FC = () => {
                       </Button>
                     </>
                   )}
-                  {canReview && idea.status === 'approved' && (
+                  {canReview && idea.authorId !== user?.id && idea.status === 'approved' && (
                     <Button size="sm" variant="outline" icon={Check} type="button" onClick={() => startDeciding(idea, 'done')}>
                       {t('ideas.markDone')}
                     </Button>

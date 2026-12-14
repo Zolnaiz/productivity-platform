@@ -83,7 +83,7 @@ def _style(ax):
 
 
 def tests_by_suite(results):
-    """I ба II үзлэгийн хоорондох тестийн өсөлт, suite бүрээр."""
+    """I үзлэгээс хойших тестийн өсөлт, suite бүрээр (сүүлийн бүтэн ажиллагаатай харьцуулна)."""
     now = results['suites']
     labels = [label for _, _, label in SUITES]
     before = [REVIEW1_TESTS[key] for key, _, _ in SUITES]
@@ -91,7 +91,7 @@ def tests_by_suite(results):
     fig, ax = plt.subplots(figsize=(8.6, 4.2))
     y = range(len(labels))
     ax.barh([i + 0.2 for i in y], before, height=0.38, color=LINE, label='I үзлэг · 2026.09.30')
-    ax.barh([i - 0.2 for i in y], after, height=0.38, color=NAVY, label='II үзлэг · ' + results['date'].replace('-', '.'))
+    ax.barh([i - 0.2 for i in y], after, height=0.38, color=NAVY, label='Одоо · ' + results['date'].replace('-', '.'))
     for i, (b, a) in enumerate(zip(before, after)):
         ax.text(a + 12, i - 0.2, f'{a:,}'.replace(',', ' '), va='center', fontsize=10, color=INK, fontweight='bold')
         ax.text(b + 12, i + 0.2, f'{b:,}'.replace(',', ' ') if b else 'байгаагүй', va='center', fontsize=9,

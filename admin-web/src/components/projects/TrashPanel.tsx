@@ -12,6 +12,7 @@ import Button from '../common/Button';
 import Card from '../common/Card';
 import { apiErrorMessage } from '../../i18n/apiError';
 import { TrashItem, trashService } from '../../services/trash.service';
+import { dayOfStamp } from '../../utils/localDay';
 
 interface TrashPanelProps {
   canRestoreProjects: boolean;
@@ -87,7 +88,7 @@ const TrashPanel: React.FC<TrashPanelProps> = ({ canRestoreProjects, onRestored 
                       </div>
                       <div className="text-xs text-gray-500">
                         {item.projectName && `${item.projectName} · `}
-                        {t('trash.deleted', { date: item.deletedAt.slice(0, 10) })} · {t('trash.daysLeft', { count: item.daysLeft })}
+                        {t('trash.deleted', { date: dayOfStamp(item.deletedAt) })} · {t('trash.daysLeft', { count: item.daysLeft })}
                         {item.waitsForProject && ` · ${t('trash.projectFirst')}`}
                       </div>
                     </div>

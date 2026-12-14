@@ -1,7 +1,8 @@
 /**
  * Body of a finished focus session.
  */
-import { IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsCalendarDay } from '../../shared/dates/is-calendar-day.decorator';
 
 export class CreateFocusSessionDto {
   @IsString()
@@ -16,6 +17,6 @@ export class CreateFocusSessionDto {
 
   /** YYYY-MM-DD; left out, today on the organization's calendar. */
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsCalendarDay()
   date?: string;
 }

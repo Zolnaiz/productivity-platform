@@ -1,6 +1,7 @@
 /** Unit test for FiveSFloorPlanSetup.tsx: FiveSFloorPlanSetup canvas interactions. */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '../../i18n';
 import FiveSFloorPlanSetup from './FiveSFloorPlanSetup';
 import { ThemeProvider } from '../../contexts/ThemeContext';
 import { FiveSLayoutPlan } from '../../types/fiveS.types';
@@ -15,7 +16,6 @@ const serviceMocks = vi.hoisted(() => ({
   createZone: vi.fn(),
   createObject: vi.fn(),
   resetPlan: vi.fn(),
-  buildZoneLabelsCsv: vi.fn(() => ''),
   getMembers: vi.fn(),
   getDepartments: vi.fn(),
   createTask: vi.fn(),
@@ -34,7 +34,6 @@ vi.mock('../../services/fiveSLayout.service', () => ({
     createZone: serviceMocks.createZone,
     createObject: serviceMocks.createObject,
     resetPlan: serviceMocks.resetPlan,
-    buildZoneLabelsCsv: serviceMocks.buildZoneLabelsCsv,
     buildZoneLabelRows: serviceMocks.buildZoneLabelRows,
   },
 }));
@@ -150,7 +149,6 @@ describe('FiveSFloorPlanSetup canvas interactions', () => {
     serviceMocks.getPlan.mockResolvedValue(buildPlan());
     serviceMocks.getPlans.mockImplementation(async () => [await serviceMocks.getPlan()]);
     serviceMocks.savePlan.mockResolvedValue(undefined);
-    serviceMocks.buildZoneLabelsCsv.mockReturnValue('');
     serviceMocks.getAuditRuns.mockResolvedValue([]);
     serviceMocks.listAttachments.mockResolvedValue([]);
     serviceMocks.buildZoneLabelRows.mockReturnValue([]);
@@ -187,6 +185,19 @@ describe('FiveSFloorPlanSetup canvas interactions', () => {
     expect(task.description).not.toContain('[object Object]');
   });
 
+  it('shows a renamed floor under its new name in the floor picker', async () => {
+    // The picker listed the plans as first loaded, so a floor renamed in the
+    // form beside it kept its old name there until the page was reloaded.
+    renderEditor();
+    expect(await screen.findByText('Selected zone')).toBeTruthy();
+
+    const picker = screen.getByLabelText('Floor plan') as HTMLSelectElement;
+    const floor = screen.getByLabelText('Floor') as HTMLInputElement;
+    fireEvent.change(floor, { target: { value: 'Mezzanine' } });
+
+    await waitFor(() => expect(picker.selectedOptions[0].text).toContain('Mezzanine'));
+  });
+
   it('says so when a change to the plan was not saved', async () => {
     // Every save of an audited plan was once refused, and the editor showed
     // nothing: an hour of drawing that nobody else would ever see.
@@ -199,6 +210,37 @@ describe('FiveSFloorPlanSetup canvas interactions', () => {
     expect(
       (await screen.findByRole('alert', {}, { timeout: 4000 })).textContent,
     ).toContain('The last change to the plan was not saved');
+  });
+
+  it('starts an area made from a preset with its contents in the reader’s language', async () => {
+    // The name was translated; what the area held and its standard came out English.
+    serviceMocks.createZone.mockReturnValue({ ...buildPlan().zones[0], id: 'z-new', code: 'A02', name: '' });
+    await i18n.changeLanguage('mn');
+    try {
+      renderEditor();
+      await screen.findAllByRole('button', { name: /Хүлээн авах/ });
+
+      fireEvent.click(screen.getAllByRole('button', { name: /Хүлээн авах/ })[0]);
+
+      expect(await screen.findByDisplayValue('Зочны ширээ, хүлээлгийн сандал, ирсэн бичиг баримтын тавиур')).toBeTruthy();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+
+  it('keeps a change that was waiting to be saved when a reset fails', async () => {
+    // The reset dropped the waiting write so it could not undo the reset;
+    // when the reset itself failed, the change went with it.
+    serviceMocks.resetPlan.mockRejectedValue(new Error('offline'));
+    renderEditor();
+    expect(await screen.findByText('Selected zone')).toBeTruthy();
+
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+
+    expect(await screen.findByText('The floorplan could not be reset. Your version is kept.')).toBeTruthy();
+    await waitFor(() => expect(serviceMocks.savePlan).toHaveBeenCalled());
+    expect(serviceMocks.savePlan.mock.calls.at(-1)[0].zones[0].x).toBe(101);
   });
 
   it('exports the area register in the reader’s words, next action included', async () => {
@@ -229,6 +271,42 @@ describe('FiveSFloorPlanSetup canvas interactions', () => {
       expect(csv).toContain('"2 Set"');
       expect(csv).toContain('Advance to 3 Shine');
       expect(csv).not.toContain('Maintain current standard');
+    } finally {
+      URL.createObjectURL = originalCreate;
+      URL.revokeObjectURL = originalRevoke;
+    }
+  });
+
+  it('exports the zone labels in the reader’s words, stage by name', async () => {
+    // The sheet had English headings whatever the page said, and the stage's key.
+    const blobs: Blob[] = [];
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = ((blob: Blob) => {
+      blobs.push(blob);
+      return 'blob:csv';
+    }) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = () => undefined;
+    const label = { lastAuditScore: '', lastAuditAt: '', redTags: 0, lastCleaned: '', contents: '', standard: '', labelNote: '' };
+    serviceMocks.buildZoneLabelRows.mockReturnValue([
+      { ...label, id: 'zone-1', code: 'A01', zone: 'Reception', owner: 'Demo Owner', stage: 'set_in_order', auditCycle: 'weekly' },
+      { ...label, id: 'zone-2', code: 'A02', zone: 'Workstations', owner: 'Unassigned', stage: 'sort', auditCycle: 'weekly' },
+    ] as never);
+
+    try {
+      renderEditor();
+      expect(await screen.findByText('Selected zone')).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Area labels (CSV)' }));
+
+      const csv = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.readAsText(blobs[0]);
+      });
+      expect(csv.split(/\r?\n/)[0]).toContain('"Code","Area","Owner","Stage"');
+      expect(csv).toContain('"A01","Reception","Demo Owner","2 Set"');
+      expect(csv).not.toContain('set_in_order');
     } finally {
       URL.createObjectURL = originalCreate;
       URL.revokeObjectURL = originalRevoke;

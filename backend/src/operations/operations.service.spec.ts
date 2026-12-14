@@ -604,6 +604,72 @@ describe('OperationsService organization scoping', () => {
       await expect(service.updateExpense('e2', { amount: 1200 } as never, manager)).resolves.toMatchObject({ amount: 1200 });
     });
 
+    it('keeps who submitted an expense, so a manager cannot hand their own claim to somebody and approve it', async () => {
+      const { service, repositories } = createService();
+      const manager = { id: 'm1', role: 'manager', organizationId: 'org-1' };
+      const own = { id: 'e3', organizationId: 'org-1', status: 'submitted', submittedBy: 'm1' };
+      repositories.expenses.findOne.mockImplementation(async () => own);
+      repositories.expenses.save.mockImplementation(async (value: any) => value);
+
+      await expect(service.updateExpense('e3', { submittedBy: 'u7', amount: 900 } as never, manager)).resolves.toMatchObject({
+        submittedBy: 'm1',
+        amount: 900,
+      });
+      await expect(service.updateExpense('e3', { status: 'approved' } as never, manager)).rejects.toMatchObject({
+        response: expect.objectContaining({ errorCode: 'SELF_REVIEW' }),
+      });
+    });
+
+    it('sends an approved expense back for a decision when what it claims changes', async () => {
+      // Approved at 10, the claim could otherwise be raised to any sum and stay
+      // in the month's approved total without anybody agreeing to the new one.
+      const { service, repositories } = createService();
+      const manager = { id: 'm1', role: 'manager', organizationId: 'org-1' };
+      const approved = () => ({ id: 'e4', organizationId: 'org-1', status: 'approved', submittedBy: 'm1', amount: 10 });
+      repositories.expenses.save.mockImplementation(async (value: any) => value);
+
+      repositories.expenses.findOne.mockResolvedValueOnce(approved());
+      await expect(service.updateExpense('e4', { amount: 10000 } as never, manager)).resolves.toMatchObject({
+        amount: 10000,
+        status: 'submitted',
+      });
+
+      // A note, or the same amount sent again, leaves the decision standing.
+      repositories.expenses.findOne.mockResolvedValueOnce(approved());
+      await expect(service.updateExpense('e4', { amount: 10, note: 'receipt' } as never, manager)).resolves.toMatchObject({
+        status: 'approved',
+      });
+
+      // Another manager correcting the figure while deciding decides the new one.
+      repositories.expenses.findOne.mockResolvedValueOnce(approved());
+      await expect(
+        service.updateExpense('e4', { amount: 12, status: 'rejected' } as never, { ...manager, id: 'm2' }),
+      ).resolves.toMatchObject({ amount: 12, status: 'rejected' });
+    });
+
+    it('keeps a task with its author while their documents wait for review', async () => {
+      // Handed on mid-review, the author would no longer be the assignee the
+      // review refuses, and could approve their own documents.
+      const { service, repositories } = createService();
+      const manager = { id: 'm1', role: 'manager', organizationId: 'org-1' };
+      repositories.tasks.findOne.mockResolvedValue({
+        id: 't1',
+        organizationId: 'org-1',
+        status: 'review',
+        assigneeId: 'm1',
+        reviewStatus: 'submitted',
+      });
+
+      await expect(service.updateTask('t1', { assigneeId: 'u7' } as never, manager)).rejects.toMatchObject({
+        response: expect.objectContaining({ errorCode: 'DELIVERABLE_LOCKED' }),
+      });
+      await expect(service.updateTask('t1', { assigneeId: null } as never, manager)).rejects.toMatchObject({
+        response: expect.objectContaining({ errorCode: 'DELIVERABLE_LOCKED' }),
+      });
+      // Any other edit is not a hand-over.
+      await expect(service.updateTask('t1', { priority: 'high' } as never, manager)).resolves.toBeDefined();
+    });
+
     it('can take work off somebody', async () => {
       const { service, repositories } = createService();
       repositories.tasks.findOne.mockResolvedValue({ id: 't1', organizationId: 'org-1', status: 'todo', assigneeId: 'u1' });
@@ -1366,6 +1432,10 @@ describe('OperationsService organization scoping', () => {
         averageAssessmentScore: 70,
       });
       expect(summary.recent.projects.map((project: { id: string }) => project.id)).toEqual(['p-mine', 'p-worked']);
+      // Only their own rows are read, not the organization's whole history.
+      expect(repositories.tasks.find).toHaveBeenCalledWith({ where: expect.objectContaining({ assigneeId: 'u1' }) });
+      expect(repositories.workLogs.find).toHaveBeenCalledWith({ where: expect.objectContaining({ userId: 'u1' }) });
+      expect(repositories.expenses.find).toHaveBeenCalledWith({ where: expect.objectContaining({ submittedBy: 'u1' }) });
     });
 
     it('shows a manager the whole organization, and reads it in that organization only', async () => {
@@ -1431,6 +1501,20 @@ describe('OperationsService organization scoping', () => {
       expect(template).toMatchObject({ organizationId: 'org-1', questions: [] });
       expect(response).toMatchObject({ organizationId: 'org-1', respondentId: 'u1', answers: [] });
       expect(response.submittedAt).toBeInstanceOf(Date);
+    });
+
+    it('files answers as the signed-in person’s, whoever the payload names, and never re-labels them', async () => {
+      const { service, repositories } = createService();
+      const user = { id: 'u1', organizationId: 'org-1' };
+
+      const response = await service.createAssessmentResponse({ templateId: 'a1', respondentId: 'u9' } as any, user);
+      expect(response).toMatchObject({ respondentId: 'u1' });
+
+      repositories.assessmentResponses.findOne.mockResolvedValue({ id: 'r1', organizationId: 'org-1', respondentId: 'u1' });
+      repositories.assessmentResponses.save.mockImplementation(async (value: any) => value);
+      await expect(
+        service.updateAssessmentResponse('r1', { respondentId: 'u9', status: 'reviewed' } as any, user),
+      ).resolves.toMatchObject({ respondentId: 'u1', status: 'reviewed' });
     });
 
     it('edits a template or answer only inside the caller’s organization, and never moves it out', async () => {

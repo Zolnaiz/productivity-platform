@@ -88,43 +88,63 @@ class ProductivityApp extends StatelessWidget {
         ChangeNotifierProvider(
             create: (_) => FiveSProvider(ApiService(), outbox: outbox, cache: readCache)),
       ],
-      child: Consumer<ThemeProvider>(
-        builder:
-            (BuildContext context, ThemeProvider themeProvider, Widget? child) {
-          return MaterialApp.router(
-            // What Android shows in the recent-apps list: the same name as
-            // under the launcher icon (app_name in android/app/build.gradle).
-            title: 'Бүтээмж',
-            supportedLocales: const [Locale('en'), Locale('mn')],
-            localizationsDelegates: const [
-              MongolianMaterialDelegate(),
-              MongolianCupertinoDelegate(),
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            debugShowCheckedModeBanner: false,
-            theme: buildLightTheme(),
-            darkTheme: buildDarkTheme(),
-            themeMode: themeProvider.themeMode,
-            routerConfig: AppRouter.createRouter(
-              Provider.of<AuthProvider>(context, listen: false),
-            ),
-            // The phone's text size is the reader's: somebody who enlarged
-            // it needs it here too. Held at twice the default, where the
-            // screens are checked, so a very large setting cannot push a
-            // button off the screen.
-            builder: (BuildContext context, Widget? child) {
-              return MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                    textScaler: MediaQuery.textScalerOf(context)
-                        .clamp(maxScaleFactor: maxTextScale)),
-                child: child!,
-              );
-            },
-          );
-        },
-      ),
+      child: const _AppShell(),
+    );
+  }
+}
+
+/// The app under the providers. The router is made once here: made inside a
+/// provider's builder, it was made again on every rebuild, which would send the
+/// person back to the first screen each time the theme or language changed.
+class _AppShell extends StatefulWidget {
+  const _AppShell();
+
+  @override
+  State<_AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<_AppShell> {
+  late final _router =
+      AppRouter.createRouter(Provider.of<AuthProvider>(context, listen: false));
+
+  @override
+  Widget build(BuildContext context) {
+    final themeMode = context.select((ThemeProvider theme) => theme.themeMode);
+    // Selected, not watched: only a change of language rebuilds the app, not
+    // every change of sign-in state.
+    final locale = context.select((AuthProvider auth) => auth.locale);
+    return MaterialApp.router(
+      // What Android shows in the recent-apps list: the same name as
+      // under the launcher icon (app_name in android/app/build.gradle).
+      title: 'Бүтээмж',
+      supportedLocales: const [Locale('en'), Locale('mn')],
+      localizationsDelegates: const [
+        MongolianMaterialDelegate(),
+        MongolianCupertinoDelegate(),
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      debugShowCheckedModeBanner: false,
+      theme: buildLightTheme(),
+      darkTheme: buildDarkTheme(),
+      themeMode: themeMode,
+      // The signed-in person's language (AuthProvider.locale), else null for
+      // the phone's own: the web likewise shows the app in theirs.
+      locale: locale,
+      routerConfig: _router,
+      // The phone's text size is the reader's: somebody who enlarged
+      // it needs it here too. Held at twice the default, where the
+      // screens are checked, so a very large setting cannot push a
+      // button off the screen.
+      builder: (BuildContext context, Widget? child) {
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+              textScaler: MediaQuery.textScalerOf(context)
+                  .clamp(maxScaleFactor: maxTextScale)),
+          child: child!,
+        );
+      },
     );
   }
 }

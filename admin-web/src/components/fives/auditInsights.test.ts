@@ -1,6 +1,7 @@
 /** Unit test for auditInsights.ts: the audit trend. */
 import { describe, expect, it } from 'vitest';
 import { lastMonths, monthlyTrend, shortfallPareto } from './auditInsights';
+import { localDay } from '../../utils/localDay';
 
 const templates = [
   {
@@ -50,6 +51,15 @@ describe('the audit trend', () => {
       { month: '2026-08', average: null, count: 0 },
       { month: '2026-09', average: 86, count: 2 },
     ]);
+  });
+
+  it('puts a walk in the month it was on the reader’s calendar, not UTC’s', () => {
+    // The last moment of August in UTC: already September east of Greenwich.
+    const moment = '2026-08-31T23:30:00Z';
+    const month = localDay(new Date(moment)).slice(0, 7);
+    const trend = monthlyTrend([run('a', 't1', moment, 70, [])], '2026-09-28', 2);
+
+    expect(trend.find((point) => point.month === month)?.count).toBe(1);
   });
 });
 

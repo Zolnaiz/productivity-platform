@@ -245,6 +245,13 @@ export class TaskRecords {
       if (completionRefusal(project, task, payload.status, statusBefore)) throw apiError(ErrorCode.ApprovalRequired);
     }
     if ('assigneeId' in payload) {
+      // Documents waiting for review belong to whoever holds the task, and the
+      // review refuses its own assignee (deliverables.ts approveRefusal). Were
+      // the task handed on meanwhile, its author could approve their own work;
+      // it changes hands once the review is decided.
+      if (task.reviewStatus === 'submitted' && (payload.assigneeId ?? null) !== (task.assigneeId ?? null)) {
+        throw apiError(ErrorCode.DeliverableLocked);
+      }
       await this.assertAssignable(payload.assigneeId, task.organizationId);
       // Only when it changes hands: editing a task somebody already holds is not giving them more.
       if (payload.assigneeId && payload.assigneeId !== task.assigneeId) {

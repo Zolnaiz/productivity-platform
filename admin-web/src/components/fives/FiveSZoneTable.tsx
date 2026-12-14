@@ -226,14 +226,30 @@ const FiveSZoneTable: React.FC = () => {
                 const rowProblems = problems[zone.id] ?? [];
                 return (
                   <tr key={zone.id} className="align-top">
-                    <td className="w-24 px-2 py-2">
-                      <input
-                        aria-label={t('fiveSTable.codeOf', { name: zone.name })}
-                        className={cell}
-                        value={zone.code}
-                        disabled={!canEdit}
-                        onChange={(event) => edit(zone.id, { code: event.target.value })}
-                      />
+                    {/* A floor so a narrow window scrolls the table rather than
+                        squeezing the code to one letter ("A" for "A01"). */}
+                    <td className="w-24 min-w-[5.5rem] px-2 py-2">
+                      {canEdit || !plan ? (
+                        <input
+                          aria-label={t('fiveSTable.codeOf', { name: zone.name })}
+                          className={cell}
+                          value={zone.code}
+                          disabled={!canEdit}
+                          onChange={(event) => edit(zone.id, { code: event.target.value })}
+                        />
+                      ) : (
+                        // Somebody who only checks areas came here from "Check an
+                        // area": the code is their way in to the area's page and
+                        // its checklist. The QR in the last column was the only
+                        // one, and on a phone it is off the screen.
+                        <Link
+                          to={zonePath(plan.id, zone.id)}
+                          title={t('fiveSTable.openZone')}
+                          className="inline-block py-2 font-medium text-blue-600 hover:underline dark:text-blue-400"
+                        >
+                          {zone.code}
+                        </Link>
+                      )}
                     </td>
                     <td className="min-w-[10rem] px-2 py-2">
                       <input
@@ -249,7 +265,7 @@ const FiveSZoneTable: React.FC = () => {
                         </p>
                       ))}
                     </td>
-                    <td className="w-24 px-2 py-2">
+                    <td className="w-24 min-w-[5.5rem] px-2 py-2">
                       <input
                         aria-label={t('fiveSTable.areaOf', { code: zone.code })}
                         className={cell}
@@ -301,8 +317,11 @@ const FiveSZoneTable: React.FC = () => {
                       <span className="block text-xs text-gray-600 dark:text-gray-400">
                         {t('fiveSTable.photoCount', { count: photos[zone.id] ?? 0 })}
                       </span>
+                      {/* `relative` on the label keeps the visually hidden input
+                          inside the table's scroll box; without it the input is
+                          placed against the page and widens it on a phone. */}
                       {canEdit && savedIds.has(zone.id) && (
-                        <label className="mt-1 inline-flex cursor-pointer items-center gap-1 text-xs text-blue-600">
+                        <label className="relative mt-1 inline-flex cursor-pointer items-center gap-1 text-xs text-blue-600">
                           <ImagePlus className="h-4 w-4" />
                           {t('fiveSTable.addPhoto')}
                           <input

@@ -47,6 +47,47 @@ void main() {
     expect(find.text('Email or password is incorrect.'), findsOneWidget);
   });
 
+  // Seen on an emulator: the keyboard's key on the email field only closed the
+  // keyboard, so signing in meant closing it and finding the button.
+  testWidgets('signs in from the keyboard: next to the password, done to send',
+      (tester) async {
+    var asked = 0;
+    final (api, _, _) = await makeApi((_) {
+      asked++;
+      return jsonReply({'statusCode': 401, 'errorCode': 'AUTH_INVALID_CREDENTIALS'},
+          status: 401);
+    });
+    await tester.pumpWidget(ChangeNotifierProvider(
+        create: (_) => AuthProvider(apiService: api),
+        child: const MaterialApp(
+            locale: Locale('en'),
+            supportedLocales: [Locale('en'), Locale('mn')],
+            localizationsDelegates: testDelegates,
+            home: LoginScreen())));
+    await tester.pumpAndSettle();
+
+    await tester.showKeyboard(find.byType(TextFormField).at(0));
+    tester.testTextInput.enterText('worker@example.com');
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    final password = tester.widget<EditableText>(find.descendant(
+        of: find.byType(TextFormField).at(1), matching: find.byType(EditableText)));
+    expect(password.focusNode.hasFocus, isTrue);
+
+    tester.testTextInput.enterText('incorrect');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(asked, 1);
+    expect(find.text('Email or password is incorrect.'), findsOneWidget);
+
+    // Still there once a snackbar would have gone, and gone once they retype.
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byKey(const Key('sign-in-failure')), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(1), 'incorrect2');
+    await tester.pump();
+    expect(find.byKey(const Key('sign-in-failure')), findsNothing);
+  });
+
   testWidgets('keeps the form and says why when the real router is in place',
       (tester) async {
     // The router sent the sign-in screen to the splash while it waited, so a

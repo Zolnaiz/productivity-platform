@@ -276,6 +276,41 @@ describe('operations API over HTTP', () => {
     });
   });
 
+  describe('how large a request may be', () => {
+    it('takes a body well past Express’s 100 kB default, as a plan with its blueprint image is', async () => {
+      // 300 kB of text: refused by the default parser with 413 before any route saw it.
+      const response = await request(app.getHttpServer())
+        .post('/api/departments')
+        .set('Authorization', as(UserRole.ADMIN))
+        .send({ name: 'Maintenance', focusArea: 'a'.repeat(300_000) });
+
+      // The route's own answer (here a 400 for a field too long), not the parser's.
+      expect(response.status).toBeLessThan(500);
+      expect(response.status).not.toBe(413);
+    });
+
+    it('answers a body past the limit as too large, not as a failure of ours', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/departments')
+        .set('Authorization', as(UserRole.ADMIN))
+        .send({ name: 'Maintenance', focusArea: 'a'.repeat(11 * 1024 * 1024) });
+
+      expect(response.status).toBe(413);
+      expect(response.body.errorCode).toBe('FILE_TOO_LARGE');
+    });
+
+    it('answers a body that is not JSON as the caller’s mistake', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/departments')
+        .set('Authorization', as(UserRole.ADMIN))
+        .set('Content-Type', 'application/json')
+        .send('{"name": "Maintenance",');
+
+      expect(response.status).toBe(400);
+      expect(response.body.errorCode).toBe('VALIDATION_FAILED');
+    });
+  });
+
   describe('the layers a plan is audited in', () => {
     const plan = {
       name: 'Ground floor',

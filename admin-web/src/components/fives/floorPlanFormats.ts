@@ -14,6 +14,5 @@ export const escapeHtml = (value: string | number | undefined) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-export const escapeCsvCell = (value: string | number | undefined) => `"${String(value ?? '').replace(/"/g, '""')}"`;
 
 export type AuditWalkStatus = 'overdue' | 'due_today' | 'upcoming' | 'scheduled';

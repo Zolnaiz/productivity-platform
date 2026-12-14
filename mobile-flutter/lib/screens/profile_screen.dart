@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../utils/phase_one_strings.dart';
 import 'email_choices.dart';
@@ -69,6 +71,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _saveDetails() async {
     final strings = PhaseOneStrings(Localizations.localeOf(context));
     final messenger = ScaffoldMessenger.of(context);
+    // Nullable: the screen is also shown on its own in tests, with no sign-in state above it.
+    final auth = Provider.of<AuthProvider?>(context, listen: false);
     setState(() => _detailsError = null);
     try {
       await widget.api.updateProfile(
@@ -76,6 +80,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           lastName: _last.text.trim(),
           phone: _phone.text.trim(),
           language: _language);
+      // The app switches to the saved language straight away, as the web does.
+      await auth?.useLanguage(_language);
       messenger.showSnackBar(SnackBar(content: Text(strings.text('profileSaved'))));
     } catch (e) {
       if (mounted) setState(() => _detailsError = strings.error(e));

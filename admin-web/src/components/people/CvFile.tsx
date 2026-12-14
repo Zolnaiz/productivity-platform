@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import Button from '../common/Button';
 import { apiErrorMessage } from '../../i18n/apiError';
 import { CV_ACCEPT, cvFileService, CvFileView } from '../../services/cvFile.service';
+import { dayOfStamp } from '../../utils/localDay';
 
 const CvFile: React.FC<{ userId: string }> = ({ userId }) => {
   const { t } = useTranslation();
@@ -53,7 +54,7 @@ const CvFile: React.FC<{ userId: string }> = ({ userId }) => {
           <button type="button" className="text-blue-600 underline hover:text-blue-800 dark:text-blue-400" onClick={() => run(() => cvFileService.download(userId, file))}>
             {t('org.credentials.cvFile.download', { name: file.fileName })}
           </button>
-          <span className="text-gray-500">{file.createdAt.slice(0, 10)}</span>
+          <span className="text-gray-500">{dayOfStamp(file.createdAt)}</span>
           {canChange && (
             <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => run(() => cvFileService.remove(file.id))}>
               {t('org.credentials.cvFile.remove')}

@@ -141,6 +141,14 @@ describe('reading an inbox', () => {
     expect(notifications.find).toHaveBeenCalledWith(expect.objectContaining({ take: 200 }));
   });
 
+  it('reads a limit that is not a number as the usual page', async () => {
+    const { service, notifications } = createService();
+
+    await service.findMine({ id: 'u1' }, Number('abc'));
+
+    expect(notifications.find).toHaveBeenCalledWith(expect.objectContaining({ take: 50 }));
+  });
+
   it('counts only what has not been read', async () => {
     const { service, notifications } = createService();
 

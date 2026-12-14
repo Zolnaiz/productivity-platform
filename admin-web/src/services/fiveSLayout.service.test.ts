@@ -199,16 +199,14 @@ describe('fiveSLayoutService demo storage', () => {
     expect(zone.stage).toBe('sort');
   });
 
-  it('builds CSV-ready 5S zone labels', async () => {
+  it('builds one label row per zone, with the id that its code opens', async () => {
     const { fiveSLayoutService } = await import('./fiveSLayout.service');
     const plan = await fiveSLayoutService.getPlan();
 
-    const csv = fiveSLayoutService.buildZoneLabelsCsv(plan);
+    const [reception] = fiveSLayoutService.buildZoneLabelRows(plan);
 
-    expect(csv).toContain('"Code","Zone","Owner","Stage","Audit cycle","Last audit score","Last audited","Red tags","Last cleaned"');
-    expect(csv).toContain('"A01","Reception","Demo Owner"');
-    expect(csv).toContain('"88%"');
-    expect(csv).toContain('"Front desk clear, visitor chairs aligned, documents sorted before 17:00."');
+    expect(reception).toMatchObject({ id: plan.zones[0].id, code: 'A01', zone: 'Reception', lastAuditScore: '88%' });
+    expect(reception.standard).toBe('Front desk clear, visitor chairs aligned, documents sorted before 17:00.');
   });
 
   it('loads real backend 5S layout when a real token succeeds', async () => {

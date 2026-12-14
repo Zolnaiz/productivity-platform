@@ -17,15 +17,22 @@ const PomodoroPage: React.FC = () => {
   const { t } = useTranslation();
   const saveFailed = useSaveFailure();
   const [sessions, setSessions] = useState<FocusSession[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [draft, setDraft] = useState({ title: '', minutes: '25' });
+  // While a session is on its way: a second press would record it twice.
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    productivityService.getFocusSessions().then(setSessions);
+    productivityService
+      .getFocusSessions()
+      .then(setSessions)
+      .catch(() => setLoadFailed(true));
   }, []);
 
   const createSession = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!draft.title.trim()) return;
+    if (saving || !draft.title.trim()) return;
+    setSaving(true);
     let session: Awaited<ReturnType<typeof productivityService.createFocusSession>>;
     try {
       session = await productivityService.createFocusSession({
@@ -36,6 +43,8 @@ const PomodoroPage: React.FC = () => {
     } catch (error) {
       saveFailed(error);
       return;
+    } finally {
+      setSaving(false);
     }
     setSessions((current) => [session, ...current]);
     setDraft({ title: '', minutes: '25' });
@@ -80,7 +89,7 @@ const PomodoroPage: React.FC = () => {
               value={draft.minutes}
               onChange={(event) => setDraft((current) => ({ ...current, minutes: event.target.value }))}
             />
-            <Button className="flex-1" type="submit">
+            <Button className="flex-1" type="submit" loading={saving}>
               {t('pomodoro.add')}
             </Button>
           </div>
@@ -89,6 +98,12 @@ const PomodoroPage: React.FC = () => {
 
       <Card title={t('pomodoro.sessions')}>
         <div className="space-y-3">
+          {/* A list that failed to load is said so, not shown as an empty one. */}
+          {loadFailed && (
+            <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+              {t('pomodoro.loadFailed')}
+            </p>
+          )}
           {sessions.length ? (
             sessions.map((session) => (
               <div key={session.id} className="flex items-center justify-between rounded-lg border border-gray-200 p-3 dark:border-gray-700">
@@ -99,7 +114,7 @@ const PomodoroPage: React.FC = () => {
                 <div className="font-semibold text-blue-600">{session.minutes}m</div>
               </div>
             ))
-          ) : (
+          ) : loadFailed ? null : (
             <EmptyState
               icon={Timer}
               title={t('pomodoro.emptyTitle')}

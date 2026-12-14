@@ -84,6 +84,21 @@ export const dayOf = (value?: Date | string | null, timeZone = organizationTimeZ
   return dayIn(timeZone, moment);
 };
 
+/**
+ * Finished by the day it was due, both on the organization's calendar.
+ *
+ * The one reading of "on time" for the credit rules (development.service),
+ * the on-time KPI (performance.service) and the team page (people.service):
+ * a task finished at 07:00 on its due day in Ulaanbaatar is still the day
+ * before in UTC, and one finished at 07:00 the next day is its due day. False
+ * when either day is missing.
+ */
+export const finishedOnTime = (task: CompletableTask, timeZone?: string) => {
+  const finished = dayOf(task.completedAt, timeZone);
+  const due = dayOf(task.dueDate, timeZone);
+  return Boolean(finished && due && finished <= due);
+};
+
 /** The month a task was planned for: when it is due, or when it was raised. */
 export const plannedMonth = (task: CompletableTask, timeZone?: string) =>
   monthOf(task.dueDate || task.createdAt, timeZone);

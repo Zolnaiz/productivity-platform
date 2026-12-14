@@ -12,6 +12,7 @@ import BulkInvite from '../components/people/BulkInvite';
 import { apiErrorMessage } from '../i18n/apiError';
 import { peopleService } from '../services/people.service';
 import { Department } from '../types/people.types';
+import { dayOfStamp } from '../utils/localDay';
 import {
   IssuedInvitation,
   IssuedPasswordReset,
@@ -405,7 +406,7 @@ const TeamUsersPage: React.FC = () => {
               {
                 key: 'expires',
                 header: t('users.expires'),
-                render: (invitation) => new Date(invitation.expiresAt).toLocaleDateString(),
+                render: (invitation) => dayOfStamp(invitation.expiresAt),
               },
               {
                 key: 'actions',

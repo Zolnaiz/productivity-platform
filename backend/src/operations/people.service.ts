@@ -34,11 +34,12 @@ import {
   visibleAge,
   workPressure,
 } from './people';
-import { todayIn } from './task-completion';
+import { finishedOnTime, todayIn } from './task-completion';
 import { cleanQLevel } from './jobs';
 import { certificatesWithStatus, cleanCertificates, cleanCv, EMPTY_CV } from './credentials';
 import { PersonWorkload, workloadByPerson } from './workload';
 import { AssignmentHistoryService } from './assignment-history.service';
+import { isCalendarDay } from '../shared/dates/calendar-day';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 
@@ -150,7 +151,7 @@ export class PeopleService {
     };
     const done = count(finished, (row) => row.assigneeId);
     const onTime = count(
-      finished.filter((row) => row.dueDate && row.completedAt && new Date(row.completedAt).toISOString().slice(0, 10) <= String(row.dueDate).slice(0, 10)),
+      finished.filter((row) => finishedOnTime(row)),
       (row) => row.assigneeId,
     );
     const approvedBy = count(approved, (row) => row.assigneeId);
@@ -283,7 +284,7 @@ export class PeopleService {
       profile.cv = cv;
     }
     if (input.hiredOn !== undefined) {
-      profile.hiredOn = typeof input.hiredOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.hiredOn) ? input.hiredOn : null;
+      profile.hiredOn = isCalendarDay(input.hiredOn) ? input.hiredOn : null;
     }
     if (input.birthYear !== undefined) profile.birthYear = cleanBirthYear(input.birthYear, Number(today.slice(0, 4)));
     if (input.showAge !== undefined) profile.showAge = input.showAge === true;

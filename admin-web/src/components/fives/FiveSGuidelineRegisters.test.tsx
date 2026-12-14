@@ -91,3 +91,29 @@ describe('FiveSGuidelineRegisters row removal', () => {
     expect(screen.queryByDisplayValue('Assembly line')).toBeNull();
   });
 });
+
+describe('FiveSGuidelineRegisters assessment total', () => {
+  it('counts only the criteria the standard has now', async () => {
+    // A score stays stored when its criterion is taken out of the standard;
+    // counting it pushed the total past what anybody could see on the page.
+    localStorage.clear();
+    localStorage.setItem('demoSession', 'true');
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify({
+        improvements: [],
+        implementationCards: [],
+        assessmentScores: [
+          { id: 'policy-1', score: 4, note: '' },
+          { id: 'retired-criterion', score: 5, note: '' },
+        ],
+        checklistProgress: [],
+        updatedAt: '2026-09-01T00:00:00.000Z',
+      }),
+    );
+
+    render(<FiveSGuidelineRegisters />);
+
+    expect(await screen.findByText('4/45')).toBeTruthy();
+  });
+});

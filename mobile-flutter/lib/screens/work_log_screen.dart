@@ -148,7 +148,8 @@ class _WorkLogScreenState extends State<WorkLogScreen> {
     final selectedTask = _selectedTask(tasks.tasks);
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.text('today')), actions: [
+      // Its own name: titled "Today" it read as a second copy of the first tab.
+      appBar: AppBar(title: Text(strings.text('workLogTitle')), actions: [
         // The week sits beside the day it is written from. An icon with its
         // name as the tooltip: a worded button overflowed the bar at large text.
         IconButton(

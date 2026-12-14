@@ -205,13 +205,13 @@ class _OrgScreenState extends State<OrgScreen> {
         key: Key(key),
         leading: const Icon(Icons.person_off_outlined),
         title: Text(title),
-        subtitle: Text(strings.text('org.people').replaceAll('{count}', '${ids.length}')),
+        subtitle: Text(_people(strings, ids.length)),
         childrenPadding: const EdgeInsets.only(left: 16),
         children: [for (final id in ids) _person(id, strings)],
       );
 
   String _countsLine(Map counts, PhaseOneStrings strings) {
-    final parts = [strings.text('org.people').replaceAll('{count}', '${counts['people'] ?? 0}')];
+    final parts = [_people(strings, counts['people'] ?? 0)];
     if ((counts['over'] ?? 0) > 0) parts.add(strings.text('org.over').replaceAll('{count}', '${counts['over']}'));
     if ((counts['late'] ?? 0) > 0) parts.add(strings.text('org.late').replaceAll('{count}', '${counts['late']}'));
     return parts.join(' · ');
@@ -241,6 +241,10 @@ class _OrgScreenState extends State<OrgScreen> {
     );
   }
 }
+
+/// "1 person", "3 people": one count of people on a unit, team or the unplaced list.
+String _people(PhaseOneStrings strings, num count) =>
+    strings.text(count == 1 ? 'org.person' : 'org.people').replaceAll('{count}', '$count');
 
 String _initials(String name) {
   final parts = name.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).toList();

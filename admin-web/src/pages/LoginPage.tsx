@@ -14,19 +14,31 @@ const LoginPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { login, loginDemo } = useAuth();
-  const [email, setEmail] = useState('owner@example.com');
-  const [password, setPassword] = useState('Password123');
+  /*
+    The seed account's sign-in is filled in only where the demo is on (a
+    development build, or VITE_ENABLE_DEMO_MODE): a production build showed
+    every visitor a working owner's email and password whenever the seed data
+    had been loaded there.
+  */
+  const [email, setEmail] = useState(() => (isDemoEnabled() ? 'owner@example.com' : ''));
+  const [password, setPassword] = useState(() => (isDemoEnabled() ? 'Password123' : ''));
   const [error, setError] = useState<string | null>(null);
+  // While signing in: a second press would send a second sign-in.
+  const [signingIn, setSigningIn] = useState(false);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (signingIn) return;
     setError(null);
+    setSigningIn(true);
 
     try {
       await login({ email, password });
       navigate('/dashboard');
     } catch (submitError) {
       setError(apiErrorMessage(submitError, t));
+    } finally {
+      setSigningIn(false);
     }
   };
 
@@ -70,7 +82,7 @@ const LoginPage: React.FC = () => {
           </p>
         )}
 
-        <Button className="mt-6" fullWidth type="submit">
+        <Button className="mt-6" fullWidth type="submit" loading={signingIn}>
           {t('auth.signIn')}
         </Button>
 

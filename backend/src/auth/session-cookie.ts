@@ -42,8 +42,12 @@ export const readRefreshCookie = (request: CookieRequest): string | undefined =>
   for (const part of cookies.split(';')) {
     const [name, ...rest] = part.trim().split('=');
     if (name === REFRESH_COOKIE) {
-      const value = decodeURIComponent(rest.join('='));
-      return value || undefined;
+      // A malformed escape (%E0%A4%A) is no token at all, not a failure of ours (URIError, 500).
+      try {
+        return decodeURIComponent(rest.join('=')) || undefined;
+      } catch {
+        return undefined;
+      }
     }
   }
 

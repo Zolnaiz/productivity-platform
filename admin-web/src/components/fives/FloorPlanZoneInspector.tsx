@@ -31,6 +31,7 @@ import { formatArea, toMetres, toUnits } from './floorPlanScale';
 import { Department } from '../../types/people.types';
 import { FiveSLayoutPlan, FiveSRedTag, FiveSStage, FiveSZone } from '../../types/fiveS.types';
 import { TeamUser, memberName } from '../../types/people.types';
+import { dayOfStamp } from '../../utils/localDay';
 
 export interface FloorPlanZoneInspectorProps {
   addSelectedZoneRedTag: () => void;
@@ -436,7 +437,7 @@ const FloorPlanZoneInspector: React.FC<FloorPlanZoneInspectorProps> = ({
                 <div className="text-xs text-gray-500">
                   {t('fiveS.inspector.tagRaised', {
                     owner: redTag.ownerName || selectedZone.ownerName || t('fiveS.ui.unassigned'),
-                    date: redTag.createdAt ? redTag.createdAt.slice(0, 10) : '-',
+                    date: dayOfStamp(redTag.createdAt) || '-',
                   })}
                 </div>
                 <button

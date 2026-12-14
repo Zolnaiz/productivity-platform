@@ -4,19 +4,16 @@
 import { apiErrorMessage, errorCodeOf } from '../i18n/apiError';
 import { requestsService } from '../services/requests.service';
 import React, { useEffect, useMemo, useState } from 'react';
-import AssigneeLoad from '../components/workload/AssigneeLoad';
-import TaskDeliverables from '../components/deliverables/TaskDeliverables';
-import TaskChecklist from '../components/projects/TaskChecklist';
-import TaskReceipts from '../components/notifications/TaskReceipts';
+import NewTaskForm, { EMPTY_TASK_DRAFT, TASK_PRIORITIES } from '../components/tasks/NewTaskForm';
+import TaskDetails, { TASK_COLUMNS } from '../components/tasks/TaskDetails';
 import { LoadWarning } from '../components/workload/workload';
-import { Check, Columns3, List, Plus, Trash2 } from 'lucide-react';
+import { Check, Columns3, List, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { raisedDescription, raisedTitle } from '../components/common/raisedText';
+import { raisedTitle } from '../components/common/raisedText';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import Input from '../components/common/Input';
 import Modal from '../components/common/Modal';
 import Select from '../components/common/Select';
 import { scrollArea } from '../components/common/scrollArea';
@@ -27,15 +24,10 @@ import { peopleService } from '../services/people.service';
 import { Project, WorkTask } from '../types/operations.types';
 import { TeamUser, memberName } from '../types/people.types';
 
-const columns: Array<{ key: WorkTask['status']; labelKey: string }> = [
-  { key: 'backlog', labelKey: 'tasks.status.backlog' },
-  { key: 'todo', labelKey: 'tasks.status.todo' },
-  { key: 'in_progress', labelKey: 'tasks.status.inProgress' },
-  { key: 'review', labelKey: 'tasks.status.review' },
-  { key: 'done', labelKey: 'tasks.status.done' },
-];
+/** The board's columns, shared with the details panel's status choice. */
+const columns = TASK_COLUMNS;
 
-const priorities = ['low', 'medium', 'high'] as const;
+const priorities = TASK_PRIORITIES;
 
 const priorityDot: Record<string, string> = {
   high: 'bg-red-500',
@@ -50,15 +42,7 @@ const reviewBadge: Record<'submitted' | 'approved' | 'returned', string> = {
   approved: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200',
 };
 
-const emptyDraft = {
-  title: '',
-  description: '',
-  assigneeId: '',
-  projectId: '',
-  priority: 'medium',
-  dueDate: '',
-  estimatedHours: '1',
-};
+const emptyDraft = EMPTY_TASK_DRAFT;
 
 /** Mine, everybody's, nobody's, or one person's: what the board is showing. */
 type Filter = 'mine' | 'all' | 'unassigned' | string;
@@ -321,7 +305,15 @@ const TasksPage: React.FC = () => {
       if ((saved as { assignmentRequest?: unknown })?.assignmentRequest) setNotice(t('tasks.requestSent'));
     } catch (updateError) {
       setTasks((current) => current.map((item) => (item.id === task.id ? task : item)));
-      setError(errorCodeOf(updateError) === 'ASSIGNMENT_OVER_LIMIT' ? apiErrorMessage(updateError, t) : t(failureKey));
+      // The refusals that say what to do next get their own words; the rest the action's.
+      const code = errorCodeOf(updateError);
+      setError(
+        code === 'ASSIGNMENT_OVER_LIMIT'
+          ? apiErrorMessage(updateError, t)
+          : code === 'DELIVERABLE_LOCKED'
+            ? t('tasks.assignUnderReview')
+            : t(failureKey),
+      );
     }
   };
 
@@ -478,96 +470,21 @@ const TasksPage: React.FC = () => {
       )}
 
       <Modal isOpen={createOpen} onClose={() => setCreateOpen(false)} title={t('tasks.newTask')}>
-        <form onSubmit={handleCreate} className="space-y-4">
-          <Input
-            label={t('tasks.taskTitle')}
-            placeholder={t('tasks.taskTitle')}
-            value={draft.title}
-            onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))}
-            required
-          />
-          <Input
-            label={t('tasks.description')}
-            value={draft.description}
-            onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))}
-          />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Select
-              label={t('tasks.assignee')}
-              value={draft.assigneeId}
-              onChange={(event) => {
-                setLoadAcknowledged(false);
-                setDraft((current) => ({ ...current, assigneeId: event.target.value }));
-              }}
-            >
-              <option value="">{t('tasks.nobodyYet')}</option>
-              {members.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {memberName(member)}
-                </option>
-              ))}
-            </Select>
-            <Select
-              label={t('tasks.project')}
-              value={draft.projectId}
-              onChange={(event) => setDraft((current) => ({ ...current, projectId: event.target.value }))}
-            >
-              <option value="">{t('tasks.noProject')}</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </Select>
-            <Select
-              label={t('tasks.priority')}
-              value={draft.priority}
-              onChange={(event) => setDraft((current) => ({ ...current, priority: event.target.value }))}
-            >
-              {priorities.map((priority) => (
-                <option key={priority} value={priority}>
-                  {t(`tasks.priorities.${priority}`)}
-                </option>
-              ))}
-            </Select>
-            <Input
-              label={t('tasks.dueDate')}
-              type="date"
-              value={draft.dueDate}
-              onChange={(event) => setDraft((current) => ({ ...current, dueDate: event.target.value }))}
-            />
-          </div>
-          <Input
-            label={t('tasks.estimatedHours')}
-            type="number"
-            min="0"
-            step="0.5"
-            value={draft.estimatedHours}
-            onChange={(event) => setDraft((current) => ({ ...current, estimatedHours: event.target.value }))}
-          />
-          {canAssign && (
-            <AssigneeLoad
-              members={members}
-              nameOf={memberName}
-              selectedId={draft.assigneeId}
-              dueDate={draft.dueDate}
-              estimatedHours={Number(draft.estimatedHours || 0)}
-              onPick={(userId) => {
-                setLoadAcknowledged(false);
-                setDraft((current) => ({ ...current, assigneeId: userId }));
-              }}
-              onWarnings={setLoadWarnings}
-            />
-          )}
-          <div className="flex justify-end gap-3 pt-2">
-            <Button variant="outline" type="button" onClick={() => setCreateOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" variant={loadAcknowledged ? 'danger' : 'primary'}>
-              {loadAcknowledged ? t('tasks.assignAnyway') : t('tasks.addTask')}
-            </Button>
-          </div>
-        </form>
+        <NewTaskForm
+          draft={draft}
+          members={members}
+          projects={projects}
+          canAssign={canAssign}
+          loadAcknowledged={loadAcknowledged}
+          onChange={(change) => setDraft((current) => ({ ...current, ...change }))}
+          onAssigneeChange={(userId) => {
+            setLoadAcknowledged(false);
+            setDraft((current) => ({ ...current, assigneeId: userId }));
+          }}
+          onWarnings={setLoadWarnings}
+          onSubmit={handleCreate}
+          onCancel={() => setCreateOpen(false)}
+        />
       </Modal>
 
       {loading && (
@@ -724,131 +641,42 @@ const TasksPage: React.FC = () => {
         </div>
       )}
 
-      {/* Everything about one task in one place: what it is, whose it is, where it stands. */}
+      {/* Everything about one task in one place (components/tasks/TaskDetails). */}
       <Modal isOpen={Boolean(openTask)} onClose={() => setOpenId(null)} title={openTask ? raisedTitle(openTask, t) : ''}>
         {openTask && (
-          <div className="space-y-4" data-testid="task-details">
-            {openTask.sourceType && (
-              <div className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-                {t(`tasks.source.${openTask.sourceType}`)}
-              </div>
-            )}
-            {raisedDescription(openTask, t) && (
-              <p className="whitespace-pre-line text-sm text-gray-700 dark:text-gray-300">{raisedDescription(openTask, t)}</p>
-            )}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Select
-                label={t('tasks.statusHeader')}
-                aria-label={t('tasks.statusFor', { title: raisedTitle(openTask, t) })}
-                value={openTask.status}
-                onChange={(event) => moveTo(openTask, event.target.value as WorkTask['status'])}
-              >
-                {columns.map((option) => (
-                  <option key={option.key} value={option.key}>
-                    {t(option.labelKey)}
-                  </option>
-                ))}
-              </Select>
-              {canAssign && (
-                <Select
-                  label={t('tasks.assignee')}
-                  aria-label={t('tasks.assigneeFor', { title: raisedTitle(openTask, t) })}
-                  value={openTask.assigneeId ?? ''}
-                  onChange={(event) =>
-                    // null, not undefined: an absent field changes nothing on the
-                    // server, so taking the work off somebody needs an explicit null.
-                    updateTask(openTask, { assigneeId: (event.target.value || null) as string | undefined }, 'tasks.assignFailed')
-                  }
-                >
-                  <option value="">{t('tasks.nobodyYet')}</option>
-                  {members.map((member) => (
-                    <option key={member.id} value={member.id}>
-                      {memberName(member)}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </div>
-            <dl className="grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <dt className="text-gray-500 dark:text-gray-400">{t('tasks.project')}</dt>
-                <dd className="text-gray-900 dark:text-white">{projectName(openTask.projectId) ?? '-'}</dd>
-              </div>
-              <div>
-                <dt className="text-gray-500 dark:text-gray-400">{t('tasks.priority')}</dt>
-                <dd className="text-gray-900 dark:text-white">{priorityLabel(openTask)}</dd>
-              </div>
-              <div>
-                <dt className="text-gray-500 dark:text-gray-400">{t('tasks.dueDate')}</dt>
-                <dd className="text-gray-900 dark:text-white">{dueLabel(openTask)}</dd>
-              </div>
-              <div>
-                <dt className="text-gray-500 dark:text-gray-400">{t('tasks.estimatedHours')}</dt>
-                <dd className="text-gray-900 dark:text-white">
-                  {t('tasks.hoursOf', { actual: openTask.actualHours || 0, estimated: openTask.estimatedHours || 0 })}
-                </dd>
-              </div>
-            </dl>
-            {/* Whether the person given the work has read the notice (§2), for whoever gives out work. */}
-            {canAssign && (
-              <TaskReceipts
-                key={`receipts-${openTask.id}`}
-                taskId={openTask.id}
-                nameOf={(userId) => {
-                  const member = members.find((candidate) => candidate.id === userId);
-                  return member ? memberName(member) : t('weekly.someone');
-                }}
-              />
-            )}
-            {/* The step's checklist (PLAN_V2 M2): its own lines, ticked by whoever does the work. */}
-            <TaskChecklist
-              key={`checklist-${openTask.id}`}
-              taskId={openTask.id}
-              canEdit={canAssign || openTask.assigneeId === user?.id}
-              nameOf={(userId) => {
-                const member = members.find((candidate) => candidate.id === userId);
-                return member ? memberName(member) : undefined;
-              }}
-            />
-            <TaskDeliverables
-              key={openTask.id}
-              taskId={openTask.id}
-              assigneeId={openTask.assigneeId}
-              currentUserId={user?.id}
-              canReview={hasPermission('deliverables:review')}
-              canManage={canAssign}
-              // The card's badge follows each step; approval also finishes the task on the server.
-              onStatusChange={(reviewStatus) =>
-                setTasks((current) =>
-                  current.map((item) =>
-                    item.id === openTask.id
-                      ? {
-                          ...item,
-                          reviewStatus: reviewStatus === 'none' ? null : reviewStatus,
-                          status: reviewStatus === 'approved' ? 'done' : item.status,
-                        }
-                      : item,
-                  ),
-                )
-              }
-            />
-            {canDelete && (
-              <div className="border-t border-gray-200 pt-4 dark:border-gray-700">
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1.5 text-sm text-red-700 hover:underline dark:text-red-400"
-                  aria-label={t('tasks.deleteFor', { title: raisedTitle(openTask, t) })}
-                  onClick={() => {
-                    setOpenId(null);
-                    setPendingDelete(openTask);
-                  }}
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  {t('common.delete')}
-                </button>
-              </div>
-            )}
-          </div>
+          <TaskDetails
+            task={openTask}
+            members={members}
+            currentUserId={user?.id}
+            canAssign={canAssign}
+            canDelete={canDelete}
+            canReview={hasPermission('deliverables:review')}
+            projectName={projectName(openTask.projectId)}
+            priorityLabel={priorityLabel(openTask)}
+            dueLabel={dueLabel(openTask)}
+            onMove={(status) => moveTo(openTask, status)}
+            onAssign={(assigneeId) =>
+              updateTask(openTask, { assigneeId: assigneeId as string | undefined }, 'tasks.assignFailed')
+            }
+            // The card's badge follows each step; approval also finishes the task on the server.
+            onReviewStatus={(reviewStatus) =>
+              setTasks((current) =>
+                current.map((item) =>
+                  item.id === openTask.id
+                    ? {
+                        ...item,
+                        reviewStatus: reviewStatus === 'none' ? null : reviewStatus,
+                        status: reviewStatus === 'approved' ? 'done' : item.status,
+                      }
+                    : item,
+                ),
+              )
+            }
+            onDelete={() => {
+              setOpenId(null);
+              setPendingDelete(openTask);
+            }}
+          />
         )}
       </Modal>
 

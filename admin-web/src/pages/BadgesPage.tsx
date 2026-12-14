@@ -12,9 +12,13 @@ import { Badge } from '../types/productivity.types';
 const BadgesPage: React.FC = () => {
   const { t } = useTranslation();
   const [badges, setBadges] = useState<Badge[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
-    productivityService.getBadges().then(setBadges);
+    productivityService
+      .getBadges()
+      .then(setBadges)
+      .catch(() => setLoadFailed(true));
   }, []);
 
   return (
@@ -23,6 +27,13 @@ const BadgesPage: React.FC = () => {
         <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('badges.title')}</h1>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('badges.subtitle')}</p>
       </div>
+
+      {/* A list that failed to load is said so, not shown as an empty one. */}
+      {loadFailed && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+          {t('badges.loadFailed')}
+        </p>
+      )}
 
       {badges.length ? (
         <div className="grid gap-4 md:grid-cols-3">
@@ -53,7 +64,7 @@ const BadgesPage: React.FC = () => {
             </Card>
           ))}
         </div>
-      ) : (
+      ) : loadFailed ? null : (
         <EmptyState
           icon={Trophy}
           title={t('badges.emptyTitle')}

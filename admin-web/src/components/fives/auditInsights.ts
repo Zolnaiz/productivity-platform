@@ -4,6 +4,7 @@
  */
 import { AuditRun, AuditTemplate } from '../../types/operations.types';
 import { fellShort } from './auditAnswers';
+import { localDay } from '../../utils/localDay';
 
 export interface MonthPoint {
   /** YYYY-MM. */
@@ -23,7 +24,16 @@ export interface ShortfallCount {
   cumulative: number;
 }
 
-const monthOf = (value?: string) => value?.slice(0, 7);
+/*
+ * The month an audit was walked, on the reader's calendar: createdAt is a UTC
+ * moment, and an audit at 07:00 on the 1st in Ulaanbaatar is still the month
+ * before in UTC. A plain day is read as written.
+ */
+const monthOf = (value?: string) => {
+  if (!value || value.length <= 10) return value?.slice(0, 7);
+  const moment = new Date(value);
+  return Number.isNaN(moment.getTime()) ? value.slice(0, 7) : localDay(moment).slice(0, 7);
+};
 
 /** The `count` months ending with the one `today` is in, oldest first. */
 export const lastMonths = (today: string, count: number) => {

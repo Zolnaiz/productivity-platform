@@ -2,7 +2,8 @@
  * Body of a gemba walk with its observations and follow-ups.
  */
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsOptional, IsString, MaxLength, MinLength, ValidateNested } from 'class-validator';
+import { IsCalendarDay } from '../../shared/dates/is-calendar-day.decorator';
 
 class FollowUpDto {
   @IsString()
@@ -19,7 +20,7 @@ class FollowUpDto {
 export class CreateGembaWalkDto {
   /** The day walked, YYYY-MM-DD; left out, today. */
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsCalendarDay()
   walkedOn?: string;
 
   @IsOptional()

@@ -60,7 +60,7 @@ export default function MonthlyMeasurementsCard({ measurements, nameOf }: Props)
           <div className="grid gap-4 lg:grid-cols-3">
             {presentMeasures(measurements).map(([key, measure]) => (
               <section key={key} aria-labelledby={`measurement-${key}`} className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-                <h4 id={`measurement-${key}`} className="font-medium text-gray-900 dark:text-white">{t(`reportMeasurements.${key}.title`)}</h4>
+                <h3 id={`measurement-${key}`} className="font-medium text-gray-900 dark:text-white">{t(`reportMeasurements.${key}.title`)}</h3>
                 <p className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">{measurementValue(key, measure.value, t)}</p>
                 <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{t(`reportMeasurements.${key}.counts`, { ...measure })}</p>
                 <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{t('reportMeasurements.excludedCount', { count: measure.excluded })}</p>

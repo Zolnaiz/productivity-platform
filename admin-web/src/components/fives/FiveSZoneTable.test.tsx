@@ -109,5 +109,7 @@ describe('5S area table', () => {
 
     expect(screen.queryByRole('button', { name: 'Add area' })).toBeNull();
     expect((screen.getByLabelText('A01 — name') as HTMLInputElement).disabled).toBe(true);
+    // The code leads to the area's page, where the checking is done.
+    expect(screen.getByRole('link', { name: 'A01' }).getAttribute('href')).toMatch(/^\/zone\//);
   });
 });

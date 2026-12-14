@@ -28,6 +28,14 @@ describe('the week a day falls in', () => {
   });
 });
 
+describe('a week that is not a day', () => {
+  it('is the caller’s mistake, not a server error', () => {
+    for (const day of ['abc', '', '2026-02-31', undefined as unknown as string]) {
+      expect(() => mondayOf(day)).toThrow(expect.objectContaining({ status: 400 }));
+    }
+  });
+});
+
 describe('weekly check-ins', () => {
   it('writes a person’s week under the Monday of the day they give', async () => {
     const { service, checkins } = createService();

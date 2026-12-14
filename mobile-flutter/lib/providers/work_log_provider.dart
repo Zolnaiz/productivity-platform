@@ -30,6 +30,10 @@ class WorkLogProvider extends ChangeNotifier {
   final DateTime Function() _clock;
 
   List<WorkLog> today = [];
+
+  /// Whether today's list shows an entry kept on the phone ('kept-' id), to
+  /// be replaced by the server's copy once sent (home_screen.dart _refresh).
+  bool get holdsKept => today.any((log) => log.id.startsWith('kept-'));
   List<Project> projects = [];
   bool loading = false;
   bool saving = false;

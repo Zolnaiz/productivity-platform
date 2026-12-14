@@ -80,6 +80,10 @@ export const ideaService = {
     const ideas = readDemo();
     const current = ideas.find((idea) => idea.id === id);
     if (!current) throw new Error('Idea not found');
+    // As on the server: the demo's signed-in person (u1) decides on others' ideas only.
+    if (current.authorId === 'u1') {
+      return Promise.reject({ response: { status: 403, data: { errorCode: 'SELF_REVIEW' } } });
+    }
 
     let taskId = current.taskId;
     if (decision.status === 'approved' && !taskId) {
