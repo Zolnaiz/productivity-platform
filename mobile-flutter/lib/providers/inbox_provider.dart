@@ -17,6 +17,7 @@ class InboxItem {
     this.read = false,
     this.createdAt,
     this.link,
+    this.sourceType,
   });
 
   final String id;
@@ -35,6 +36,10 @@ class InboxItem {
   /// tab that holds the same thing.
   final String? link;
 
+  /// What raised it: `work_task` for a task given to them, `daily_digest`
+  /// for the morning's list. Decides where opening it goes (home_screen.dart).
+  final String? sourceType;
+
   factory InboxItem.fromJson(Map<String, dynamic> json) => InboxItem(
         id: json['id'] as String,
         title: json['title'] as String? ?? '',
@@ -48,6 +53,7 @@ class InboxItem {
         read: json['readAt'] != null,
         createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
         link: json['link'] as String?,
+        sourceType: json['sourceType'] as String?,
       );
 
   InboxItem markedRead() => InboxItem(
@@ -61,6 +67,7 @@ class InboxItem {
         read: true,
         createdAt: createdAt,
         link: link,
+        sourceType: sourceType,
       );
 }
 

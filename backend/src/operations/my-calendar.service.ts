@@ -13,10 +13,14 @@ import { Directive } from './entities/people.entity';
 import { PersonalNote } from './entities/personal-note.entity';
 import { WorkTask } from './entities/task.entity';
 import { myCalendar } from './my-calendar';
+import { isCalendarDay } from '../shared/dates/calendar-day';
+import { todayIn } from './task-completion';
+import { addDays } from './leave';
 
 type CurrentUser = { id?: string; organizationId?: string };
 
-const isDay = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+/** A real calendar day, YYYY-MM-DD (shared/dates/calendar-day.ts). */
+const isDay = isCalendarDay;
 
 @Injectable()
 export class MyCalendarService {
@@ -30,9 +34,10 @@ export class MyCalendarService {
 
   async mine(from: unknown, to: unknown, user: CurrentUser) {
     if (!user?.id || !user.organizationId) throw apiError(ErrorCode.AuthOrganizationRequired);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayIn();
     const start = isDay(from) ? from : today;
-    const end = isDay(to) ? to : new Date(Date.now() + 31 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    // A month on from the organization's today, not from today in UTC (a day behind until 08:00 in Ulaanbaatar).
+    const end = isDay(to) ? to : addDays(start, 31);
     const organizationId = user.organizationId;
     const [tasks, toMe, byMe, goals, pins, leave] = await Promise.all([
       this.tasks.find({ where: { organizationId, assigneeId: user.id }, select: ['id', 'title', 'dueDate', 'status'] }),

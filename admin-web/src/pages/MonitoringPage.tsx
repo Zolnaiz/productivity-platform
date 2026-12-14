@@ -62,8 +62,13 @@ const MonitoringPage = () => {
   }, [load]);
 
   /** Runs a change, then reads the framework again; a refusal is shown at the top. */
+  // One change at a time: a second press while the first is on its way would add the pillar twice.
+  const [busy, setBusy] = useState(false);
+
   const change = async (work: () => Promise<unknown>) => {
+    if (busy) return false;
     setError('');
+    setBusy(true);
     try {
       await work();
       await load();
@@ -71,6 +76,8 @@ const MonitoringPage = () => {
     } catch (failure) {
       setError(apiErrorMessage(failure, t));
       return false;
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -192,7 +199,7 @@ const MonitoringPage = () => {
                         onChange={(e) => setPillarName(e.target.value)}
                       />
                     </label>
-                    <Button type="submit" size="sm" variant="secondary">{t('monitoring.addPillar')}</Button>
+                    <Button type="submit" size="sm" variant="secondary" loading={busy}>{t('monitoring.addPillar')}</Button>
                   </form>
                   <Button type="button" size="sm" onClick={() => setEditing(null)}>{t('monitoring.addIndicator')}</Button>
                 </div>

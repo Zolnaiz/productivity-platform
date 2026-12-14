@@ -14,6 +14,7 @@ import { peopleService } from '../services/people.service';
 import { buildMonthPlan, nextMonth } from '../components/plan/monthPlan';
 import { WorkTask } from '../types/operations.types';
 import { TeamUser, memberName } from '../types/people.types';
+import { downloadCsv } from '../utils/csvFile';
 
 const statusKey: Record<WorkTask['status'], string> = {
   backlog: 'tasks.status.backlog',
@@ -81,38 +82,31 @@ const MonthPlanPage: React.FC = () => {
     return member ? memberName(member) : userId;
   };
 
+  // In the reader's words, as on the screen: the headings, the status and a
+  // raised task's title were English (and the status its key) whatever the page said.
   const exportCsv = () => {
-    const rows: Array<Array<string | number>> = [
-      ['Period', plan.month === plan.to ? plan.month : `${plan.month} to ${plan.to}`],
-      [],
-      ['Person', 'Task', 'Due', 'Status', 'Estimated hours', 'Carried over'],
-      ...plan.people.flatMap((person) => [
-        ...person.carriedOver.map((task) => [
-          nameOf(person.userId),
-          task.title,
-          task.dueDate?.slice(0, 10) ?? '',
-          task.status,
-          task.estimatedHours ?? '',
-          'yes',
-        ]),
-        ...person.planned.map((task) => [
-          nameOf(person.userId),
-          task.title,
-          task.dueDate?.slice(0, 10) ?? '',
-          task.status,
-          task.estimatedHours ?? '',
-          '',
-        ]),
-      ]),
-      ...plan.unassigned.map((task) => ['', task.title, task.dueDate?.slice(0, 10) ?? '', task.status, task.estimatedHours ?? '', '']),
+    const line = (owner: string, task: WorkTask, carried: boolean) => [
+      owner,
+      raisedTitle(task, t),
+      task.dueDate?.slice(0, 10) ?? '',
+      t(statusKey[task.status]),
+      task.estimatedHours ?? '',
+      carried ? t('monthPlan.csv.yes') : '',
     ];
-    const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = plan.month === plan.to ? `plan-${plan.month}.csv` : `plan-${plan.month}-${plan.to}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    const rows: Array<Array<string | number>> = [
+      [
+        t('monthPlan.csv.period'),
+        plan.month === plan.to ? plan.month : t('monthPlan.csv.span', { from: plan.month, to: plan.to }),
+      ],
+      [],
+      ['person', 'task', 'due', 'status', 'estimatedHours', 'carriedOver'].map((key) => t(`monthPlan.csv.${key}`)),
+      ...plan.people.flatMap((person) => [
+        ...person.carriedOver.map((task) => line(nameOf(person.userId), task, true)),
+        ...person.planned.map((task) => line(nameOf(person.userId), task, false)),
+      ]),
+      ...plan.unassigned.map((task) => line('', task, false)),
+    ];
+    downloadCsv(plan.month === plan.to ? `plan-${plan.month}.csv` : `plan-${plan.month}-${plan.to}.csv`, rows);
   };
 
   const taskLine = (task: WorkTask, carried: boolean) => (

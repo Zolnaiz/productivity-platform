@@ -18,7 +18,7 @@ import { apiErrorMessage } from '../i18n/apiError';
 import { peopleService } from '../services/people.service';
 import { FeedbackView, Kpi, performanceService, Review, Scorecard } from '../services/performance.service';
 import { memberName, TeamUser } from '../types/people.types';
-import { localDay } from '../utils/localDay';
+import { dayOfStamp, localDay } from '../utils/localDay';
 
 const RATINGS = [5, 4, 3, 2, 1];
 const emptyKpi = { title: '', method: 'higher', source: 'manual', target: '', weight: '20', unit: '' };
@@ -246,7 +246,7 @@ const PerformancePage: React.FC = () => {
           )}
           {review.acknowledgedAt && (
             <p className="mt-3 text-sm text-gray-700 dark:text-gray-300">
-              {t('performance.readOn', { date: review.acknowledgedAt.slice(0, 10) })}
+              {t('performance.readOn', { date: dayOfStamp(review.acknowledgedAt) })}
               {review.disputed && <strong className="ml-2 text-amber-700 dark:text-amber-400">{t('performance.disputed')}</strong>}
               {review.employeeComment && <> — “{review.employeeComment}”</>}
             </p>

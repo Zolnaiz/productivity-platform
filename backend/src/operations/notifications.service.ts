@@ -301,7 +301,8 @@ export class NotificationsService {
     return this.notifications.find({
       where: { userId: user.id },
       order: { createdAt: 'DESC' },
-      take: Math.min(Math.max(limit, 1), 200),
+      // ?limit=abc arrives as NaN, which would reach the query as LIMIT NaN.
+      take: Number.isFinite(limit) ? Math.min(Math.max(Math.floor(limit), 1), 200) : 50,
     });
   }
 

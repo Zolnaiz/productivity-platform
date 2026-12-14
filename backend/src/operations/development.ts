@@ -17,6 +17,7 @@
  * Pure functions; DevelopmentService loads, awards and saves; development.spec.ts states the rules.
  */
 import { Gap } from './skills';
+import { isCalendarDay } from '../shared/dates/calendar-day';
 
 export type LearningKind = 'experience' | 'social' | 'formal';
 export const LEARNING_KINDS: LearningKind[] = ['experience', 'social', 'formal'];
@@ -55,7 +56,7 @@ export const cleanGoal = (input: Record<string, unknown> | null | undefined) => 
   const targetLevel = level(input?.targetLevel);
   if (currentLevel === null || targetLevel === null || targetLevel < 1 || targetLevel <= currentLevel) return { invalid: 'targetLevel' } as const;
   const due = input?.dueDate;
-  if (due !== undefined && due !== null && due !== '' && !(typeof due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(due))) return { invalid: 'dueDate' } as const;
+  if (due !== undefined && due !== null && due !== '' && !isCalendarDay(due)) return { invalid: 'dueDate' } as const;
   return {
     skill,
     kind,

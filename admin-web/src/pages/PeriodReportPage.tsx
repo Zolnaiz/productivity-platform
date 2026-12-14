@@ -13,6 +13,7 @@ import { spanOf } from '../components/reports/periodReport';
 import { PeriodReport } from '../types/operations.types';
 import { TeamUser, memberName } from '../types/people.types';
 import { scrollArea } from '../components/common/scrollArea';
+import { downloadCsv } from '../utils/csvFile';
 
 type Span = 'h1' | 'h2' | 'year';
 
@@ -123,13 +124,7 @@ const PeriodReportPage: React.FC = () => {
         person.assessments,
       ]),
     ];
-    const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `productivity-report-${report.from}-${report.to}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`productivity-report-${report.from}-${report.to}.csv`, rows);
   };
 
   const cards = report

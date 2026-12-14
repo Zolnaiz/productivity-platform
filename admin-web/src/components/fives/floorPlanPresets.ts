@@ -60,16 +60,13 @@ export const zoneColorPresets = [
  * new area are both named from.
  */
 export const zoneTemplates: Array<
-  Pick<FiveSZone, 'color' | 'width' | 'height' | 'contents' | 'standard' | 'labelText' | 'stage'> & { key: string }
+  Pick<FiveSZone, 'color' | 'width' | 'height' | 'stage'> & { key: string }
 > = [
   {
     key: 'reception',
     color: '#38bdf8',
     width: 210,
     height: 126,
-    contents: 'Visitor desk, waiting chairs, incoming document tray',
-    standard: 'Front desk clear, visitor chairs aligned, incoming documents sorted daily.',
-    labelText: 'Reception owner and visitor standard visible',
     stage: 'set_in_order',
   },
   {
@@ -77,9 +74,6 @@ export const zoneTemplates: Array<
     color: '#22c55e',
     width: 310,
     height: 190,
-    contents: 'Employee desks, laptops, stationery, shared printer access',
-    standard: 'Only active work items on desks, cables tied, shared items returned to labeled place.',
-    labelText: 'Desk standard photo and cable labels',
     stage: 'shine',
   },
   {
@@ -87,9 +81,6 @@ export const zoneTemplates: Array<
     color: '#f59e0b',
     width: 220,
     height: 160,
-    contents: 'Office supplies, PPE, spare labels, cleaning tools',
-    standard: 'Shelf positions labeled, min/max stock visible, red-tag box checked weekly.',
-    labelText: 'Shelf labels and red-tag location',
     stage: 'sort',
   },
   {
@@ -97,9 +88,6 @@ export const zoneTemplates: Array<
     color: '#a855f7',
     width: 190,
     height: 150,
-    contents: 'Meeting table, chairs, screen, whiteboard markers',
-    standard: 'Table clear after each meeting, chairs reset, markers tested.',
-    labelText: 'Meeting reset standard',
     stage: 'standardize',
   },
   {
@@ -107,9 +95,6 @@ export const zoneTemplates: Array<
     color: '#ef4444',
     width: 220,
     height: 120,
-    contents: 'Coffee machine, sink, fridge, waste bins',
-    standard: 'Counters wiped, food labeled, waste bins emptied, spill kit visible.',
-    labelText: 'Food and cleaning labels',
     stage: 'shine',
   },
   {
@@ -117,9 +102,6 @@ export const zoneTemplates: Array<
     color: '#14b8a6',
     width: 210,
     height: 132,
-    contents: 'Document folders, binders, archive boxes',
-    standard: 'Folder names follow naming rule, archive index visible, obsolete documents red-tagged.',
-    labelText: 'Archive index and folder color rule',
     stage: 'set_in_order',
   },
   {
@@ -127,9 +109,6 @@ export const zoneTemplates: Array<
     color: '#64748b',
     width: 260,
     height: 86,
-    contents: 'Common passage, emergency route, shared access',
-    standard: 'Walkway clear, emergency route visible, no temporary storage.',
-    labelText: 'Keep clear',
     stage: 'standardize',
   },
 ];

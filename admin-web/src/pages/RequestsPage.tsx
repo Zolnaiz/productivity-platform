@@ -19,6 +19,7 @@ import { apiErrorMessage } from '../i18n/apiError';
 import { peopleService } from '../services/people.service';
 import { ApprovalRequest, ApproverRule, committeeMajority, RequestLists, requestsService, RequestType, StepRule, StepRules } from '../services/requests.service';
 import { memberName, TeamUser } from '../types/people.types';
+import { dayOfStamp } from '../utils/localDay';
 
 const statusTone: Record<ApprovalRequest['status'], string> = {
   submitted: 'bg-blue-50 text-blue-800 dark:bg-blue-950/40 dark:text-blue-200',
@@ -86,7 +87,7 @@ const RequestsPage: React.FC = () => {
           <div className="text-xs text-gray-600 dark:text-gray-400">
             {forMe ? t('requests.from', { name: nameOf(request.requesterId) }) : t('requests.to', { name: nameOf(request.approverId) })}
             {' · '}
-            {request.submittedAt.slice(0, 10)}
+            {dayOfStamp(request.submittedAt)}
             {request.originalApproverId && <> · {t('requests.movedFrom', { name: nameOf(request.originalApproverId) })}</>}
           </div>
           {/* A request in more than one step: where it is, and who recommended it on the way. */}

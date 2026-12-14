@@ -1,5 +1,5 @@
 /** Unit test for task-completion.ts: when a task was finished. */
-import { completionMonth, doneByEndOf, stampCompletion, withoutCompletionDate } from './task-completion';
+import { completionMonth, doneByEndOf, finishedOnTime, stampCompletion, withoutCompletionDate } from './task-completion';
 
 describe('when a task was finished', () => {
   const now = new Date('2026-04-10T09:00:00Z');
@@ -78,5 +78,20 @@ describe('the organization’s calendar', () => {
 
   it('reads a plain date as the day it names', () => {
     expect(completionMonth({ status: 'done', dueDate: '2026-09-30' })).toBe('2026-09');
+  });
+});
+
+describe('finished on time', () => {
+  // Ulaanbaatar is UTC+8: 23:00 UTC is 07:00 the next morning there.
+  const zone = 'Asia/Ulaanbaatar';
+
+  it('counts the day it was finished on the organization’s calendar, not UTC’s', () => {
+    expect(finishedOnTime({ dueDate: '2026-09-30', completedAt: '2026-09-29T23:00:00.000Z' }, zone)).toBe(true);
+    expect(finishedOnTime({ dueDate: '2026-09-30', completedAt: '2026-09-30T23:00:00.000Z' }, zone)).toBe(false);
+  });
+
+  it('is not on time when there is no due day or no finish to compare', () => {
+    expect(finishedOnTime({ completedAt: '2026-09-29T10:00:00.000Z' }, zone)).toBe(false);
+    expect(finishedOnTime({ dueDate: '2026-09-30' }, zone)).toBe(false);
   });
 });

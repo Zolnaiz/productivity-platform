@@ -17,6 +17,7 @@ export interface ActionViewer {
 const REVIEW_URGENT_DAYS = 2;
 
 import { requestsService } from './requests.service';
+import { dayOfStamp } from '../utils/localDay';
 
 export const actionService = {
   getActionItems: async (viewer: ActionViewer = {}): Promise<ActionItem[]> => {
@@ -45,9 +46,9 @@ export const actionService = {
           title: 'Request to decide',
           titleKey: 'actions.requestToDecide',
           message: request.subject,
-          meta: `Sent ${request.submittedAt.slice(0, 10)}`,
+          meta: `Sent ${dayOfStamp(request.submittedAt)}`,
           metaKey: 'actions.sentOn',
-          metaParams: { date: request.submittedAt.slice(0, 10) },
+          metaParams: { date: dayOfStamp(request.submittedAt) },
           path: '/requests',
           priority: waitingDays(request.submittedAt) >= REVIEW_URGENT_DAYS ? 'high' : 'medium',
         })),
@@ -63,9 +64,9 @@ export const actionService = {
         message: task.title,
         messageKey: task.titleKey,
         messageParams: task.titleParams,
-        meta: task.submittedAt ? `Sent ${task.submittedAt.slice(0, 10)}` : '',
+        meta: task.submittedAt ? `Sent ${dayOfStamp(task.submittedAt)}` : '',
         metaKey: task.submittedAt ? 'actions.sentOn' : undefined,
-        metaParams: task.submittedAt ? { date: task.submittedAt.slice(0, 10) } : undefined,
+        metaParams: task.submittedAt ? { date: dayOfStamp(task.submittedAt) } : undefined,
         path: '/tasks',
         priority: waitingDays(task.submittedAt) >= REVIEW_URGENT_DAYS ? 'high' : 'medium',
       })),

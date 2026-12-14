@@ -19,10 +19,13 @@ import { PersonProfile } from './entities/people.entity';
 import { addDays, capacityWithLeave, LeaveSpan, leaveRefusal, overlaps } from './leave';
 import { capacityOrDefault } from './people';
 import { HORIZON_DAYS } from './workload';
+import { isCalendarDay } from '../shared/dates/calendar-day';
+import { todayIn } from './task-completion';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 
-const isDay = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+/** A real calendar day, YYYY-MM-DD (shared/dates/calendar-day.ts). */
+const isDay = isCalendarDay;
 
 @Injectable()
 export class LeaveService {
@@ -65,7 +68,7 @@ export class LeaveService {
    */
   async list(query: { userId?: string; from?: string; to?: string }, user: CurrentUser) {
     const me = this.me(user);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayIn();
     const from = isDay(query.from) ? query.from : today;
     const to = isDay(query.to) ? query.to : addDays(from, 60);
     const userId = query.userId && query.userId !== me.id ? query.userId : me.id;

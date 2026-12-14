@@ -62,6 +62,7 @@ import { PeopleService } from './people.service';
 import { SkillsService } from './skills.service';
 import { CareerService } from './career.service';
 import { DevelopmentService } from './development.service';
+import { todayIn } from './task-completion';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 type TrailStep = { approverId: string; decidedAt: string; note: string | null };
@@ -118,7 +119,7 @@ export class ApprovalsService {
       this.users.find({ where: { organizationId, isActive: true }, select: ['id', 'departmentId', 'role', 'isActive'], order: { createdAt: 'ASC' } }),
       this.profiles.find({ where: { organizationId, weeklyCapacityHours: 0 }, select: ['userId'] }),
       // On leave today counts as away too: the request goes to a substitute rather than wait for their return.
-      this.leave.awayOn(organizationId, new Date().toISOString().slice(0, 10)),
+      this.leave.awayOn(organizationId, todayIn()),
     ]);
     const org: Organisation & { organizationId: string } = {
       organizationId,
@@ -198,58 +199,7 @@ export class ApprovalsService {
     const me = this.me(user);
     if (!REQUEST_TYPES.includes(type)) throw apiError(ErrorCode.ValidationFailed, 'type');
     const reason = typeof input?.reason === 'string' ? input.reason.trim().slice(0, 1000) : '';
-    let payload: Record<string, unknown>;
-    let subject: string;
-    let targetUserId: string | null = null;
-
-    if (type === 'skill') {
-      const skill = cleanSkillRequest(input);
-      if (!skill) throw apiError(ErrorCode.ValidationFailed, 'skill');
-      payload = skill;
-      subject = `${skill.name} ${skill.level}/5`;
-    } else if (type === 'credit_spend') {
-      // Made only by DevelopmentService.askToSpend, which has checked the balance.
-      const amount = Math.round(Number(input?.amount));
-      const title = typeof input?.title === 'string' ? input.title.trim().slice(0, 160) : '';
-      if (!title || !(amount > 0)) throw apiError(ErrorCode.ValidationFailed, 'amount');
-      payload = { title, amount };
-      subject = String(input?.subject ?? title).slice(0, 300);
-    } else if (type === 'promotion') {
-      // Made only by CareerService.apply, once every requirement of the target is met.
-      const position = typeof input?.position === 'string' ? input.position : '';
-      if (!position) throw apiError(ErrorCode.ValidationFailed, 'position');
-      payload = { position };
-      subject = String(input?.subject ?? position).slice(0, 300);
-    } else if (type === 'org_change') {
-      // A map draft: only somebody who manages people drafts one; the moves are checked against this organisation.
-      if (!hasPermission(user.role, 'people:update')) throw apiError(ErrorCode.AccessDenied);
-      const moves = cleanMoves(input?.moves);
-      if (!moves) throw apiError(ErrorCode.ValidationFailed, 'moves');
-      const people = await this.users.find({ where: { organizationId: me.organizationId, isActive: true }, select: ['id', 'firstName', 'lastName'] });
-      const nameOf = new Map(people.map((person) => [person.id, `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim()]));
-      if (moves.some((move) => !nameOf.has(move.userId))) throw apiError(ErrorCode.ValidationFailed, 'moves');
-      payload = { moves };
-      const names = moves.map((move) => nameOf.get(move.userId)).slice(0, 5).join(', ');
-      subject = `${moves.length} ${moves.length === 1 ? 'move' : 'moves'}: ${names}${moves.length > 5 ? ', …' : ''}`.slice(0, 300);
-    } else if (type === 'job_grade') {
-      // Made only by SkillsService.proposeGrade, which has checked the position and worked out the score.
-      const positionKey = typeof input?.positionKey === 'string' ? input.positionKey : '';
-      if (!positionKey) throw apiError(ErrorCode.ValidationFailed, 'position');
-      payload = { positionKey };
-      subject = String(input?.subject ?? positionKey).slice(0, 300);
-    } else {
-      const taskId = typeof input?.taskId === 'string' ? input.taskId : '';
-      const assigneeId = typeof input?.assigneeId === 'string' ? input.assigneeId : '';
-      const task = taskId ? await this.tasks.findOne({ where: { id: taskId, organizationId: me.organizationId } }) : null;
-      if (!task) throw apiError(ErrorCode.ResourceNotFound, 'Task');
-      const assignee = assigneeId
-        ? await this.users.findOne({ where: { id: assigneeId, organizationId: me.organizationId, isActive: true }, select: ['id'] })
-        : null;
-      if (!assignee) throw apiError(ErrorCode.ValidationFailed, 'assigneeId');
-      payload = { taskId: task.id, assigneeId: assignee.id };
-      subject = task.title.slice(0, 300);
-      targetUserId = assignee.id;
-    }
+    const { payload, subject, targetUserId } = await this.requestContent(type, input, user, me.organizationId);
 
     const waiting = (await this.requests.find({ where: { requesterId: me.id, type, status: 'submitted', organizationId: me.organizationId } })).find(
       (row) => JSON.stringify(row.payload) === JSON.stringify(payload),
@@ -282,6 +232,63 @@ export class ApprovalsService {
     );
     await this.tellDeciders(saved, 'raised.requestReceived', reason);
     return saved;
+  }
+
+  /**
+   * What a request of each type carries, checked: its payload, the subject it
+   * is listed under, and - for a reassignment - the person it is about.
+   * Kept out of create(), which only decides who is asked and saves it.
+   */
+  private async requestContent(
+    type: RequestType,
+    input: Record<string, unknown>,
+    user: CurrentUser,
+    organizationId: string,
+  ): Promise<{ payload: Record<string, unknown>; subject: string; targetUserId: string | null }> {
+    if (type === 'skill') {
+      const skill = cleanSkillRequest(input);
+      if (!skill) throw apiError(ErrorCode.ValidationFailed, 'skill');
+      return { payload: skill, subject: `${skill.name} ${skill.level}/5`, targetUserId: null };
+    } else if (type === 'credit_spend') {
+      // Made only by DevelopmentService.askToSpend, which has checked the balance.
+      const amount = Math.round(Number(input?.amount));
+      const title = typeof input?.title === 'string' ? input.title.trim().slice(0, 160) : '';
+      if (!title || !(amount > 0)) throw apiError(ErrorCode.ValidationFailed, 'amount');
+      return { payload: { title, amount }, subject: String(input?.subject ?? title).slice(0, 300), targetUserId: null };
+    } else if (type === 'promotion') {
+      // Made only by CareerService.apply, once every requirement of the target is met.
+      const position = typeof input?.position === 'string' ? input.position : '';
+      if (!position) throw apiError(ErrorCode.ValidationFailed, 'position');
+      return { payload: { position }, subject: String(input?.subject ?? position).slice(0, 300), targetUserId: null };
+    } else if (type === 'org_change') {
+      // A map draft: only somebody who manages people drafts one; the moves are checked against this organisation.
+      if (!hasPermission(user.role, 'people:update')) throw apiError(ErrorCode.AccessDenied);
+      const moves = cleanMoves(input?.moves);
+      if (!moves) throw apiError(ErrorCode.ValidationFailed, 'moves');
+      const people = await this.users.find({ where: { organizationId: organizationId, isActive: true }, select: ['id', 'firstName', 'lastName'] });
+      const nameOf = new Map(people.map((person) => [person.id, `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim()]));
+      if (moves.some((move) => !nameOf.has(move.userId))) throw apiError(ErrorCode.ValidationFailed, 'moves');
+      // The people moved, by name: the subject is stored once and read in either language, so it carries no English words.
+      const names = moves.map((move) => nameOf.get(move.userId)).slice(0, 5).join(', ');
+      const subject = `${names}${moves.length > 5 ? ` +${moves.length - 5}` : ''}`.slice(0, 300);
+      return { payload: { moves }, subject, targetUserId: null };
+    } else if (type === 'job_grade') {
+      // Made only by SkillsService.proposeGrade, which has checked the position and worked out the score.
+      const positionKey = typeof input?.positionKey === 'string' ? input.positionKey : '';
+      if (!positionKey) throw apiError(ErrorCode.ValidationFailed, 'position');
+      return { payload: { positionKey }, subject: String(input?.subject ?? positionKey).slice(0, 300), targetUserId: null };
+    } else {
+      const taskId = typeof input?.taskId === 'string' ? input.taskId : '';
+      const assigneeId = typeof input?.assigneeId === 'string' ? input.assigneeId : '';
+      const task = taskId ? await this.tasks.findOne({ where: { id: taskId, organizationId: organizationId } }) : null;
+      if (!task) throw apiError(ErrorCode.ResourceNotFound, 'Task');
+      const assignee = assigneeId
+        ? await this.users.findOne({ where: { id: assigneeId, organizationId: organizationId, isActive: true }, select: ['id'] })
+        : null;
+      if (!assignee) throw apiError(ErrorCode.ValidationFailed, 'assigneeId');
+      return { payload: { taskId: task.id, assigneeId: assignee.id }, subject: task.title.slice(0, 300), targetUserId: assignee.id };
+    }
+
   }
 
   /**

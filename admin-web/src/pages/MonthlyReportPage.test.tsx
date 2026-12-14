@@ -214,6 +214,19 @@ describe('MonthlyReportPage', () => {
         expect.stringContaining('Monthly productivity report (2026-06)'),
       ),
     );
+    expect(await screen.findByText('Summary copied')).toBeTruthy();
+  });
+
+  it('says so when the browser refuses the clipboard, rather than seeming to have copied', async () => {
+    serviceMocks.getMonthlyReport.mockResolvedValue(report);
+    vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(new Error('NotAllowedError'));
+
+    render(<MonthlyReportPage />);
+
+    await screen.findByText('Build report endpoint');
+    fireEvent.click(screen.getByRole('button', { name: 'Copy summary' }));
+
+    expect((await screen.findByRole('status')).textContent).toContain('does not allow copying');
   });
 });
 

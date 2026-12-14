@@ -1,7 +1,8 @@
 /**
  * Body of a new personal note.
  */
-import { IsBoolean, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { IsCalendarDay } from '../../shared/dates/is-calendar-day.decorator';
 
 export class CreateNoteDto {
   @IsString()
@@ -26,7 +27,7 @@ export class CreateNoteDto {
 
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsCalendarDay()
   remindOn?: string | null;
 }
 
@@ -38,6 +39,6 @@ export class UpdateNoteDto {
 
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsCalendarDay()
   remindOn?: string | null;
 }

@@ -16,16 +16,17 @@ import { apiErrorMessage } from '../i18n/apiError';
 import { Department, TeamUser, memberName } from '../types/people.types';
 import { FiveSLayoutPlan } from '../types/fiveS.types';
 import { localDay, localMonth } from '../utils/localDay';
-import { scrollArea } from '../components/common/scrollArea';
 import MonthSummaryCard from '../components/reports/MonthSummaryCard';
 import MonthlyMeasurementsCard from '../components/reports/MonthlyMeasurementsCard';
 import WeeklyMeasurementsCard from '../components/reports/WeeklyMeasurementsCard';
 import ReportPrepCard from '../components/reports/ReportPrepCard';
 import RoomDensityCard from '../components/reports/RoomDensityCard';
+import { DepartmentMonthTable, PeopleMonthTable, SiteMonthTable } from '../components/reports/MonthlyBreakdownTables';
 import MonthHistoryCard from '../components/reports/MonthHistoryCard';
 import Modal from '../components/common/Modal';
 import Textarea from '../components/common/Textarea';
-import { measurementCsvRows } from '../components/reports/monthlyMeasurements';
+import { monthlyReportCsvRows, namePeople } from '../components/reports/monthlyReportCsv';
+import { downloadCsv } from '../utils/csvFile';
 
 const formatMnt = (value: number) =>
   new Intl.NumberFormat('mn-MN', {
@@ -78,6 +79,8 @@ const MonthlyReportPage: React.FC = () => {
   const [changingClose, setChangingClose] = useState(false);
   // The reason asked for before a closed month is opened again; null while nobody is asking.
   const [reopenReason, setReopenReason] = useState<string | null>(null);
+  // What the last "copy summary" did, said beside the button.
+  const [copyStatus, setCopyStatus] = useState<string | null>(null);
   const may = (permission: string) => permissions.includes('*') || permissions.includes(permission);
 
   useEffect(() => {
@@ -199,34 +202,8 @@ const MonthlyReportPage: React.FC = () => {
       ]
     : [];
 
-  /**
-   * One row per person: what they did, and a name to put on it.
-   *
-   * People with nothing recorded appear at the bottom with zeros rather than
-   * being left out. A month in which somebody logged nothing is a fact about
-   * the month — sometimes it means they were on leave, sometimes it means the
-   * recording is not happening — and dropping them hides both.
-   */
-  const peopleRows = (() => {
-    const recorded = report?.people ?? [];
-    const byId = new Map(recorded.map((person) => [person.userId, person]));
-    const named = members.map((member) => ({
-      userId: member.id,
-      name: memberName(member),
-      month: byId.get(member.id),
-    }));
-    // Somebody in the records who is no longer on the list still worked.
-    const departed = recorded
-      .filter((person) => !members.some((member) => member.id === person.userId))
-      .map((person) => ({ userId: person.userId, name: person.userId, month: person }));
-
-    return [...named, ...departed].sort((a, b) => {
-      const weight = (row: (typeof named)[number]) =>
-        (row.month?.completedTasks ?? 0) + (row.month?.hours ?? 0);
-
-      return weight(b) - weight(a);
-    });
-  })();
+  // One row per person, with nobody left out (components/reports/monthlyReportCsv).
+  const peopleRows = namePeople(report?.people ?? [], members);
 
   /*
     The month by department. The table above answers "how is Sara doing" and
@@ -255,88 +232,11 @@ const MonthlyReportPage: React.FC = () => {
   const exportCsv = () => {
     if (!report) return;
     // In the language of whoever exports it, like the page it comes from.
-    const c = (key: string, options?: Record<string, unknown>) => t(`reportCsv.${key}`, options);
-
-    const rows = [
-      [c('metric'), c('value')],
-      [c('period'), report.period],
-      // A copy that does not say whether it can still change is one nobody
-      // can compare with another.
-      [c('status'), report.closed ? c('closedOn', { date: String(report.closed.at).slice(0, 10) }) : c('open')],
-      [c('projects'), report.totals.projects],
-      [c('tasks'), report.totals.tasks],
-      [c('completedTasks'), report.totals.completedTasks],
-      [c('taskCompletionRate'), `${report.kpis.completionRate}%`],
-      [c('dailyGoals'), report.totals.dailyGoals],
-      [c('completedDailyGoals'), report.totals.completedDailyGoals],
-      [c('dailyGoalCompletionRate'), `${report.kpis.dailyGoalCompletionRate}%`],
-      [c('trackedHours'), report.totals.totalHours],
-      [c('workLogs'), report.totals.workLogs],
-      [c('auditRuns'), report.totals.auditRuns],
-      [c('assessmentResponses'), report.totals.assessmentResponses],
-      [c('averageAssessmentScore'), `${report.kpis.averageAssessmentScore}%`],
-      [c('approvedExpenses'), report.totals.approvedExpenseTotal],
-      [c('pendingExpenses'), report.totals.pendingExpenseTotal],
-      [c('improvementActions'), improvementActions],
-      [c('averageProjectProgress'), `${report.kpis.averageProjectProgress}%`],
-      [],
-      ...measurementCsvRows(report.measurements, t),
-      [],
-      // The per-person rows go in the same file: a monthly report that has to
-      // be read on screen and re-typed to be shared is not a report.
-      ['person', 'tasksDone', 'tasksAssigned', 'hours', 'workLogs', 'dailyGoalsDone', 'dailyGoals', 'audits', 'assessments'].map(
-        (key) => c(key),
-      ),
-      ...peopleRows.map((row) => [
-        row.name,
-        row.month?.completedTasks ?? 0,
-        row.month?.assignedTasks ?? 0,
-        (row.month?.hours ?? 0).toFixed(1),
-        row.month?.workLogs ?? 0,
-        row.month?.completedDailyGoals ?? 0,
-        row.month?.dailyGoals ?? 0,
-        row.month?.auditRuns ?? 0,
-        row.month?.assessments ?? 0,
-      ]),
-      [],
-      // And the same month along the other axis. A department outlasts the
-      // people in it, so this is the half of the report that can be compared
-      // with last year's.
-      ['department', 'people', 'tasksDone', 'hours', 'audits', 'fiveSAreas', 'averageFiveSScore', 'openRedTags', 'auditsDue'].map(
-        (key) => c(key),
-      ),
-      ...departmentRows.map((row) => [
-        row.departmentId ? row.name : c('unassigned'),
-        row.people,
-        row.completedTasks,
-        row.hours.toFixed(1),
-        row.auditRuns,
-        row.zones,
-        row.averageAuditScore === undefined ? '' : `${row.averageAuditScore}%`,
-        row.openRedTags,
-        row.auditsDue,
-      ]),
-      [],
-      // And by building, which is the axis a plant with more than one of them
-      // is actually run along.
-      ['site', 'floors', 'fiveSAreas', 'averageFiveSScore', 'openRedTags', 'auditsDue'].map((key) => c(key)),
-      ...siteRows.map((row) => [
-        row.site || c('noSite'),
-        row.floors,
-        row.zones,
-        row.averageAuditScore === undefined ? '' : `${row.averageAuditScore}%`,
-        row.openRedTags,
-        row.auditsDue,
-      ]),
-    ];
-    const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `monthly-productivity-report-${report.period}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    const rows = monthlyReportCsvRows(
+      { report, people: peopleRows, departments: departmentRows, sites: siteRows, improvementActions },
+      t,
+    );
+    downloadCsv(`monthly-productivity-report-${report.period}.csv`, rows);
   };
 
   /** Closes or reopens the month shown, and shows the report that comes back. */
@@ -370,8 +270,15 @@ const MonthlyReportPage: React.FC = () => {
   // sentence, and a date read the wrong way round is a different day.
   const closedOn = report?.closed ? localDay(new Date(report.closed.at)) : '';
 
+  // The clipboard can be refused (an insecure address, a browser setting);
+  // the button then says so rather than appearing to have worked.
   const copySummary = async () => {
-    await navigator.clipboard.writeText(executiveSummary);
+    try {
+      await navigator.clipboard.writeText(executiveSummary);
+      setCopyStatus(t('monthlyReport.summaryCopied'));
+    } catch {
+      setCopyStatus(t('monthlyReport.copyUnavailable'));
+    }
   };
 
   return (
@@ -397,6 +304,11 @@ const MonthlyReportPage: React.FC = () => {
           <Button variant="outline" type="button" onClick={() => window.print()} disabled={loading || !report}>
             {t('monthlyReport.print')}
           </Button>
+          {copyStatus && (
+            <span role="status" className="text-sm text-gray-600 dark:text-gray-400">
+              {copyStatus}
+            </span>
+          )}
         </div>
       </div>
 
@@ -556,166 +468,12 @@ const MonthlyReportPage: React.FC = () => {
             </Card>
           </div>
 
-          {/*
-            The month, person by person. The totals above are for a board
-            paper; this is the conversation a manager actually has.
-          */}
-          <Card title={t('monthlyReport.peopleTitle')} subtitle={t('monthlyReport.peopleSubtitle')}>
-            <div className={scrollArea} tabIndex={0}>
-              <table className="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700">
-                <thead className="text-left text-xs font-medium uppercase text-gray-500">
-                  <tr>
-                    <th className="py-2 pr-4">{t('monthlyReport.person')}</th>
-                    <th className="py-2 pr-4">{t('monthlyReport.personTasks')}</th>
-                    <th className="py-2 pr-4">{t('monthlyReport.personHours')}</th>
-                    <th className="py-2 pr-4">{t('monthlyReport.personLogs')}</th>
-                    <th className="py-2 pr-4">{t('monthlyReport.personGoals')}</th>
-                    <th className="py-2 pr-4">{t('monthlyReport.personAudits')}</th>
-                    <th className="py-2">{t('monthlyReport.personAssessments')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                  {peopleRows.map((row) => (
-                    <tr key={row.userId} className={row.month ? '' : 'text-gray-500 dark:text-gray-400'}>
-                      <td className="py-2 pr-4">{row.name}</td>
-                      <td className="py-2 pr-4 tabular-nums">
-                        {row.month
-                          ? t('monthlyReport.personTasksValue', {
-                              done: row.month.completedTasks,
-                              total: row.month.assignedTasks,
-                            })
-                          : t('monthlyReport.personNothing')}
-                      </td>
-                      <td className="py-2 pr-4 tabular-nums">{(row.month?.hours ?? 0).toFixed(1)}</td>
-                      <td className="py-2 pr-4 tabular-nums">{row.month?.workLogs ?? 0}</td>
-                      <td className="py-2 pr-4 tabular-nums">
-                        {row.month?.completedDailyGoals ?? 0}/{row.month?.dailyGoals ?? 0}
-                      </td>
-                      <td className="py-2 pr-4 tabular-nums">{row.month?.auditRuns ?? 0}</td>
-                      <td className="py-2 tabular-nums">{row.month?.assessments ?? 0}</td>
-                    </tr>
-                  ))}
-                  {!peopleRows.length && (
-                    <tr>
-                      <td className="py-3 text-gray-500" colSpan={7}>
-                        {t('monthlyReport.peopleEmpty')}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+          {/* The month by person, department and site (components/reports/MonthlyBreakdownTables). */}
+          <PeopleMonthTable peopleRows={peopleRows} />
 
-          {Boolean(departmentRows.length) && (
-            <Card
-              title={t('monthlyReport.departmentsTitle')}
-              subtitle={t('monthlyReport.departmentsSubtitle')}
-            >
-              <div className={scrollArea} tabIndex={0}>
-                <table className="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700">
-                  <thead className="text-left text-xs font-medium uppercase text-gray-500">
-                    <tr>
-                      <th className="py-2 pr-4">{t('monthlyReport.department')}</th>
-                      <th className="py-2 pr-4">{t('monthlyReport.departmentPeople')}</th>
-                      <th className="py-2 pr-4">{t('monthlyReport.personTasks')}</th>
-                      <th className="py-2 pr-4">{t('monthlyReport.personHours')}</th>
-                      <th className="py-2 pr-4">{t('monthlyReport.departmentZones')}</th>
-                      <th className="py-2 pr-4">{t('monthlyReport.departmentScore')}</th>
-                      <th className="py-2 pr-4">{t('monthlyReport.departmentRedTags')}</th>
-                      <th className="py-2">{t('monthlyReport.departmentAuditsDue')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                    {departmentRows.map((row) => (
-                      <tr
-                        key={row.departmentId || 'unassigned'}
-                        className={row.departmentId ? '' : 'text-gray-500 dark:text-gray-400'}
-                      >
-                        <td className="py-2 pr-4">
-                          {row.departmentId ? row.name : t('monthlyReport.departmentUnassigned')}
-                        </td>
-                        <td className="py-2 pr-4 tabular-nums">{row.people}</td>
-                        <td className="py-2 pr-4 tabular-nums">
-                          {t('monthlyReport.personTasksValue', {
-                            done: row.completedTasks,
-                            total: row.assignedTasks,
-                          })}
-                        </td>
-                        <td className="py-2 pr-4 tabular-nums">{row.hours.toFixed(1)}</td>
-                        <td className="py-2 pr-4 tabular-nums">{row.zones}</td>
-                        {/*
-                          Never audited reads as never, not as nought: a
-                          department of unaudited areas is not the worst one.
-                        */}
-                        <td className="py-2 pr-4 tabular-nums">
-                          {row.averageAuditScore === undefined
-                            ? t('monthlyReport.departmentNoScore')
-                            : `${row.averageAuditScore}%`}
-                        </td>
-                        <td
-                          className={`py-2 pr-4 tabular-nums ${row.openRedTags ? 'text-amber-700 dark:text-amber-400' : ''}`}
-                        >
-                          {row.openRedTags}
-                        </td>
-                        <td
-                          className={`py-2 tabular-nums ${row.auditsDue ? 'font-medium text-red-600 dark:text-red-400' : ''}`}
-                        >
-                          {row.auditsDue}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
+          {Boolean(departmentRows.length) && <DepartmentMonthTable departmentRows={departmentRows} />}
 
-          {siteRows.length > 1 && (
-            <Card title={t('monthlyReport.sitesTitle')} subtitle={t('monthlyReport.sitesSubtitle')}>
-              <div className={scrollArea} tabIndex={0}>
-                <table className="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700">
-                  <thead className="text-left text-xs font-medium uppercase text-gray-500">
-                    <tr>
-                      <th className="py-2 pr-4">{t('monthlyReport.site')}</th>
-                      <th className="py-2 pr-4">{t('monthlyReport.siteFloors')}</th>
-                      <th className="py-2 pr-4">{t('monthlyReport.departmentZones')}</th>
-                      <th className="py-2 pr-4">{t('monthlyReport.departmentScore')}</th>
-                      <th className="py-2 pr-4">{t('monthlyReport.departmentRedTags')}</th>
-                      <th className="py-2">{t('monthlyReport.departmentAuditsDue')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                    {siteRows.map((row) => (
-                      <tr
-                        key={row.site || 'unnamed'}
-                        className={row.site ? '' : 'text-gray-500 dark:text-gray-400'}
-                      >
-                        <td className="py-2 pr-4">{row.site || t('monthlyReport.siteUnnamed')}</td>
-                        <td className="py-2 pr-4 tabular-nums">{row.floors}</td>
-                        <td className="py-2 pr-4 tabular-nums">{row.zones}</td>
-                        <td className="py-2 pr-4 tabular-nums">
-                          {row.averageAuditScore === undefined
-                            ? t('monthlyReport.departmentNoScore')
-                            : `${row.averageAuditScore}%`}
-                        </td>
-                        <td
-                          className={`py-2 pr-4 tabular-nums ${row.openRedTags ? 'text-amber-700 dark:text-amber-400' : ''}`}
-                        >
-                          {row.openRedTags}
-                        </td>
-                        <td
-                          className={`py-2 tabular-nums ${row.auditsDue ? 'font-medium text-red-600 dark:text-red-400' : ''}`}
-                        >
-                          {row.auditsDue}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
+          {siteRows.length > 1 && <SiteMonthTable siteRows={siteRows} />}
 
           {/* 5S per room and per m² of its floor (P3-26): hidden until zones carry their room. */}
           <RoomDensityCard />

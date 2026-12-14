@@ -144,3 +144,33 @@ describe('ApprovalsService morning follow-up', () => {
     expect(log).toHaveBeenCalledWith('approval follow-up failed: database gone');
   });
 });
+
+describe('ApprovalsService request content', () => {
+  it('lists a map draft under the names of the people it moves, with no English words in it', async () => {
+    // The subject is stored once and read in both languages: it used to say "2 moves: …".
+    const { service, users } = createService();
+    users.find.mockResolvedValue([
+      { id: A, firstName: 'Saran', lastName: 'Bold' },
+      { id: B, firstName: 'Tuul', lastName: '' },
+    ]);
+
+    const content = await (service as any).requestContent(
+      'org_change',
+      { moves: [{ userId: A }, { userId: B }] },
+      admin,
+      'org-1',
+    );
+
+    expect(content.subject).toBe('Saran Bold, Tuul');
+    expect(content.targetUserId).toBeNull();
+  });
+
+  it('refuses a map draft that moves somebody outside the organisation', async () => {
+    const { service, users } = createService();
+    users.find.mockResolvedValue([{ id: A, firstName: 'Saran', lastName: 'Bold' }]);
+
+    await expect(
+      (service as any).requestContent('org_change', { moves: [{ userId: GONE }] }, admin, 'org-1'),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+});

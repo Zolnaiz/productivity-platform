@@ -3,6 +3,7 @@
  */
 import { get, isDemoMode, localId, post } from './api';
 import { mondayOf } from './checkin.service';
+import { localDay } from '../utils/localDay';
 
 export interface GembaFollowUp {
   title: string;
@@ -65,7 +66,8 @@ export const gembaService = {
     const saved: GembaWalk = {
       id: localId('gemba'),
       walkerId: 'u1',
-      walkedOn: walk.walkedOn ?? new Date().toISOString().slice(0, 10),
+      // Today on this computer's calendar, as the server uses the organization's: UTC is yesterday before 08:00 here.
+      walkedOn: walk.walkedOn ?? localDay(),
       zoneId: walk.zoneId,
       area: walk.area ?? '',
       observations: walk.observations ?? '',

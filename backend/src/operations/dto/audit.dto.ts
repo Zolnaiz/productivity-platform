@@ -170,7 +170,7 @@ export class CreateAssessmentResponseDto extends OrganizationScopedDto {
 
   @EmptyIsAbsent()
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   submittedAt?: string;
 }
 

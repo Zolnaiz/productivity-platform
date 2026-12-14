@@ -2,6 +2,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:productivity_mobile/providers/auth_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:productivity_mobile/screens/profile_screen.dart';
 
 import 'support/fake_api.dart';
@@ -10,7 +12,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   Future<MockAdapter> pump(WidgetTester tester,
-      {int passwordStatus = 201}) async {
+      {int passwordStatus = 201, String language = 'mn', AuthProvider? auth}) async {
     final (api, adapter, _) = await makeApi((request) {
       // Shaped as the server's /auth/me answers (AuthService.toAuthUser):
       // the number comes as `phoneNumber`. This fake once said `phone`,
@@ -22,7 +24,7 @@ void main() {
           'firstName': 'Bat',
           'lastName': 'Dorj',
           'phoneNumber': '99112233',
-          'language': 'mn'
+          'language': language
         }));
       }
       if (request.path == '/auth/change-password' && passwordStatus != 201) {
@@ -37,7 +39,10 @@ void main() {
       locale: const Locale('en'),
       supportedLocales: const [Locale('en'), Locale('mn')],
       localizationsDelegates: testDelegates,
-      home: ProfileScreen(api: api),
+      home: auth == null
+          ? ProfileScreen(api: api)
+          : ChangeNotifierProvider.value(
+              value: auth, child: ProfileScreen(api: api)),
     ));
     await tester.pumpAndSettle();
     return adapter;
@@ -55,6 +60,22 @@ void main() {
     expect(patch.path, '/users/profile/me');
     expect((patch.data as Map)['phone'], '88001122');
     expect(find.text('Saved'), findsOneWidget);
+  });
+
+  testWidgets('shows the app in the language just saved', (tester) async {
+    final auth = AuthProvider();
+    await auth.fromJson({
+      'user': {'id': 'u1', 'email': 'bat@example.com', 'language': 'mn'},
+      'isAuthenticated': true
+    });
+    expect(auth.locale, const Locale('mn'));
+
+    await pump(tester, language: 'en', auth: auth);
+    await tester.tap(find.byKey(const Key('profile-save')));
+    await tester.pumpAndSettle();
+
+    // main.dart hands this to MaterialApp, so the whole app turns to English.
+    expect(auth.locale, const Locale('en'));
   });
 
   testWidgets('keeps the stored phone when only the language is changed',

@@ -11,7 +11,8 @@ const createService = (config: Record<string, unknown> = {}) => {
   const organizations = {
     find: jest.fn().mockResolvedValue([{ id: 'org-1', settings: {} }]),
   };
-  const users = { find: jest.fn().mockResolvedValue([]) };
+  // findBy: the people a digest goes to, for the language each chose.
+  const users = { find: jest.fn().mockResolvedValue([]), findBy: jest.fn().mockResolvedValue([]) };
   const service = new DailyReminderService(
     tasks as never,
     organizations as never,
@@ -219,5 +220,40 @@ describe('the manager’s morning', () => {
     await service.remind(eightFifteen);
 
     expect(users.find).not.toHaveBeenCalled();
+  });
+});
+
+describe('the digest in the reader\'s language', () => {
+  // A task the server raised keeps its title as a key; its stored sentence is English.
+  const followUp = (over: Record<string, unknown>) =>
+    task({
+      title: '5S follow-up: A02',
+      titleKey: 'raised.auditFollowUp',
+      titleParams: { place: 'A02' },
+      ...over,
+    });
+
+  it('names raised tasks in the organization\'s language', async () => {
+    const { service, tasks, organizations, notifications } = createService();
+    organizations.find.mockResolvedValue([{ id: 'org-1', settings: { language: 'mn-MN' } }]);
+    tasks.find.mockResolvedValue([followUp({ assigneeId: 'u1', dueDate: '2026-09-20' })]);
+
+    await service.remind(eightFifteen);
+
+    const digest = notifications.notify.mock.calls.find(([n]) => n.userId === 'u1')[0];
+    expect(digest.bodyParams.overdue).toBe('- 5S залруулах ажил: A02 (2026-09-20)');
+    expect(digest.body).not.toContain('5S follow-up');
+  });
+
+  it('follows a person\'s own language over the organization\'s', async () => {
+    const { service, tasks, organizations, users, notifications } = createService();
+    organizations.find.mockResolvedValue([{ id: 'org-1', settings: { language: 'mn-MN' } }]);
+    users.findBy.mockResolvedValue([{ id: 'u1', language: 'en' }]);
+    tasks.find.mockResolvedValue([followUp({ assigneeId: 'u1', dueDate: '2026-09-20' })]);
+
+    await service.remind(eightFifteen);
+
+    const digest = notifications.notify.mock.calls.find(([n]) => n.userId === 'u1')[0];
+    expect(digest.bodyParams.overdue).toBe('- 5S follow-up: A02 (2026-09-20)');
   });
 });

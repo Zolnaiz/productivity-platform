@@ -10,6 +10,7 @@ import EmptyState from '../components/common/EmptyState';
 import { useAuth } from '../contexts/AuthContext';
 import { apiErrorMessage } from '../i18n/apiError';
 import { FeedbackKind, FeedbackMessage, feedbackService } from '../services/feedback.service';
+import { stampDayTime } from '../utils/localDay';
 
 const kinds: FeedbackKind[] = ['bug', 'suggestion', 'question'];
 
@@ -21,6 +22,8 @@ const FeedbackPage: React.FC = () => {
   const [kind, setKind] = useState<FeedbackKind>('suggestion');
   const [message, setMessage] = useState('');
   const [sent, setSent] = useState(false);
+  // While the message is on its way: a second press would send it twice.
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [inbox, setInbox] = useState<FeedbackMessage[]>([]);
 
@@ -39,7 +42,9 @@ const FeedbackPage: React.FC = () => {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (sending) return;
     setError(null);
+    setSending(true);
     try {
       await feedbackService.send({ kind, message: message.trim(), page: document.referrer ? new URL(document.referrer).pathname : '' });
       setMessage('');
@@ -47,6 +52,8 @@ const FeedbackPage: React.FC = () => {
       void load();
     } catch (sendError) {
       setError(apiErrorMessage(sendError, t));
+    } finally {
+      setSending(false);
     }
   };
 
@@ -105,7 +112,7 @@ const FeedbackPage: React.FC = () => {
               {t('feedback.sent')}
             </p>
           )}
-          <Button type="submit" disabled={message.trim().length < 5}>
+          <Button type="submit" disabled={message.trim().length < 5} loading={sending}>
             {t('feedback.send')}
           </Button>
         </form>
@@ -121,7 +128,7 @@ const FeedbackPage: React.FC = () => {
                 <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                   <div>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
-                      {t(`feedback.kinds.${item.kind}`)} · {new Date(item.createdAt).toLocaleString()}
+                      {t(`feedback.kinds.${item.kind}`)} · {stampDayTime(item.createdAt)}
                       {item.page ? ` · ${item.page}` : ''}
                     </p>
                     <p className="mt-1 whitespace-pre-wrap text-sm text-gray-900 dark:text-white">{item.message}</p>

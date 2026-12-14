@@ -23,6 +23,40 @@ const codeForStatus = (status: number): ErrorCode => {
   }
 };
 
+/*
+ * PostgreSQL's data exceptions for a value that cannot be what its column is:
+ * text that is not a UUID (22P02), a date that does not parse (22007) or
+ * overflows (22008), a number out of range (22003). They reach the database
+ * only because a caller sent them - a path like /tasks/not-an-id, most often -
+ * so they are the caller's mistake (400), not a failure of ours that pages the
+ * operator.
+ */
+const CALLER_DATA_ERRORS = new Set(['22P02', '22007', '22008', '22003']);
+
+const isCallerDataError = (exception: unknown) => {
+  const driver = (exception as { driverError?: { code?: unknown } } | null)?.driverError;
+  return (
+    exception instanceof Error &&
+    exception.name === 'QueryFailedError' &&
+    typeof driver?.code === 'string' &&
+    CALLER_DATA_ERRORS.has(driver.code)
+  );
+};
+
+/*
+ * The body parser's own refusals, raised before any route sees the request
+ * (http-errors with an `entity.*` type): a body that is not JSON, or one past
+ * REQUEST_BODY_LIMIT (app-config). Both are the caller's; as plain errors they
+ * were answered 500 and paged the operator.
+ */
+const bodyRefusal = (exception: unknown): { status: number; errorCode: ErrorCode } | null => {
+  const error = exception as { type?: unknown; status?: unknown } | null;
+  if (!(exception instanceof Error) || typeof error?.type !== 'string' || !error.type.startsWith('entity.')) return null;
+  return error.status === HttpStatus.PAYLOAD_TOO_LARGE
+    ? { status: HttpStatus.PAYLOAD_TOO_LARGE, errorCode: ErrorCode.FileTooLarge }
+    : { status: HttpStatus.BAD_REQUEST, errorCode: ErrorCode.ValidationFailed };
+};
+
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
@@ -56,6 +90,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
       // exception, a class-validator rejection — is classified by status, so
       // clients always get a code to translate even from code we do not own.
       errorCode = (responseData as any)?.errorCode ?? codeForStatus(status);
+    } else if (bodyRefusal(exception)) {
+      ({ status, errorCode } = bodyRefusal(exception)!);
+      message = errorMessageFor(errorCode);
+    } else if (isCallerDataError(exception)) {
+      // Said in general terms: the database's own message names columns and values.
+      status = HttpStatus.BAD_REQUEST;
+      errorCode = ErrorCode.ValidationFailed;
+      message = errorMessageFor(ErrorCode.ValidationFailed);
     }
 
     // Log the error

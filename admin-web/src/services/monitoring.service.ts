@@ -5,6 +5,7 @@
  * server: there the pages show an empty framework and say so.
  */
 import { del, get, isDemoMode, patch, post, put } from './api';
+import { localDay } from '../utils/localDay';
 
 export type IndicatorSource =
   | 'manual'
@@ -177,7 +178,8 @@ export interface WorkloadWhatIfResult {
 }
 
 const emptyFramework = (): Framework => {
-  const month = new Date().toISOString().slice(0, 7);
+  // This month on the reader's calendar: in UTC it is still last month until 08:00 on the 1st in Ulaanbaatar.
+  const month = localDay(new Date()).slice(0, 7);
   return { month, months: [month], sector: null, pillars: [], indicators: [], composite: [] };
 };
 

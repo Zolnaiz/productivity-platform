@@ -27,9 +27,14 @@ const createService = (
 
   // Who the layers land on. An empty staff list is the state every one of
   // these tests was written in, and it still has to raise the work.
+  // As the database does: a lookup that names an organization finds only its
+  // rows; one that does not finds anybody's.
   const findBy = (rows: Array<Record<string, unknown>>) =>
-    jest.fn(async ({ where }: { where: { id?: string } }) =>
-      rows.find((row) => row.id === where.id) ?? null,
+    jest.fn(async ({ where }: { where: { id?: string; organizationId?: string } }) =>
+      rows.find(
+        (row) =>
+          row.id === where.id && (!where.organizationId || !row.organizationId || row.organizationId === where.organizationId),
+      ) ?? null,
     );
 
   const userRepository = { findOne: findBy(people.users ?? []) };
@@ -353,6 +358,19 @@ describe('who each layer of an audit lands on', () => {
 
     expect(assigneeOf(operations, 1)).toBe('operator');
     expect(assigneeOf(operations, 2)).toBe('boss');
+  });
+
+  it('never sends a check to another organization’s department manager', async () => {
+    // The department id comes from the plan, which whoever edits it can write.
+    const { service, operations } = createService(
+      [{ organizationId: 'org-1', zones: [area] }],
+      true,
+      { users: staff.users, departments: [{ id: 'd1', managerId: 'boss', organizationId: 'org-2' }] },
+    );
+
+    await service.raiseDueAudits();
+
+    expect(assigneeOf(operations, 2)).not.toBe('boss');
   });
 
   it('still raises the work when the area has no department', async () => {

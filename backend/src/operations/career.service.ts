@@ -21,6 +21,7 @@ import { PerformanceReview } from './entities/performance.entity';
 import { PositionRequirement } from './entities/skill.entity';
 import { positionKey } from './skills';
 import { AssignmentHistoryService } from './assignment-history.service';
+import { dayOf, todayIn } from './task-completion';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 
@@ -64,8 +65,8 @@ export class CareerService {
       // Finished trainings: formal goals done and verified (career.ts trainingsDone picks them).
       this.goals.find({ where: { organizationId: me.organizationId, userId: id, kind: 'formal', status: 'done' } }),
     ]);
-    const today = new Date().toISOString().slice(0, 10);
-    const started = profile?.hiredOn ?? new Date(member.createdAt).toISOString().slice(0, 10);
+    const today = todayIn();
+    const started = profile?.hiredOn ?? dayOf(member.createdAt)!;
     const items = target
       ? careerChecklist(target, {
           skills: profile?.skills ?? [],

@@ -4,6 +4,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ClipboardList, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import Button from "../components/common/Button";
 import Card from "../components/common/Card";
 import ConfirmDialog from "../components/common/ConfirmDialog";
@@ -21,74 +22,40 @@ import { useSaveFailure } from '../hooks/useSaveFailure';
 
 type DraftQuestion = AssessmentQuestion;
 
-const templatePresets: Array<{
+type Preset = {
   title: string;
   type: AssessmentTemplate["type"];
   industry: string;
   description: string;
   questions: DraftQuestion[];
-}> = [
-  {
-    title: "5S workplace assessment",
-    type: "inspection",
-    industry: "Manufacturing",
-    description:
-      "Sort, set in order, shine, standardize, and sustain checks for daily workplace discipline.",
-    questions: [
-      {
-        id: "q-sort",
-        text: "Unneeded items are removed from the work area.",
-        type: "score",
-        maxScore: 5,
-      },
-      {
-        id: "q-order",
-        text: "Tools and materials have clear labeled locations.",
-        type: "score",
-        maxScore: 5,
-      },
-      { id: "q-action", text: "Improvement action or blocker", type: "text" },
-    ],
-  },
-  {
-    title: "Safety walk checklist",
-    type: "safety",
-    industry: "Construction",
-    description:
-      "Quick supervisor checklist for hazards, PPE, access routes, and corrective actions.",
-    questions: [
-      { id: "q-ppe", text: "Required PPE is worn correctly.", type: "yes_no" },
-      {
-        id: "q-hazards",
-        text: "Visible hazards are controlled or marked.",
-        type: "score",
-        maxScore: 5,
-      },
-      { id: "q-note", text: "Safety note or corrective action", type: "text" },
-    ],
-  },
-  {
-    title: "Service quality review",
-    type: "quality",
-    industry: "Hospitality",
-    description:
-      "Frontline service quality review for cleanliness, handover, and guest/customer experience.",
-    questions: [
-      {
-        id: "q-clean",
-        text: "Area cleanliness meets the agreed standard.",
-        type: "score",
-        maxScore: 5,
-      },
-      {
-        id: "q-handover",
-        text: "Shift handover information is complete.",
-        type: "yes_no",
-      },
-      { id: "q-feedback", text: "Customer or employee feedback", type: "text" },
-    ],
-  },
-];
+};
+
+/*
+  Starting points for a new questionnaire, in the reader's language
+  (assessments.presets): they were English whatever the page said, and a
+  template made from one kept its English questions for good.
+*/
+const presetsIn = (t: TFunction): Preset[] => {
+  const words = (preset: string, key: string) => t(`assessments.presets.${preset}.${key}`);
+  const preset = (key: string, type: Preset["type"], questions: Array<[string, DraftQuestion["type"]]>): Preset => ({
+    title: words(key, "title"),
+    type,
+    industry: words(key, "industry"),
+    description: words(key, "description"),
+    questions: questions.map(([id, questionType]) => ({
+      id: `q-${id}`,
+      text: words(key, id),
+      type: questionType,
+      ...(questionType === "score" ? { maxScore: 5 } : {}),
+    })),
+  });
+
+  return [
+    preset("fiveS", "inspection", [["sort", "score"], ["order", "score"], ["action", "text"]]),
+    preset("safety", "safety", [["ppe", "yes_no"], ["hazards", "score"], ["note", "text"]]),
+    preset("service", "quality", [["clean", "score"], ["handover", "yes_no"], ["feedback", "text"]]),
+  ];
+};
 
 const emptyQuestion = (): DraftQuestion => ({
   id: `q-${Date.now()}-${Math.random().toString(16).slice(2)}`,
@@ -201,7 +168,9 @@ const QuestionnairesPage: React.FC = () => {
     }
   };
 
-  const applyPreset = (preset: (typeof templatePresets)[number]) => {
+  const templatePresets = presetsIn(t);
+
+  const applyPreset = (preset: Preset) => {
     setDraft({
       title: preset.title,
       description: preset.description,

@@ -125,4 +125,20 @@ void main() {
     expect(put.path, '/monitoring/indicators/i2/values/2026-12');
     expect(put.data, {'value': 3.0});
   });
+
+  // Seen on the demo workspace: an organisation with no departments got the
+  // "tap a department" hint with nothing under it to tap.
+  testWidgets('says where departments come from when there are none', (tester) async {
+    final (api, _, _) = await makeApi((request) {
+      if (request.path == '/monitoring/productivity') {
+        return jsonReply(envelope({'months': ['2026-12'], 'departments': [], 'rows': []}));
+      }
+      return jsonReply(envelope(framework));
+    });
+    await tester.pumpWidget(host(MonitoringScreen(api: api)));
+    await settleUntil(tester, () => find.text('Work done on time').evaluate().isNotEmpty);
+
+    expect(find.byKey(const Key('me-no-departments')), findsOneWidget);
+    expect(find.text('Tap a department to type what it produced this month.'), findsNothing);
+  });
 }

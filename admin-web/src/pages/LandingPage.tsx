@@ -19,9 +19,10 @@ const LandingPage: React.FC = () => {
         </h1>
         <p className="mt-6 max-w-2xl text-lg text-gray-300">{t('landing.lede')}</p>
         <div className="mt-8 flex gap-3">
+          {/* blue-600, as the app's own buttons: white on blue-500 read at 3.7:1. */}
           <Link
             to="/login"
-            className="rounded-lg bg-blue-500 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-400"
+            className="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
           >
             {t('landing.signIn')}
           </Link>

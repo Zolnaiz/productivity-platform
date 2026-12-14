@@ -25,11 +25,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const addDays = (day: string, days: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
-/** Whether text is a real calendar day, YYYY-MM-DD (not 2026-02-30). */
-export const isCalendarDay = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-  new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+/** Whether text is a real calendar day, YYYY-MM-DD (not 2026-02-30); kept here for the modules that import it from this file. */
+export { isCalendarDay } from '../shared/dates/calendar-day';
 
 /**
  * The Monday-to-Sunday weeks that cover `from` to `to`, both days included:

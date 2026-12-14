@@ -11,8 +11,8 @@ import 'requests_screen.dart';
 class InboxScreen extends StatefulWidget {
   const InboxScreen({super.key, this.onOpen});
 
-  /// Takes the person to what an item is about; given the item's link.
-  final void Function(String link)? onOpen;
+  /// Takes the person to what an item is about; given the item, which has a link.
+  final void Function(InboxItem item)? onOpen;
 
   @override
   State<InboxScreen> createState() => _InboxScreenState();
@@ -116,7 +116,7 @@ class _InboxScreenState extends State<InboxScreen> {
                           (item.createdAt != null && item.body.isNotEmpty),
                       onTap: () {
                         inbox.markRead(item);
-                        if (item.link != null) widget.onOpen?.call(item.link!);
+                        if (item.link != null) widget.onOpen?.call(item);
                       },
                     );
                   },

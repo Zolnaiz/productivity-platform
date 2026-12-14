@@ -72,6 +72,9 @@ export class IdeasService {
   async review(id: string, decision: ReviewIdeaDto, user: CurrentUser) {
     const idea = await this.ideas.findOne({ where: { id, organizationId: this.organizationOf(user) } });
     if (!idea) throw apiError(ErrorCode.ResourceNotFound, 'Idea');
+    // A taken-up idea earns its author credits (development.service), so the
+    // decision is somebody else's, as with documents, requests and expenses.
+    if (idea.authorId && idea.authorId === user.id) throw apiError(ErrorCode.SelfReview);
 
     idea.status = decision.status;
     idea.reviewerId = user.id;
@@ -99,8 +102,8 @@ export class IdeasService {
 
     const saved = await this.ideas.save(idea);
 
-    // The author hears what became of it - not the reviewer telling themself.
-    if (idea.authorId && idea.authorId !== user.id) {
+    // The author hears what became of it (never the reviewer: see the check above).
+    if (idea.authorId) {
       await this.notifications.notify({
         userId: idea.authorId,
         organizationId: idea.organizationId,

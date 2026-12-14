@@ -11,6 +11,7 @@ import Input from '../common/Input';
 import { scrollArea } from '../common/scrollArea';
 import { measurementKeys, measurementValue } from './monthlyMeasurements';
 import { defaultPilotRange, weeklyCsvRows } from './weeklyMeasurements';
+import { downloadCsv } from '../../utils/csvFile';
 
 /**
  * The pilot's weekly table, under the monthly measures on the monthly report.
@@ -47,16 +48,7 @@ export default function WeeklyMeasurementsCard() {
 
   const exportCsv = () => {
     if (!data) return;
-    const csv = weeklyCsvRows(data, t)
-      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    // A byte-order mark, so Excel opens the Mongolian headings as UTF-8.
-    const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `weekly-measurements-${data.from}-${data.to}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`weekly-measurements-${data.from}-${data.to}.csv`, weeklyCsvRows(data, t));
   };
 
   return (

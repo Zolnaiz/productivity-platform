@@ -1,23 +1,13 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AUDIT_PASSING_SCORE } from '../charts/palette';
 import {
-  AUDIT_PASSING_SCORE,
-  AUDIT_URGENT_SCORE,
-  auditBands,
-} from '../charts/palette';
-import {
-  AlertTriangle,
   Minus,
   Plus as PlusIcon,
-  CheckCircle2,
-  ClipboardList,
   Download,
-  ListChecks,
   MousePointer2,
-  Plus,
   Printer,
   Redo2,
   RotateCcw,
-  Trash2,
   Undo2,
   MoreHorizontal,
   Upload,
@@ -36,13 +26,26 @@ import FloorPlanZoneLayer from './FloorPlanZoneLayer';
 import { FloorPlanOverlays, FloorPlanResizeHandles } from './FloorPlanOverlays';
 import { FloorPlanAuditWalk, FloorPlanRolloutQueue } from './FloorPlanWorkQueues';
 import FloorPlanReadiness from './FloorPlanReadiness';
+import { FloorPlanAreaFilters, FloorPlanLaunchChecklist } from './FloorPlanLaunchBands';
 import { ArrangeBar, CalibrationBar, OpeningBar, RoomBar } from './FloorPlanSelectionBars';
 import FloorPlanContextMenu from './FloorPlanContextMenu';
-import { fileStem, repaintForPaper, saveFile, zoneLabelSheetHtml } from './floorPlanExport';
-import { fieldClass, routeColours, zoneTemplates } from './floorPlanPresets';
+import FloorPlanDetails from './FloorPlanDetails';
+import FloorPlanBlueprintBar, { FloorPlanColorMode } from './FloorPlanBlueprintBar';
+import { fileStem, repaintForPaper, saveFile } from './floorPlanExport';
+import { readBlueprint } from './blueprintImage';
+import { routeColours, zoneTemplates } from './floorPlanPresets';
 import { FiveSSection } from './floorPlanEditorTypes';
 import { holdDatesFor } from './holdingRules';
 import { formatLocalDate, getAuditDueDate, isAuditDue } from './auditSchedule';
+import {
+  areaRegisterCsvRows,
+  auditWalkCsvRows,
+  redTagRegisterCsvRows,
+  rolloutQueueCsvRows,
+  zoneLabelCsvRows,
+  zoneLabelSheet,
+} from './floorPlanRegisters';
+import { dayOfStamp } from '../../utils/localDay';
 import {
   ZoneStatusFilter,
   buildZoneTaskPayload,
@@ -58,7 +61,6 @@ import {
   matchesZoneStatus,
   nextPinSpot,
   pinPosition,
-  redTagStatusKey,
   stageKeys,
   stageOrder,
   withSyncedRedTags,
@@ -75,7 +77,8 @@ import {
   resizeBox,
   snapToGrid,
 } from './floorPlanGeometry';
-import { AuditWalkStatus, escapeCsvCell } from './floorPlanFormats';
+import { AuditWalkStatus } from './floorPlanFormats';
+import { downloadCsv } from '../../utils/csvFile';
 import {
   FULL_VIEW,
   Viewport,
@@ -105,7 +108,6 @@ import { copyName, duplicateZones, nextZoneCode } from './floorPlanClipboard';
 import { catalogueItem, sizeForType } from './floorPlanCatalogue';
 import { dropSpot, placeAgainstWall } from './floorPlanPlacement';
 import { labelIn, nameRoom } from './floorPlanRooms';
-import { qrPath, zoneUrl } from './zoneLink';
 import { canvasColours } from './floorPlanTheme';
 import { useTheme } from '../../contexts/ThemeContext';
 import { crossesAWall, perHundredSquareMetres, roomForZone, zoneCoverage } from './floorPlanZones';
@@ -221,7 +223,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
    */
   const { t } = useTranslation();
   const sayNotSaved = useSaveFailure();
-  const [colorMode, setColorMode] = useState<'plan' | 'condition'>('plan');
+  const [colorMode, setColorMode] = useState<FloorPlanColorMode>('plan');
   /** Which part of the plan the pane is showing. */
   const [view, setView] = useState<Viewport>(FULL_VIEW);
   /** A pan in progress, in client pixels, so the delta can be measured. */
@@ -790,8 +792,31 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
     pendingPlanRef.current = null;
   };
 
+  /*
+    Replacing the whole plan (a reset, an import) drops the coalesced write
+    first, so it cannot land afterwards and undo the replacement. When the
+    replacement fails nothing was replaced, and what was waiting to be saved
+    is sent after all rather than lost with it.
+  */
+  const replacePlan = async (replace: () => Promise<FiveSLayoutPlan>) => {
+    const unsaved = pendingPlanRef.current;
+    cancelPlanSave();
+    try {
+      return await replace();
+    } catch (error) {
+      if (unsaved && !pendingPlanRef.current) {
+        pendingPlanRef.current = unsaved;
+        flushPlanSave();
+      }
+      throw error;
+    }
+  };
+
   const commitPlan = (nextPlan: FiveSLayoutPlan) => {
     setPlan(nextPlan);
+    // The floor picker lists `plans`; keep the open one's entry current, or a
+    // renamed floor keeps its old name there until the page is loaded again.
+    setPlans((current) => current.map((item) => (item.id === nextPlan.id ? nextPlan : item)));
     pendingPlanRef.current = nextPlan;
 
     if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
@@ -882,6 +907,10 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
       ...baseZone,
       ...shape,
       name: t(`fiveS.preset.${key}`),
+      // What it starts with, in the reader's words: they were English in a Mongolian workspace too.
+      contents: t(`fiveS.presetText.${key}.contents`),
+      standard: t(`fiveS.presetText.${key}.standard`),
+      labelText: t(`fiveS.presetText.${key}.labelText`),
       x: Math.round(clamp(64 + (index % 4) * 42, 12, CANVAS_WIDTH - template.width - 12)),
       y: Math.round(clamp(64 + (index % 5) * 34, 12, CANVAS_HEIGHT - template.height - 12)),
     };
@@ -1460,9 +1489,13 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
 
   const resetPlan = async () => {
     const previousPlan = plan;
-    // Drop any coalesced write so it cannot land after the reset and undo it.
-    cancelPlanSave();
-    const nextPlan = await fiveSLayoutService.resetPlan();
+    let nextPlan: FiveSLayoutPlan;
+    try {
+      nextPlan = await replacePlan(() => fiveSLayoutService.resetPlan());
+    } catch {
+      setActionMessage(t('fiveS.ui.msgResetFailed'));
+      return;
+    }
 
     if (previousPlan) {
       setHistory((entries) => [...entries.slice(-(HISTORY_LIMIT - 1)), previousPlan]);
@@ -1481,12 +1514,15 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
 
     if (!file) return;
 
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(file);
-    });
+    // Only an image can be a blueprint; a large one is drawn smaller first (blueprintImage).
+    let dataUrl: string;
+    try {
+      if (!file.type.startsWith('image/')) throw new Error('Not an image.');
+      dataUrl = await readBlueprint(file);
+    } catch {
+      setActionMessage(t('fiveS.ui.msgBlueprintFailed', { file: file.name }));
+      return;
+    }
 
     updatePlan((current) => ({
       ...current,
@@ -2396,7 +2432,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
               t('fiveS.task.area', { place: placeOf(zone) }),
               t('fiveS.task.disposition', { value: redTag.disposition || t('fiveS.task.notDocumented') }),
               t('fiveS.task.owner', { owner: redTag.ownerName || zone.ownerName || t('fiveS.ui.unassigned') }),
-              t('fiveS.task.created', { date: redTag.createdAt?.slice(0, 10) || t('fiveS.task.notRecorded') }),
+              t('fiveS.task.created', { date: dayOfStamp(redTag.createdAt) || t('fiveS.task.notRecorded') }),
             ].join('\n'),
             assigneeId: redTag.ownerId || zone.ownerId,
             sourceType: 'five_s_red_tag',
@@ -2450,7 +2486,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
             title: t('fiveS.task.auditDueTitle', { place: placeOf(zone) }),
             description: [
               t('fiveS.task.auditCycle', { frequency: t(`auditTiers.frequency.${zone.auditFrequency}`) }),
-              t('fiveS.task.lastAudit', { date: zone.lastAuditAt?.slice(0, 10) || t('fiveS.task.notRecorded') }),
+              t('fiveS.task.lastAudit', { date: dayOfStamp(zone.lastAuditAt) || t('fiveS.task.notRecorded') }),
               t('fiveS.task.dueDate', { date: getAuditDueDate(zone) || t('fiveS.task.now') }),
               t('fiveS.task.owner', { owner: zone.ownerName || t('fiveS.ui.unassigned') }),
             ].join('\n'),
@@ -2472,122 +2508,43 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
     }
   };
 
+  /*
+    The registers exported from here are read by whoever exported them - a
+    supervisor's spreadsheet, a board on the wall - so they are worded by
+    floorPlanRegisters in that person's words; this only picks the zones and
+    names the file.
+  */
   const downloadZoneLabels = () => {
     if (!plan) return;
-
-    const csv = fiveSLayoutService.buildZoneLabelsCsv(plan);
-    saveFile(csv, 'text/csv;charset=utf-8', `5s-zone-labels-${fileStem(plan.name)}.csv`);
+    const labels = fiveSLayoutService.buildZoneLabelRows(plan);
+    downloadCsv(`5s-zone-labels-${fileStem(plan.name)}.csv`, zoneLabelCsvRows(plan, labels, showAuditControls, t));
     setActionMessage(t('fiveS.ui.msgLabelsCsv'));
   };
 
-  /*
-    The registers exported from here are read by whoever exported them - a
-    supervisor's spreadsheet, a board on the wall - so their words are that
-    person's, like everything else on the page. They were English whatever the
-    page said, with the next action in the rules module's own English.
-  */
-  const csvHeader = (key: string) => t(`fiveS.csv.${key}`);
-  const ownerOf = (zone: FiveSZone) => zone.ownerName || t('fiveS.ui.unassigned');
-  const stageOf = (zone: FiveSZone) => t(`fiveS.stage.${stageKeys[zone.stage]}`);
-
   const downloadAreaRegisterCsv = () => {
     if (!plan) return;
-
-    const headers = (
-      showAuditControls
-        ? ['code', 'area', 'owner', 'stage', 'score', 'lastAudit', 'auditDue', 'redTags', 'lastCleaned', 'nextAction']
-        : ['code', 'area', 'owner', 'stage', 'redTags', 'lastCleaned', 'nextAction']
-    ).map(csvHeader);
-    const rows = filteredZones.map((zone) => {
-      const next = nextActionText(getZoneActionItems(zone, showAuditControls));
-
-      const setupRow = [zone.code, zone.name, ownerOf(zone), stageOf(zone), getRedTagCount(zone), zone.lastCleanedAt || '', next];
-
-      return showAuditControls
-        ? [
-            zone.code,
-            zone.name,
-            ownerOf(zone),
-            stageOf(zone),
-            zone.lastAuditScore === undefined ? '' : `${zone.lastAuditScore}%`,
-            zone.lastAuditAt ? zone.lastAuditAt.slice(0, 10) : '',
-            getAuditDueDate(zone) || t('fiveS.task.now'),
-            getRedTagCount(zone),
-            zone.lastCleanedAt || '',
-            next,
-          ]
-        : setupRow;
-    });
-    const csv = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\n');
-    saveFile(csv, 'text/csv;charset=utf-8', `${fileStem(plan.name)}-area-register.csv`);
+    downloadCsv(
+      `${fileStem(plan.name)}-area-register.csv`,
+      areaRegisterCsvRows(filteredZones, showAuditControls, nextActionText, t),
+    );
     setActionMessage(t('fiveS.ui.msgAreaRegisterExported', { count: filteredZones.length }));
   };
 
   const downloadRolloutQueueCsv = () => {
     if (!plan) return;
-
-    const headers = ['code', 'area', 'owner', 'stage', 'priority', 'dueDate', 'nextAction', 'openActions'].map(csvHeader);
-    const rows = rolloutQueue.map((item) => {
-      const gaps = getZoneActionItems(item.zone, showAuditControls);
-
-      return [
-        item.zone.code,
-        item.zone.name,
-        ownerOf(item.zone),
-        stageOf(item.zone),
-        t(`actions.priority.${item.priority}`),
-        item.dueDate,
-        item.nextAction,
-        gaps.map(actionText).join('; '),
-      ];
-    });
-    const csv = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\n');
-    saveFile(csv, 'text/csv;charset=utf-8', `${fileStem(plan.name)}-rollout-queue.csv`);
+    downloadCsv(`${fileStem(plan.name)}-rollout-queue.csv`, rolloutQueueCsvRows(rolloutQueue, showAuditControls, actionText, t));
     setActionMessage(t('fiveS.ui.msgRolloutExported', { count: rolloutQueue.length }));
   };
 
   const downloadRedTagRegisterCsv = () => {
     if (!plan) return;
-
-    const headers = ['code', 'area', 'owner', 'item', 'status', 'dueDate', 'created', 'closed', 'disposition'].map(
-      csvHeader,
-    );
-    const rows = redTagRegister.map(({ zone, redTag }) => [
-      zone.code,
-      zone.name,
-      redTag.ownerName || ownerOf(zone),
-      redTag.title,
-      t(`fiveS.redTagStatus.${redTagStatusKey(redTag.status)}`),
-      redTag.dueDate || '',
-      redTag.createdAt ? redTag.createdAt.slice(0, 10) : '',
-      redTag.closedAt ? redTag.closedAt.slice(0, 10) : '',
-      redTag.disposition,
-    ]);
-    const csv = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\n');
-    saveFile(csv, 'text/csv;charset=utf-8', `${fileStem(plan.name)}-red-tag-register.csv`);
+    downloadCsv(`${fileStem(plan.name)}-red-tag-register.csv`, redTagRegisterCsvRows(redTagRegister, t));
     setActionMessage(t('fiveS.ui.msgRedTagExported', { count: redTagRegister.length }));
   };
 
   const downloadAuditWalkCsv = () => {
     if (!plan) return;
-
-    const headers = ['route', 'code', 'area', 'owner', 'frequency', 'lastAudit', 'nextAudit', 'status', 'score', 'redTags'].map(
-      csvHeader,
-    );
-    const rows = auditWalkItems.map((item, index) => [
-      index + 1,
-      item.zone.code,
-      item.zone.name,
-      ownerOf(item.zone),
-      t(`auditTiers.frequency.${item.zone.auditFrequency}`),
-      item.zone.lastAuditAt ? item.zone.lastAuditAt.slice(0, 10) : '',
-      item.timing.dueDate,
-      t(`fiveS.walk.${item.timing.status}`, { days: Math.abs(item.timing.daysUntil) }),
-      item.zone.lastAuditScore === undefined ? '' : `${item.zone.lastAuditScore}%`,
-      getRedTagCount(item.zone),
-    ]);
-    const csv = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\n');
-    saveFile(csv, 'text/csv;charset=utf-8', `${fileStem(plan.name)}-audit-walk.csv`);
+    downloadCsv(`${fileStem(plan.name)}-audit-walk.csv`, auditWalkCsvRows(auditWalkItems, t));
     setActionMessage(t('fiveS.ui.msgAuditWalkExported', { count: auditWalkItems.length }));
   };
 
@@ -2611,9 +2568,6 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
         throw new Error('Invalid 5S layout backup.');
       }
 
-      // Drop any coalesced write so it cannot land after the import.
-      cancelPlanSave();
-
       const nextPlan: FiveSLayoutPlan = {
         ...imported,
         id: plan?.id || imported.id || `imported-5s-plan-${Date.now()}`,
@@ -2623,7 +2577,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
         updatedAt: new Date().toISOString(),
       };
 
-      const savedPlan = await fiveSLayoutService.savePlan(nextPlan);
+      const savedPlan = await replacePlan(() => fiveSLayoutService.savePlan(nextPlan));
       setPlan(savedPlan);
       setSelectedZoneId(savedPlan.zones[0]?.id || '');
       setSelectedObjectId('');
@@ -2655,26 +2609,10 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
     setActionMessage(t('fiveS.ui.msgSvgExported'));
   };
 
+  // The sheet itself is built in floorPlanRegisters (zoneLabelSheet); this only opens and prints it.
   const printZoneLabels = () => {
     if (!plan) return;
 
-    const labels = fiveSLayoutService.buildZoneLabelRows(plan);
-    /*
-      A square per label, pointing at that zone's page. It is drawn as an SVG
-      path in module units and scaled by the sheet, so it stays crisp however
-      large the label is printed — a raster at screen resolution does not.
-
-      The address comes from the browser the sheet is printed from, which is
-      the address the people who will scan it can reach. A label printed from
-      a laptop on the plant network that points at `localhost` is a label that
-      works for exactly one person.
-    */
-    const codes = new Map(
-      plan.zones.map((zone) => [
-        zone.id,
-        qrPath(zoneUrl(window.location.origin, plan.id, zone.id)),
-      ]),
-    );
     const printWindow = window.open('', '_blank', 'width=900,height=700');
 
     if (!printWindow) {
@@ -2682,31 +2620,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
       return;
     }
 
-    // The labels in the reader's words: the stage by name, not its number, and nobody's area as the page says it.
-    const zones = new Map(plan.zones.map((zone) => [zone.id, zone]));
-    printWindow.document.write(
-      zoneLabelSheetHtml({
-        title: plan.name,
-        labels: labels.map((label) => {
-          const zone = zones.get(label.id)!;
-          return { ...label, owner: ownerOf(zone), stage: stageOf(zone) };
-        }),
-        codes,
-        showAuditControls,
-        words: {
-          owner: t('fiveS.ui.labelOwner'),
-          stage: t('fiveS.ui.labelStage'),
-          cycle: t('fiveS.ui.labelCycle'),
-          lastScore: t('fiveS.ui.labelLastScore'),
-          lastAudit: t('fiveS.ui.labelLastAudit'),
-          redTags: t('fiveS.ui.labelRedTags'),
-          cleaned: t('fiveS.ui.labelCleaned'),
-          contents: t('fiveS.ui.labelContents'),
-          standard: t('fiveS.ui.labelStandard'),
-          label: t('fiveS.ui.labelLabel'),
-        },
-      }),
-    );
+    printWindow.document.write(zoneLabelSheet(plan, window.location.origin, showAuditControls, t));
     printWindow.document.close();
     printWindow.focus();
     printWindow.print();
@@ -2844,164 +2758,27 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
         )}
 
         {show('map') && (
-        <div className="grid gap-3 md:grid-cols-3">
-          {/*
-            Which floor is on the canvas. A building has a plan per floor, and
-            without this the editor could only ever open the first one — which
-            is what it did when an organization was allowed exactly one plan.
-          */}
-          <label className="block text-sm text-gray-600 dark:text-gray-400">
-            {t('fiveS.planPicker')}
-            <div className="mt-1 flex gap-2">
-              <select
-                className={fieldClass}
-                value={plan.id}
-                onChange={(event) => void openPlan(event.target.value)}
-              >
-                {plans.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {[item.site, item.floor, item.name].filter(Boolean).join(' · ')}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                aria-label={t('fiveS.planAdd')}
-                title={t('fiveS.planAdd')}
-                className="rounded-lg border border-gray-300 px-3 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
-                onClick={() => void addPlan()}
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                aria-label={t('fiveS.planRemove')}
-                title={t('fiveS.planRemove')}
-                disabled={plans.length < 2}
-                className="rounded-lg border border-gray-300 px-3 text-gray-700 hover:bg-gray-100 disabled:opacity-40 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
-                onClick={() => void removePlan()}
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </label>
-
-          <label className="block text-sm text-gray-600 dark:text-gray-400">
-            {t('fiveS.floorName')}
-            <input
-              className={fieldClass}
-              value={plan.floor ?? ''}
-              placeholder={t('fiveS.floorPlaceholder')}
-              onChange={(event) => updatePlan((current) => ({ ...current, floor: event.target.value }))}
-            />
-          </label>
-
-          <label className="block text-sm text-gray-600 dark:text-gray-400">
-            {t('fiveS.mapName')}
-            <input
-              className={fieldClass}
-              value={plan.name}
-              onChange={(event) => updatePlan((current) => ({ ...current, name: event.target.value }))}
-            />
-          </label>
-          <label className="block text-sm text-gray-600 dark:text-gray-400">
-            {t('fiveS.siteName')}
-            <input
-              className={fieldClass}
-              value={plan.site}
-              onChange={(event) => updatePlan((current) => ({ ...current, site: event.target.value }))}
-            />
-          </label>
-          {/*
-            The scale used to be free text — `1 square = 1 meter`, a note to
-            the reader that no code could act on. It is a number now, and
-            everything that shows a size reads it.
-          */}
-          <label className="block text-sm text-gray-600 dark:text-gray-400">
-            {t('fiveS.planWidth')}
-            <input
-              className={fieldClass}
-              min={1}
-              step={0.5}
-              type="number"
-              value={Number(toMetres(CANVAS_WIDTH, metresPerUnit).toFixed(1))}
-              onChange={(event) => {
-                const metres = Number(event.target.value);
-                if (!(metres > 0)) return;
-
-                // Said as the width of the whole plan, because that is a
-                // number somebody knows about their building. One unit in
-                // metres is not.
-                updatePlan((current) => ({ ...current, metresPerUnit: metres / CANVAS_WIDTH }));
-              }}
-            />
-            <span className="mt-1 block text-xs text-gray-500">
-              {t('fiveS.planSize', {
-                width: toMetres(CANVAS_WIDTH, metresPerUnit).toFixed(1),
-                height: toMetres(CANVAS_HEIGHT, metresPerUnit).toFixed(1),
-              })}
-            </span>
-          </label>
-        </div>
+        <FloorPlanDetails
+          plan={plan}
+          plans={plans}
+          metresPerUnit={metresPerUnit}
+          onOpenPlan={(id) => void openPlan(id)}
+          onAddPlan={() => void addPlan()}
+          onRemovePlan={() => void removePlan()}
+          onChange={(change) => updatePlan((current) => ({ ...current, ...change }))}
+        />
         )}
 
         {show('map') && (
-        <div className="grid gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700 md:grid-cols-[auto_auto_minmax(180px,1fr)_auto]">
-          <Button variant="outline" icon={Upload} onClick={() => backgroundInputRef.current?.click()} type="button">
-            {t('fiveS.ui.blueprint')}
-          </Button>
-          <Button variant="outline" icon={Trash2} onClick={clearBackgroundImage} disabled={!plan.backgroundImage} type="button">
-            {t('fiveS.ui.clear')}
-          </Button>
-          <label className="block text-sm text-gray-600 dark:text-gray-400">
-            {t('fiveS.inspector.blueprintOpacity')}
-            <input
-              className="mt-2 w-full accent-blue-500"
-              min={0.15}
-              max={1}
-              step={0.05}
-              type="range"
-              value={plan.backgroundOpacity ?? 0.55}
-              onChange={(event) =>
-                updatePlan((current) => ({
-                  ...current,
-                  backgroundOpacity: Number(event.target.value),
-                }))
-              }
-            />
-          </label>
-          <label className="flex items-center gap-2 self-end rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300">
-            <input
-              className="h-4 w-4 rounded border-gray-300 text-blue-600"
-              type="checkbox"
-              checked={colorMode === 'condition'}
-              onChange={(event) => setColorMode(event.target.checked ? 'condition' : 'plan')}
-            />
-            {t('fiveS.ui.colourByScore')}
-          </label>
-        </div>
-        )}
-
-        {show('map') && colorMode === 'condition' && (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-gray-200 px-3 py-2 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-300">
-            {(
-              [
-                ['good', `Passing (${AUDIT_PASSING_SCORE}%+)`],
-                ['watch', `Below pass (${AUDIT_URGENT_SCORE}–${AUDIT_PASSING_SCORE - 1}%)`],
-                ['poor', `Needs attention (under ${AUDIT_URGENT_SCORE}%)`],
-                ['none', 'Not audited yet'],
-              ] as const
-            ).map(([band, label]) => (
-              <span key={band} className="flex items-center gap-2">
-                <span
-                  className="h-3 w-3 rounded-full"
-                  style={{ backgroundColor: auditBands[band] }}
-                  aria-hidden="true"
-                />
-                {label}
-              </span>
-            ))}
-          </div>
+          <FloorPlanBlueprintBar
+            hasBlueprint={Boolean(plan.backgroundImage)}
+            opacity={plan.backgroundOpacity}
+            colorMode={colorMode}
+            onPickBlueprint={() => backgroundInputRef.current?.click()}
+            onClearBlueprint={clearBackgroundImage}
+            onOpacityChange={(backgroundOpacity) => updatePlan((current) => ({ ...current, backgroundOpacity }))}
+            onColorModeChange={setColorMode}
+          />
         )}
 
         {show('areas') && (
@@ -3009,82 +2786,28 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
         )}
 
         {show('areas') && (
-        <div className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
-              <ListChecks className="h-4 w-4" />
-              {t('fiveS.ui.launchChecklist')}
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <span className="text-xs font-medium text-gray-500">{t('fiveS.ui.setupReady', { rate: readiness.rate })}</span>
-              <Button variant="outline" size="sm" icon={AlertTriangle} onClick={createRedTagTasks} type="button">
-                {t('fiveS.ui.redTagTasks')}
-              </Button>
-              {showAuditControls && (
-                <Button variant="outline" size="sm" icon={ClipboardList} onClick={createAuditDueTasks} type="button">
-                  {t('fiveS.ui.auditTasks')}
-                </Button>
-              )}
-              <Button variant="outline" size="sm" icon={ListChecks} onClick={createLaunchTasks} type="button">
-                {t('fiveS.ui.createLaunchTasks')}
-              </Button>
-            </div>
-          </div>
-          <div className={`grid gap-2 ${showAuditControls ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
-            {launchSteps.map((step) => (
-              <div
-                key={step.title}
-                className="rounded-md border border-gray-200 px-3 py-2 text-sm dark:border-gray-700"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-medium text-gray-800 dark:text-gray-100">{step.title}</span>
-                  <CheckCircle2
-                    className={`h-4 w-4 flex-none ${step.complete ? 'text-green-700' : 'text-gray-300 dark:text-gray-600'}`}
-                  />
-                </div>
-                <div className="mt-2 text-lg font-semibold text-gray-900 dark:text-white">{step.progress}</div>
-                <div className="mt-1 truncate text-xs text-gray-500" title={step.detail}>
-                  {step.detail}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+          <FloorPlanLaunchChecklist
+            steps={launchSteps}
+            readiness={readiness}
+            showAuditControls={showAuditControls}
+            createRedTagTasks={createRedTagTasks}
+            createAuditDueTasks={createAuditDueTasks}
+            createLaunchTasks={createLaunchTasks}
+          />
         )}
 
         {(show('map') || show('areas')) && (
-        <div className="grid gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700 md:grid-cols-[1fr_1fr_auto]">
-          <label className="block text-sm text-gray-600 dark:text-gray-400">
-            {t('fiveS.inspector.areaStatus')}
-            <select className={fieldClass} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as ZoneStatusFilter)}>
-              {visibleZoneStatusOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {t(`fiveS.filter.${option.key}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-sm text-gray-600 dark:text-gray-400">
-            {t('fiveS.inspector.owner')}
-            <select className={fieldClass} value={ownerFilter} onChange={(event) => setOwnerFilter(event.target.value)}>
-              <option value="all">{t('fiveS.ui.allOwners')}</option>
-              <option value="unassigned">{t('fiveS.ui.unassigned')}</option>
-              {users.map((user) => (
-                <option key={user.id} value={user.id}>
-                  {memberName(user)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="flex items-end">
-            <Button fullWidth variant="outline" icon={Download} onClick={downloadAreaRegisterCsv} type="button">
-              {t('fiveS.ui.exportRegister')}
-            </Button>
-          </div>
-          <div className="text-xs text-gray-500 md:col-span-3">
-            {t('fiveS.ui.showingAreas', { shown: filteredZones.length, total: plan.zones.length })}
-          </div>
-        </div>
+          <FloorPlanAreaFilters
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+            statusOptions={visibleZoneStatusOptions}
+            ownerFilter={ownerFilter}
+            setOwnerFilter={setOwnerFilter}
+            users={users}
+            shown={filteredZones.length}
+            total={plan.zones.length}
+            downloadAreaRegisterCsv={downloadAreaRegisterCsv}
+          />
         )}
 
         {show('areas') && (

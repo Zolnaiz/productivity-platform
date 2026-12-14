@@ -109,9 +109,13 @@ const FloorPlanStart: React.FC<FloorPlanStartProps> = ({ onBlank, onTemplate, on
         </button>
       </div>
 
+      {/* Opened by the blueprint button above; out of the tab order and the
+          reading order so the keyboard does not stop twice, once unlabelled. */}
       <input
         ref={fileRef}
         className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
         type="file"
         accept="image/*"
         onChange={(event) => readBlueprint(event.target.files?.[0])}

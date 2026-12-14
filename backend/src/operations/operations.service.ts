@@ -24,7 +24,7 @@ import { FiveSGuideline } from './entities/five-s-guideline.entity';
 import { FiveSLayoutVersion } from './entities/five-s-layout-version.entity';
 import { User } from '../users/entities/user.entity';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
-import { projectProgressPercent, sumRecordedHours } from './monthly-people';
+import { dashboardFigures } from './dashboard-summary';
 import { WeeklyCheckin } from './entities/weekly-checkin.entity';
 import { verifyImprovements } from './improvement-verification';
 import { buildMonthlyReport, MonthRecords, OrganizationRecords, selectMonthRecords } from './monthly-report';
@@ -43,6 +43,15 @@ type CurrentUser = {
   role?: string;
   organizationId?: string;
 };
+
+/** An edit without the field naming who made the record, which stays as it was created. */
+const withoutAuthor = <T extends object, K extends keyof T>(payload: T, field: K): Omit<T, K> => {
+  const { [field]: _author, ...rest } = payload;
+  return rest;
+};
+
+/** What an expense claims: a change to any of these reopens a decided claim. */
+const EXPENSE_CLAIM_FIELDS = ['title', 'amount', 'category', 'expenseDate', 'projectId'] as const;
 
 @Injectable()
 export class OperationsService {
@@ -443,7 +452,10 @@ export class OperationsService {
     const response = this.assessmentResponses.create({
       ...payload,
       organizationId: this.scope.resolveOrganizationId(user, payload.organizationId),
-      respondentId: payload.respondentId || user?.id,
+      // The answers are the signed-in person's: a respondent named in the
+      // body would let anybody answer in somebody else's name, and the
+      // monthly report counts a person's answers by this id.
+      respondentId: user?.id ?? payload.respondentId,
       answers: payload.answers || [],
       submittedAt: payload.submittedAt || new Date(),
     });
@@ -452,7 +464,7 @@ export class OperationsService {
 
   async updateAssessmentResponse(id: string, payload: Partial<AssessmentResponse>, user: CurrentUser) {
     const response = await this.scope.findOneScoped(this.assessmentResponses, id, user, 'Assessment response');
-    this.scope.assignWithoutOrganizationChange(response, payload);
+    this.scope.assignWithoutOrganizationChange(response, withoutAuthor(payload, 'respondentId'));
     return this.assessmentResponses.save(response);
   }
 
@@ -494,87 +506,42 @@ export class OperationsService {
       throw apiError(ErrorCode.SelfReview);
     }
 
-    this.scope.assignWithoutOrganizationChange(expense, payload);
+    // Who submitted a claim is settled when it is made. Were it editable, a
+    // manager could name a colleague as the submitter and then approve their
+    // own expense in a second request, past the check above.
+    // A decision covers the claim as it stood. Changing what is claimed after
+    // it was approved would let the amount grow past the manager who agreed to
+    // it, so new figures go back for a fresh decision unless this edit is one.
+    const wasDecided = expense.status === ExpenseStatus.APPROVED || expense.status === ExpenseStatus.REJECTED;
+    const changesClaim = EXPENSE_CLAIM_FIELDS.some(
+      (field) => field in payload && payload[field] !== undefined && payload[field] !== expense[field],
+    );
+    const reopened = wasDecided && changesClaim && !deciding ? { status: ExpenseStatus.SUBMITTED } : {};
+
+    this.scope.assignWithoutOrganizationChange(expense, { ...withoutAuthor(payload, 'submittedBy'), ...reopened });
     return this.expenses.save(expense);
   }
 
   async dashboardSummary(user: CurrentUser) {
     const organization = this.scope.organizationWhere(user);
+    /*
+      An operator's dashboard counts only their own work (dashboard-summary.ts),
+      so only their own rows are read: it used to load the whole organization's
+      history on every visit and throw nearly all of it away. Projects stay
+      whole, as one of theirs may be a project they only have a task on.
+    */
+    const own = (field: string) => (user?.role === 'user' ? { ...organization, [field]: user.id } : organization);
     const [projects, tasks, workLogs, timeEntries, auditRuns, assessmentResponses, expenses] = await Promise.all([
       this.projects.find({ where: organization }),
-      this.tasks.find({ where: organization }),
-      this.workLogs.find({ where: organization }),
-      this.timeEntries.find({ where: organization }),
-      this.auditRuns.find({ where: organization }),
-      this.assessmentResponses.find({ where: organization }),
-      this.expenses.find({ where: organization }),
+      this.tasks.find({ where: own('assigneeId') }),
+      this.workLogs.find({ where: own('userId') }),
+      this.timeEntries.find({ where: own('userId') }),
+      this.auditRuns.find({ where: own('auditorId') }),
+      this.assessmentResponses.find({ where: own('respondentId') }),
+      this.expenses.find({ where: own('submittedBy') }),
     ]);
 
-    const ownOnly = user?.role === 'user';
-    const visibleTasks = tasks.filter((task) => !ownOnly || task.assigneeId === user?.id);
-    const visibleWorkLogs = workLogs.filter((log) => !ownOnly || log.userId === user?.id);
-    const visibleTimeEntries = timeEntries.filter((entry) => !ownOnly || entry.userId === user?.id);
-    const visibleAuditRuns = auditRuns.filter((run) => !ownOnly || run.auditorId === user?.id);
-    const visibleAssessments = assessmentResponses.filter(
-      (response) => !ownOnly || response.respondentId === user?.id,
-    );
-    const visibleExpenses = expenses.filter((expense) => !ownOnly || expense.submittedBy === user?.id);
-    const visibleProjects = projects.filter(
-      (project) =>
-        !ownOnly ||
-        project.ownerId === user?.id ||
-        visibleTasks.some((task) => task.projectId === project.id),
-    );
-
-    const completedTasks = visibleTasks.filter((task) => task.status === 'done').length;
-    const totalHours = sumRecordedHours(visibleWorkLogs, visibleTimeEntries);
-    // Counted from the tasks, the same way the projects page counts it. This
-    // used to average `project.progress` — a figure somebody set with a slider
-    // — and report it as measured progress.
-    const averageProjectProgress = visibleProjects.length
-      ? Math.round(
-          visibleProjects.reduce((sum, project) => sum + projectProgressPercent(project, visibleTasks), 0) /
-            visibleProjects.length,
-        )
-      : 0;
-    const averageAuditScore = visibleAuditRuns.length
-      ? Math.round(
-          visibleAuditRuns.reduce((sum, run) => sum + Number(run.score || 0), 0) / visibleAuditRuns.length,
-        )
-      : 0;
-    const averageAssessmentScore = visibleAssessments.length
-      ? Math.round(
-          visibleAssessments.reduce((sum, response) => sum + Number(response.score || 0), 0) /
-            visibleAssessments.length,
-        )
-      : 0;
-    const approvedExpenseTotal = visibleExpenses
-      .filter((expense) => expense.status === 'approved')
-      .reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
-
-    return {
-      totals: {
-        projects: visibleProjects.length,
-        tasks: visibleTasks.length,
-        completedTasks,
-        workLogs: visibleWorkLogs.length,
-        totalHours,
-        auditRuns: visibleAuditRuns.length,
-        assessmentResponses: visibleAssessments.length,
-        approvedExpenseTotal,
-      },
-      kpis: {
-        taskCompletionRate: visibleTasks.length ? Math.round((completedTasks / visibleTasks.length) * 100) : 0,
-        averageProjectProgress,
-        averageAuditScore,
-        averageAssessmentScore,
-      },
-      recent: {
-        projects: visibleProjects.slice(0, 5),
-        tasks: visibleTasks.slice(0, 5),
-        workLogs: visibleWorkLogs.slice(0, 5),
-      },
-    };
+    return dashboardFigures({ projects, tasks, workLogs, timeEntries, auditRuns, assessmentResponses, expenses }, user);
   }
 
   async monthlyReport(user: CurrentUser, month?: string) {

@@ -11,6 +11,7 @@ import {
   workingDays,
   yearsWorked,
 } from './development';
+import { DevelopmentService } from './development.service';
 
 describe('IDP', () => {
   it('suggests one goal of each kind for every gap, and measures the mix against 70-20-10', () => {
@@ -30,6 +31,12 @@ describe('IDP', () => {
     expect(cleanGoal({ skill: 'Welding', kind: 'formal', currentLevel: 4, targetLevel: 4 })).toEqual({ invalid: 'targetLevel' });
     expect(cleanGoal({ skill: 'Welding', kind: 'course' })).toEqual({ invalid: 'kind' });
     expect(cleanGoal({ kind: 'formal', targetLevel: 3 })).toEqual({ invalid: 'skill' });
+  });
+
+  it('refuses a due day that is not on the calendar, rather than failing to store it', () => {
+    const goal = { skill: 'Welding', kind: 'formal', targetLevel: 3 };
+    expect(cleanGoal({ ...goal, dueDate: '2026-02-28' })).toMatchObject({ dueDate: '2026-02-28' });
+    expect(cleanGoal({ ...goal, dueDate: '2026-02-31' })).toEqual({ invalid: 'dueDate' });
   });
 });
 
@@ -64,5 +71,20 @@ describe('credits', () => {
     expect(workingDays('2026-11')).toHaveLength(21);
     expect(yearsWorked('2024-11-27', '2026-11-27')).toEqual([1, 2]);
     expect(yearsWorked('2024-11-28', '2026-11-27')).toEqual([1]);
+  });
+});
+
+describe('DevelopmentService.grant', () => {
+  it('leaves an administrator’s own credits to another administrator', async () => {
+    // Credits are spent through requests, so a grant to oneself is money to oneself.
+    const repository = () => ({ findOne: jest.fn(), save: jest.fn(), create: jest.fn((value: unknown) => value), find: jest.fn() });
+    const repositories = Array.from({ length: 9 }, repository);
+    const service = new (DevelopmentService as any)(...repositories) as DevelopmentService;
+    const admin = { id: 'a1', role: 'organization_admin', organizationId: 'org-1' };
+
+    await expect(service.grant('a1', { amount: 500 }, admin)).rejects.toMatchObject({
+      response: expect.objectContaining({ errorCode: 'SELF_REVIEW' }),
+    });
+    expect(repositories[1].save).not.toHaveBeenCalled();
   });
 });

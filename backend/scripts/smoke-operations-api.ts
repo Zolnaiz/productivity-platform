@@ -19,6 +19,10 @@ const secret = process.env.JWT_SECRET || 'dev-secret-change-me';
 const organizationId = process.env.SMOKE_ORGANIZATION_ID || '11111111-1111-4111-8111-000000000001';
 const smokeUserEmail = process.env.SMOKE_USER_EMAIL || 'owner@example.com';
 const smokeUserPassword = process.env.SMOKE_USER_PASSWORD || 'Password123';
+// A second seeded member: work that needs somebody else's approval (an idea
+// reviewed by a manager) is put in by them, since nobody reviews their own.
+const smokePeerEmail = process.env.SMOKE_PEER_EMAIL || 'operator@example.com';
+const smokePeerPassword = process.env.SMOKE_PEER_PASSWORD || smokeUserPassword;
 
 const base64Url = (value: Buffer | string) => Buffer.from(value).toString('base64url');
 
@@ -335,9 +339,16 @@ async function main() {
     them, so each thing people save is saved once here.
   */
   if (process.env.SMOKE_WRITES === 'true' && loginToken) {
-    const write = async (name: string, path: string, method: string, body: unknown, expect: (status: number, data: any) => boolean) => {
+    const write = async (
+      name: string,
+      path: string,
+      method: string,
+      body: unknown,
+      expect: (status: number, data: any) => boolean,
+      as: string = token,
+    ) => {
       try {
-        const { response, body: raw } = await request(path, token, {
+        const { response, body: raw } = await request(path, as, {
           method,
           body: body === undefined ? undefined : JSON.stringify(body),
         });
@@ -404,10 +415,17 @@ async function main() {
       { month: today.slice(0, 7), text: 'Smoke summary', approve: true },
       (status, data) => status === 200 && Boolean(data?.approvedAt));
 
-    // An idea put in and taken up raises the work it calls for.
+    // An idea put in by a colleague and taken up by the owner raises the work
+    // it calls for. The owner cannot take up their own (SELF_REVIEW), so the
+    // seeded peer puts it in; the owner's token stands in if they cannot sign in.
+    const peerLogin = unwrapData((await request('/auth/login', undefined, {
+      method: 'POST',
+      body: JSON.stringify({ email: smokePeerEmail, password: smokePeerPassword }),
+    })).body);
+    const peerToken: string | undefined = peerLogin?.access_token;
     const idea = await write('write: an idea', '/ideas', 'POST', { title: `Smoke idea ${Date.now()}`, area: 'Smoke area' },
-      (status, data) => status === 201 && data?.status === 'submitted');
-    if (idea?.id) {
+      (status, data) => status === 201 && data?.status === 'submitted', peerToken ?? token);
+    if (idea?.id && peerToken) {
       await write('write: an idea taken up becomes a task', `/ideas/${idea.id}/review`, 'PATCH',
         { status: 'approved', note: 'Smoke' }, (status, data) => status === 200 && typeof data?.taskId === 'string');
     }

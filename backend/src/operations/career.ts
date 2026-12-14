@@ -12,6 +12,7 @@
  */
 import { certificateStatus } from './credentials';
 import { gapsFor, Requirement } from './skills';
+import { todayIn } from './task-completion';
 
 export type CareerItemKind = 'skill' | 'certificate' | 'training' | 'q_level' | 'years' | 'rating';
 
@@ -84,7 +85,7 @@ export const careerChecklist = (target: CareerTarget, person: CareerPerson): Car
     met: !shortOf.has(requirement.name.toLowerCase()),
   }));
   // A certificate counts when one of that name is held and has not ended; one ending soon still counts.
-  const today = person.today ?? new Date().toISOString().slice(0, 10);
+  const today = person.today ?? todayIn();
   const inForce = new Set(
     (person.certificates ?? []).filter((held) => certificateStatus(held, today) !== 'expired').map((held) => nameKey(held.name)),
   );

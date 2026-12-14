@@ -18,7 +18,8 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Request, UseGua
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermission } from '../shared/decorators/permissions.decorator';
 import { PermissionsGuard } from '../shared/guards/permissions.guard';
-import { RequestType } from './approvals';
+import { ASKABLE_REQUEST_TYPES, RequestType } from './approvals';
+import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { ApprovalsService } from './approvals.service';
 import { OperationsAuthGuard } from './guards/operations-auth.guard';
 
@@ -85,7 +86,10 @@ export class ApprovalsController {
   @RequirePermission('requests:use')
   @ApiOperation({ summary: 'Ask for a skill on my profile, or for work past the organisation’s limit' })
   create(@Body() body: Record<string, unknown>, @Request() req) {
-    return this.approvals.create(String(body?.type) as RequestType, body ?? {}, req.user);
+    const type = String(body?.type) as RequestType;
+    // Promotions, credit spending and job grades come only through the service that checks them (approvals.ts).
+    if (!ASKABLE_REQUEST_TYPES.includes(type)) throw apiError(ErrorCode.ValidationFailed, 'type');
+    return this.approvals.create(type, body ?? {}, req.user);
   }
 
   @Post(':id/approve')

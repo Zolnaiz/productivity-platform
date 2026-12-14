@@ -40,7 +40,9 @@ import { PositionRequirement } from './entities/skill.entity';
 import { TaskStatus, WorkTask } from './entities/task.entity';
 import { WorkLog } from './entities/work-log.entity';
 import { periodDays } from './performance';
+import { clockFrom } from './organization-clock';
 import { gapsFor, positionKey } from './skills';
+import { dayOf, finishedOnTime, todayIn } from './task-completion';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 
@@ -140,7 +142,7 @@ export class DevelopmentService {
     // Finished formal training, confirmed by a manager, earns its credits - once, whatever happens to the goal after.
     if (saved.kind === 'formal' && saved.verifiedBy) {
       const rules = await this.rules(me.organizationId);
-      await this.earn(me.organizationId, saved.userId, 'training', `training:${saved.id}`, rules.training, new Date().toISOString().slice(0, 10), rules, `${saved.skill}`);
+      await this.earn(me.organizationId, saved.userId, 'training', `training:${saved.id}`, rules.training, todayIn(), rules, `${saved.skill}`);
     }
     return this.plan(goal.userId, user);
   }
@@ -154,7 +156,7 @@ export class DevelopmentService {
       this.ledger.find({ where: { organizationId: me.organizationId, userId: member.id }, order: { on: 'DESC', createdAt: 'DESC' } }),
       this.rules(me.organizationId),
     ]);
-    return { userId: member.id, lines, balance: creditBalance(lines, new Date().toISOString().slice(0, 10), rules.validityMonths), rules };
+    return { userId: member.id, lines, balance: creditBalance(lines, todayIn(), rules.validityMonths), rules };
   }
 
   /**
@@ -179,7 +181,11 @@ export class DevelopmentService {
 
   /** The awards for one month (YYYY-MM) to every active member of the organisation. Safe to run again. */
   async award(organizationId: string, month: string) {
-    const rules = await this.rules(organizationId);
+    // One read gives both the credit rules and the workspace's time zone, which
+    // decides on which day a task was finished and so whether it was on time.
+    const organization = await this.organizations.findOne({ where: { id: organizationId } });
+    const rules = creditRulesFrom(organization?.settings);
+    const { timeZone } = clockFrom(organization?.settings);
     const { from, to } = periodDays(month);
     const window = Between(new Date(`${from}T00:00:00Z`), new Date(`${to}T23:59:59Z`));
     const members = await this.users.find({ where: { organizationId, isActive: true }, select: ['id', 'createdAt'] });
@@ -194,14 +200,14 @@ export class DevelopmentService {
         this.ideas.find({ where: { organizationId, authorId: member.id, status: IdeaStatus.DONE }, select: ['id', 'title'] }),
       ]);
       const dated = finished.filter((task) => task.dueDate);
-      const onTime = dated.filter((task) => new Date(task.completedAt!).toISOString().slice(0, 10) <= String(task.dueDate).slice(0, 10));
+      const onTime = dated.filter((task) => finishedOnTime(task, timeZone));
       if (onTimeMonth(dated.length, onTime.length, late) && (await this.earn(organizationId, member.id, 'on_time_month', `k1:${month}`, rules.onTimeMonth, to, rules))) awarded += 1;
       const loggedDays = new Set(logged.map((log) => String(log.logDate).slice(0, 10)));
       if (days.every((day) => loggedDays.has(day)) && (await this.earn(organizationId, member.id, 'logs_month', `logs:${month}`, rules.logsMonth, to, rules))) awarded += 1;
       for (const idea of ideas) {
         if (await this.earn(organizationId, member.id, 'idea', `idea:${idea.id}`, rules.idea, to, rules, idea.title)) awarded += 1;
       }
-      const started = profiles.find((p) => p.userId === member.id)?.hiredOn ?? new Date(member.createdAt).toISOString().slice(0, 10);
+      const started = profiles.find((p) => p.userId === member.id)?.hiredOn ?? dayOf(member.createdAt)!;
       for (const year of yearsWorked(started, to)) {
         if (await this.earn(organizationId, member.id, 'years', `years:${year}`, rules.years, to, rules, `${year}`)) awarded += 1;
       }
@@ -236,6 +242,9 @@ export class DevelopmentService {
   async grant(userId: string, input: Record<string, unknown>, user: CurrentUser) {
     const me = this.me(user);
     if (!me.isAdmin) throw apiError(ErrorCode.AccessDenied);
+    // Credits buy things through requests, so nobody hands them to themself;
+    // another administrator grants an administrator's.
+    if (userId === me.id) throw apiError(ErrorCode.SelfReview);
     const amount = Math.round(Number(input.amount));
     if (!(amount > 0 && amount <= 10000)) throw apiError(ErrorCode.ValidationFailed, 'amount');
     const member = await this.users.findOne({ where: { id: userId, organizationId: me.organizationId }, select: ['id'] });
@@ -247,7 +256,7 @@ export class DevelopmentService {
         reason: 'grant',
         key: `grant:${Date.now()}`,
         amount,
-        on: new Date().toISOString().slice(0, 10),
+        on: todayIn(),
         note: typeof input.note === 'string' ? input.note.trim().slice(0, 500) : '',
         createdBy: me.id,
       }),
@@ -269,7 +278,7 @@ export class DevelopmentService {
           reason: 'reversal',
           key: `reversal:${entry.id}`,
           amount: -entry.amount,
-          on: new Date().toISOString().slice(0, 10),
+          on: todayIn(),
           reversesId: entry.id,
           createdBy: me.id,
         }),
@@ -298,9 +307,9 @@ export class DevelopmentService {
   async spend(userId: string, requestId: string, title: string, amount: number, approver: CurrentUser) {
     const me = this.me(approver);
     const [lines, rules] = await Promise.all([this.ledger.find({ where: { organizationId: me.organizationId, userId } }), this.rules(me.organizationId)]);
-    if (creditBalance(lines, new Date().toISOString().slice(0, 10), rules.validityMonths).available < amount) throw apiError(ErrorCode.NotEnoughCredits);
+    if (creditBalance(lines, todayIn(), rules.validityMonths).available < amount) throw apiError(ErrorCode.NotEnoughCredits);
     await this.ledger.save(
-      this.ledger.create({ organizationId: me.organizationId, userId, reason: 'spend', key: `spend:${requestId}`, amount: -amount, on: new Date().toISOString().slice(0, 10), note: title, createdBy: me.id }),
+      this.ledger.create({ organizationId: me.organizationId, userId, reason: 'spend', key: `spend:${requestId}`, amount: -amount, on: todayIn(), note: title, createdBy: me.id }),
     );
   }
 
@@ -309,7 +318,7 @@ export class DevelopmentService {
     const me = this.me(user);
     if (!me.isManager) throw apiError(ErrorCode.AccessDenied);
     const [lines, rules] = await Promise.all([this.ledger.find({ where: { organizationId: me.organizationId } }), this.rules(me.organizationId)]);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayIn();
     const byUser = new Map<string, typeof lines>();
     lines.forEach((line) => byUser.set(line.userId, [...(byUser.get(line.userId) ?? []), line]));
     return [...byUser.entries()].map(([userId, own]) => ({ userId, ...creditBalance(own, today, rules.validityMonths) }));

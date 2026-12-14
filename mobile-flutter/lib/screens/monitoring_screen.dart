@@ -233,7 +233,16 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
         padding: const EdgeInsets.only(top: 24, bottom: 4),
         child: Text(strings.text('me.outputs').replaceAll('{month}', month), style: theme.textTheme.titleMedium),
       ),
-      Text(strings.text('me.outputsHint'), style: theme.textTheme.bodySmall),
+      // With no departments the hint would point at nothing to tap, so say
+      // where they come from instead.
+      if (departments.isEmpty)
+        Padding(
+          key: const Key('me-no-departments'),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(strings.text('me.noDepartments')),
+        )
+      else
+        Text(strings.text('me.outputsHint'), style: theme.textTheme.bodySmall),
       for (final department in departments)
         Card(
           key: Key('me-output-${department['id']}'),

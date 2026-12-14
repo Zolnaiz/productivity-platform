@@ -248,7 +248,9 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
         >
           <Menu className="h-5 w-5" />
         </button>
-        <div className="relative w-full max-w-xl">
+        {/* min-w-0: the input's natural width otherwise pushed the search over
+            the language switch on a phone, where nobody could then reach it. */}
+        <div className="relative w-full min-w-0 max-w-xl">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
           <input
             ref={inputRef}
@@ -328,7 +330,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
         </div>
       </div>
 
-      <div className="ml-4 flex items-center gap-2 sm:gap-3">
+      <div className="ml-4 flex shrink-0 items-center gap-2 sm:gap-3">
         {/*
           Both of these were fully built and unreachable: the theme context
           has supported light, dark and system from the start with every
@@ -337,7 +339,10 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
           reach is the same as not having it.
         */}
         <LanguageToggle />
-        <ThemeToggle />
+        {/* On a phone the theme moves into the menu (Sidebar) to leave the search room. */}
+        <div className="hidden sm:block">
+          <ThemeToggle />
+        </div>
         <Link to="/account" title={t('account.open')} className="hidden text-right sm:block">
           <div className="text-sm font-medium text-gray-900 dark:text-white">
             {user?.name || user?.email}

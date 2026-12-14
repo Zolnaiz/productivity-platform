@@ -213,7 +213,7 @@ def architecture():
     ]
     for text, y in layers:
         box(ax, 4.35, y, 3.1, 0.72, text, GREY, '#9ca3af', 8.5)
-    box(ax, 8.6, 3.5, 2.2, 1.4, 'PostgreSQL\n31 хүснэгт\n46 migration', AMBER, '#b45309', 9.5)
+    box(ax, 8.6, 3.5, 2.2, 1.4, 'PostgreSQL\n44 хүснэгт\n73 migration', AMBER, '#b45309', 9.5)
     box(ax, 8.6, 1.6, 2.2, 1.2, 'Файл хадгалалт\n(зураг, хавсралт)', AMBER, '#b45309', 9)
     box(ax, 8.6, 5.3, 2.2, 1.0, 'Anthropic API\n(сарын тойм, сонголтоор)', GREEN, '#15803d', 8.5)
     arrow(ax, 3.3, 5.4, 4.1, 5.4, 'HTTPS/JSON', both=True)

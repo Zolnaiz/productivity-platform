@@ -1,7 +1,8 @@
 /** Unit test for QuestionnairesPage.tsx: QuestionnairesPage status changes. */
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '../i18n';
 import QuestionnairesPage from './QuestionnairesPage';
 import { AssessmentTemplate } from '../types/assessment.types';
 
@@ -86,5 +87,26 @@ describe('QuestionnairesPage status changes', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
 
     expect(await screen.findByText('You do not have access to this.')).toBeTruthy();
+  });
+});
+
+describe('QuestionnairesPage starting points', () => {
+  beforeEach(() => {
+    serviceMocks.getTemplates.mockReset().mockResolvedValue([]);
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  it('offers its starting points, and their questions, in the reader’s language', async () => {
+    // They were English whatever the page said, and a template made from one kept its English questions.
+    await i18n.changeLanguage('mn');
+    render(<QuestionnairesPage />);
+
+    await userEvent.click(await screen.findByRole('button', { name: /5С ажлын байрны үнэлгээ/ }));
+
+    expect(screen.getByDisplayValue('Ажлын байрнаас шаардлагагүй зүйлсийг зайлуулсан.')).toBeTruthy();
+    expect(screen.queryByDisplayValue('Unneeded items are removed from the work area.')).toBeNull();
   });
 });

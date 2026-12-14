@@ -23,11 +23,12 @@ import ProfileEditor from '../components/people/ProfileEditor';
 import LeavePanel from '../components/people/LeavePanel';
 import CredentialsSection from '../components/people/CredentialsSection';
 import AssignmentHistory from '../components/people/AssignmentHistory';
+import AssignmentPolicyCard from '../components/people/AssignmentPolicyCard';
 import { applyMoves, DraftMove } from '../components/people/simulate';
 import { useAuth } from '../contexts/AuthContext';
 import { apiErrorMessage } from '../i18n/apiError';
-import { AssignmentPolicy, workloadService } from '../services/workload.service';
 import { BranchNode, DepartmentNode, OrgMap, orgService, PersonCard as CardData, PlaceStatus } from '../services/org.service';
+import { downloadCsv } from '../utils/csvFile';
 
 const statusStyle: Record<PlaceStatus, { wall: string; window: string }> = {
   calm: { wall: 'bg-emerald-50 border-emerald-300 dark:bg-emerald-950/30 dark:border-emerald-800', window: 'bg-emerald-400' },
@@ -54,31 +55,9 @@ const OrganizationPage: React.FC = () => {
   const [branchName, setBranchName] = useState('');
   const [teamDraft, setTeamDraft] = useState<{ departmentId: string; name: string } | null>(null);
   const [pending, setPending] = useState<Pending>(null);
-  const [policy, setPolicy] = useState<AssignmentPolicy | null>(null);
   // "What if": moves drafted on screen and shown on a copy of the map; saved only on "Apply" (simulate.ts).
   const [simulating, setSimulating] = useState(false);
   const [draft, setDraft] = useState<Record<string, DraftMove>>({});
-  const [policyNote, setPolicyNote] = useState<string | null>(null);
-
-  // The rule for giving out work (M12) belongs to whoever shapes the organisation.
-  useEffect(() => {
-    if (canShape) workloadService.policy().then(setPolicy).catch(() => undefined);
-  }, [canShape]);
-
-  // Saved only when a number was changed: leaving a field untouched writes nothing.
-  const [policyDirty, setPolicyDirty] = useState(false);
-
-  const savePolicy = async (next: AssignmentPolicy) => {
-    setPolicy(next);
-    setPolicyDirty(false);
-    setPolicyNote(null);
-    try {
-      setPolicy(await workloadService.setPolicy(next));
-      setPolicyNote(t('org.policy.saved'));
-    } catch (saveError) {
-      setPolicyNote(apiErrorMessage(saveError, t));
-    }
-  };
 
   const load = useCallback(
     () =>
@@ -232,16 +211,17 @@ const OrganizationPage: React.FC = () => {
 
   const download = () => {
     const header = [t('org.sheet.branch'), t('org.sheet.department'), t('org.sheet.team'), t('org.sheet.person'), t('org.sheet.position'), t('org.sheet.level'), t('org.sheet.load'), t('org.sheet.pressure')];
-    const cell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-    const lines = sheetRows.map((row) =>
-      [row.branch, row.department, row.team, row.card.name, row.card.position, row.card.level, row.card.workload?.pressure.percent ?? '', row.card.workload?.pressure.score ?? ''].map(cell).join(','),
-    );
-    const blob = new Blob([`\uFEFF${[header.map(cell).join(','), ...lines].join('\n')}`], { type: 'text/csv;charset=utf-8' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `organization-${map?.today ?? 'today'}.csv`;
-    link.click();
-    URL.revokeObjectURL(link.href);
+    const lines = sheetRows.map((row) => [
+      row.branch,
+      row.department,
+      row.team,
+      row.card.name,
+      row.card.position,
+      row.card.level,
+      row.card.workload?.pressure.percent ?? '',
+      row.card.workload?.pressure.score ?? '',
+    ]);
+    downloadCsv(`organization-${map?.today ?? 'today'}.csv`, [header, ...lines]);
   };
 
   if (!map) {
@@ -484,54 +464,8 @@ const OrganizationPage: React.FC = () => {
         </label>
       )}
 
-      {canShape && policy && (
-        <Card title={t('org.policy.title')} subtitle={t('org.policy.hint')}>
-          <div className="flex flex-wrap items-end gap-4 text-sm">
-            <label className="text-gray-700 dark:text-gray-300">
-              {t('org.policy.mode')}
-              <select
-                className="mt-1 block rounded-md border border-gray-300 px-2 py-1.5 dark:border-gray-600 dark:bg-gray-800"
-                value={policy.mode}
-                onChange={(e) => savePolicy({ ...policy, mode: e.target.value as AssignmentPolicy['mode'] })}
-              >
-                <option value="warn">{t('org.policy.warn')}</option>
-                <option value="limit">{t('org.policy.limit')}</option>
-              </select>
-            </label>
-            <label className="text-gray-700 dark:text-gray-300">
-              {t('org.policy.maxOpen')}
-              <input
-                type="number"
-                min={1}
-                max={50}
-                className="mt-1 block w-24 rounded-md border border-gray-300 px-2 py-1.5 dark:border-gray-600 dark:bg-gray-800"
-                value={policy.maxOpen}
-                onChange={(e) => {
-                  setPolicy({ ...policy, maxOpen: Number(e.target.value) });
-                  setPolicyDirty(true);
-                }}
-                onBlur={() => policyDirty && savePolicy(policy)}
-              />
-            </label>
-            <label className="text-gray-700 dark:text-gray-300">
-              {t('org.policy.maxPercent')}
-              <input
-                type="number"
-                min={50}
-                max={300}
-                className="mt-1 block w-24 rounded-md border border-gray-300 px-2 py-1.5 dark:border-gray-600 dark:bg-gray-800"
-                value={policy.maxPercent}
-                onChange={(e) => {
-                  setPolicy({ ...policy, maxPercent: Number(e.target.value) });
-                  setPolicyDirty(true);
-                }}
-                onBlur={() => policyDirty && savePolicy(policy)}
-              />
-            </label>
-            {policyNote && <span role="status" className="text-gray-700 dark:text-gray-300">{policyNote}</span>}
-          </div>
-        </Card>
-      )}
+      {/* The rule for giving out work (M12) belongs to whoever shapes the organisation. */}
+      {canShape && <AssignmentPolicyCard />}
 
       <Modal isOpen={Boolean(openCard)} onClose={() => setOpenCard(null)} title={openCard?.name ?? ''}>
         {openCard && (

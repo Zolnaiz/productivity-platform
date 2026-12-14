@@ -6,6 +6,7 @@ import Card from '../common/Card';
 import Textarea from '../common/Textarea';
 import { apiErrorMessage } from '../../i18n/apiError';
 import { monthSummaryService, MonthSummary } from '../../services/monthSummary.service';
+import { dayOfStamp } from '../../utils/localDay';
 
 /**
  * The words at the head of a month's report.
@@ -80,7 +81,7 @@ const MonthSummaryCard: React.FC<{ month: string; canWrite: boolean }> = ({ mont
       title={t('monthSummary.title')}
       subtitle={
         approved
-          ? t('monthSummary.approvedOn', { date: summary?.approvedAt?.slice(0, 10) })
+          ? t('monthSummary.approvedOn', { date: dayOfStamp(summary?.approvedAt) })
           : summary?.aiDrafted
             ? t('monthSummary.aiDraft')
             : t('monthSummary.notApproved')

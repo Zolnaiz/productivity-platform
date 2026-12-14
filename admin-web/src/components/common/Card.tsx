@@ -32,10 +32,12 @@ const Card: React.FC<CardProps> = ({
       {(title || actions) && (
         <div className={`flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700 ${headerClassName}`}>
           <div>
+            {/* h2: cards are the sections of a page, straight under its h1.
+                As h3 every page skipped a level for screen-reader heading lists. */}
             {title && (
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
                 {title}
-              </h3>
+              </h2>
             )}
             {subtitle && (
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">

@@ -13,6 +13,7 @@ import { CreateNoteDto, UpdateNoteDto } from './dto/notes.dto';
 import { NotificationsService } from './notifications.service';
 import { OperationsService } from './operations.service';
 import { PersonalNote } from './entities/personal-note.entity';
+import { todayIn } from './task-completion';
 
 type CurrentUser = { id?: string; organizationId?: string };
 
@@ -89,7 +90,7 @@ export class NotesService {
   async scheduledReminders() {
     if (this.config && !this.config.get<boolean>('ENABLE_DAILY_REMINDERS', true)) return;
     try {
-      await this.remindPins(new Date().toISOString().slice(0, 10));
+      await this.remindPins(todayIn());
     } catch (error) {
       this.logger.error(`pin reminders failed: ${(error as Error).message}`);
     }

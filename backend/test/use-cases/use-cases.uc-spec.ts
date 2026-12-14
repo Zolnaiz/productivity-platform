@@ -1914,7 +1914,8 @@ describe('M13 Бүтцийн ноорог батлуулах (a map draft sent f
       await team.manager.post('/requests', { type: 'org_change', moves: [{ userId: team.employeeId, departmentId: department.id }], reason: 'Peak season' }),
     );
     expect(sent).toMatchObject({ type: 'org_change', status: 'submitted', approverId: team.ownerId });
-    expect(sent.subject).toMatch(/^1 move: /);
+    // Listed under the name of the person moved: stored once, read in either language.
+    expect(sent.subject).toBe('Employee Test');
     // Nothing moved yet.
     const before = data<any[]>(await team.owner.get('/people/cards')).find((card) => card.userId === team.employeeId);
     expect(before.department?.name).not.toBe('Packing OC');

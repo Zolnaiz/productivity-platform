@@ -124,4 +124,24 @@ describe('text in the screens', () => {
 
     expect({ handedToAComponent: offenders }).toEqual({ handedToAComponent: [] });
   });
+
+  // Words built in code before they reach the markup: a sentence opening a
+  // template literal (`Passing (${score}%+)`) or the label half of a
+  // `['key', 'Label words']` pair. The 5S map's score legend was written both
+  // ways and read in English on the Mongolian page.
+  it('has no English assembled in code for a screen', () => {
+    const template = /`[A-Z][a-z]+( [a-zA-Z]+)* ?\(?\$\{/;
+    const labelPair = /\[ *'[a-z]+', *['`][A-Z][a-z]+( [a-z]+)+/;
+    const offenders = sources(root)
+      .filter((path) => path.endsWith('.tsx'))
+      .flatMap((path) =>
+        readFileSync(path, 'utf-8')
+          .split(/\r?\n/)
+          .map((line, index) => ({ line, index }))
+          .filter(({ line }) => !isComment(line) && (template.test(line) || labelPair.test(line)))
+          .map(({ index }) => `${relative(root, path).replace(/\\/g, '/')}:${index + 1}`),
+      );
+
+    expect({ assembledInCode: offenders }).toEqual({ assembledInCode: [] });
+  });
 });

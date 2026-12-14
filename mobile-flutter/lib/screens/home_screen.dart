@@ -15,6 +15,7 @@ import '../utils/phase_one_strings.dart';
 import 'five_s_screen.dart';
 import 'ideas_screen.dart';
 import 'inbox_screen.dart';
+import 'tasks_screen.dart';
 import 'today_screen.dart';
 import 'work_log_screen.dart';
 import '../services/zone_links.dart';
@@ -54,7 +55,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   /// The tab holding what a message is about. A task given out a minute ago
   /// is not in the list read this morning, so the tasks are read again.
-  void _open(String link) {
+  ///
+  /// A task given to them opens the whole list: Today holds only what is due
+  /// today or late, so a task due next week was nowhere on the screen the
+  /// message led to. The morning's list stays on Today, which is what it sums up.
+  void _open(InboxItem item) {
+    final link = item.link ?? '';
     final tab = link.startsWith('/tasks')
         ? 0
         : link.startsWith('/ideas')
@@ -67,6 +73,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           .load(assigneeId: context.read<AuthProvider>().user?.id);
     }
     setState(() => _tab = tab);
+    if (tab == 0 && item.sourceType == 'work_task') {
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const TasksScreen()));
+    }
   }
 
   /// The outbox's signal that the network is back and its send is done.
@@ -175,20 +185,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   /// How to read again each tab, besides tasks and inbox, that is showing a
-  /// copy read offline. Each provider is optional, as in [_offlineSince].
+  /// copy read offline or an entry kept on the phone. A list read online with
+  /// one idea added offline still labelled it "kept" after the outbox had
+  /// sent it (seen on an emulator, 12.13). Each provider is optional, as in
+  /// [_offlineSince].
   List<Future<void> Function()> _reloadsForOfflineTabs() {
     final loads = <Future<void> Function()>[];
-    void add<T extends ChangeNotifier>(DateTime? Function(T provider) since,
+    void add<T extends ChangeNotifier>(bool Function(T provider) stale,
         Future<void> Function(T provider) load) {
       try {
         final provider = context.read<T>();
-        if (since(provider) != null) loads.add(() => load(provider));
+        if (stale(provider)) loads.add(() => load(provider));
       } catch (_) {}
     }
 
-    add<WorkLogProvider>((p) => p.offlineSince, (p) => p.load());
-    add<FiveSProvider>((p) => p.offlineSince, (p) => p.load());
-    add<IdeaProvider>((p) => p.offlineSince, (p) => p.load());
+    add<WorkLogProvider>(
+        (p) => p.offlineSince != null || p.holdsKept, (p) => p.load());
+    add<FiveSProvider>((p) => p.offlineSince != null, (p) => p.load());
+    add<IdeaProvider>(
+        (p) => p.offlineSince != null || p.holdsKept, (p) => p.load());
     return loads;
   }
 

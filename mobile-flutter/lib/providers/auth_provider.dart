@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/organization_model.dart';
@@ -196,7 +197,31 @@ class AuthProvider with ChangeNotifier {
   // the person out on any failure - an offline phone included, in an app
   // built to keep working offline. The phone reads only the id and role of
   // the signed-in person, which a profile edit does not change; a session
-  // the server has ended is handled by expireSession.
+  // the server has ended is handled by expireSession. The one exception is
+  // the language the app itself is shown in: see [useLanguage].
+
+  /// The language the app is shown in (main.dart hands it to MaterialApp):
+  /// the signed-in person's, else null so the phone's own language is used.
+  Locale? get locale {
+    final language = _isAuthenticated ? _user?.language : null;
+    return language == 'en' || language == 'mn' ? Locale(language!) : null;
+  }
+
+  /// After the profile screen saved a new language: shows the app in it at
+  /// once and keeps it with the stored session, so the next start opens in it.
+  Future<void> useLanguage(String language) async {
+    final user = _user;
+    if (user == null || user.language == language) return;
+    _user = user.copyWith(language: language);
+    final prefs = await _prefsFuture;
+    final stored = prefs.getString('user');
+    if (stored != null) {
+      final data = json.decode(stored) as Map<String, dynamic>;
+      data['language'] = language;
+      await prefs.setString('user', json.encode(data));
+    }
+    notifyListeners();
+  }
 
   // Profile and password changes are not made here. The profile screen
   // (screens/profile_screen.dart) sends them straight to the server through

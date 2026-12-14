@@ -96,6 +96,16 @@ describe('the idea box', () => {
     expect(screen.queryByRole('button', { name: 'Take it up' })).toBeNull();
   });
 
+  it('leaves a manager’s own idea to another manager, and says so', async () => {
+    mocks.permissions = ['ideas:read', 'ideas:create', 'ideas:review'];
+    mocks.getIdeas.mockResolvedValue([{ ...ideas[0], authorId: 'u1' }]);
+    renderPage();
+    const [own] = await screen.findAllByTestId('idea');
+
+    expect(within(own).queryByRole('button', { name: 'Take it up' })).toBeNull();
+    expect(own.textContent).toContain('Another manager decides on your own idea.');
+  });
+
   it('lets a manager take an idea up, with the work for the person who had it', async () => {
     mocks.permissions = ['ideas:read', 'ideas:create', 'ideas:review'];
     mocks.reviewIdea.mockResolvedValue({ ...ideas[0], status: 'approved', taskId: 't9', reviewNote: 'Go ahead.' });

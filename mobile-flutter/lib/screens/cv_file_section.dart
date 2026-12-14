@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../models/work_log_model.dart' show localDay;
 import '../services/api_service.dart';
 import '../utils/phase_one_strings.dart';
 
@@ -143,7 +144,11 @@ class _CvFileSectionState extends State<CvFileSection> {
     final theme = Theme.of(context);
     final file = state['file'] is Map ? (state['file'] as Map).cast<String, dynamic>() : null;
     final canChange = state['canChange'] == true;
-    final day = '${file?['createdAt'] ?? ''}';
+    // The upload's day on the phone's calendar: the server stamps it in UTC,
+    // which is still yesterday in Ulaanbaatar until 08:00.
+    final createdAt = '${file?['createdAt'] ?? ''}';
+    final uploaded = DateTime.tryParse(createdAt);
+    final day = uploaded == null ? createdAt : localDay(uploaded);
     return Column(key: const Key('cv-file-section'), crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(strings.text('cv.title'), style: theme.textTheme.titleMedium),
       const SizedBox(height: 4),
@@ -157,7 +162,7 @@ class _CvFileSectionState extends State<CvFileSection> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${file['fileName']}'),
               Text(
-                '${cvSize(file['sizeBytes'] as num? ?? 0)} · ${day.length >= 10 ? day.substring(0, 10) : day}',
+                '${cvSize(file['sizeBytes'] as num? ?? 0)} · $day',
                 style: theme.textTheme.bodySmall,
               ),
             ]),

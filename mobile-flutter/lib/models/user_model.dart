@@ -12,6 +12,11 @@ class User {
   final DateTime? lastLoginAt;
   final String? phoneNumber;
   final String? avatarUrl;
+
+  /// The language the app is shown in for this person: their own choice
+  /// (profile), else their organization's, else null for the phone's own -
+  /// the same rule as the web (admin-web AuthContext, applyWorkspaceLanguage).
+  final String? language;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -25,6 +30,7 @@ class User {
     this.lastLoginAt,
     this.phoneNumber,
     this.avatarUrl,
+    this.language,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -50,11 +56,22 @@ class User {
           : null,
       phoneNumber: json['phoneNumber'] as String?,
       avatarUrl: json['avatarUrl'] as String?,
+      language: _languageOf(json),
       createdAt: createdAt ?? DateTime.fromMillisecondsSinceEpoch(0),
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
           createdAt ??
           DateTime.fromMillisecondsSinceEpoch(0),
     );
+  }
+
+  /// The person's own language, else the one in their organization's settings.
+  static String? _languageOf(Map<String, dynamic> json) {
+    final own = json['language'];
+    if (own is String && own.isNotEmpty) return own;
+    final organization = json['organization'];
+    final settings = organization is Map ? organization['settings'] : null;
+    final shared = settings is Map ? settings['language'] : null;
+    return shared is String && shared.isNotEmpty ? shared : null;
   }
 
   Map<String, dynamic> toJson() {
@@ -68,6 +85,7 @@ class User {
       'lastLoginAt': lastLoginAt?.toIso8601String(),
       'phoneNumber': phoneNumber,
       'avatarUrl': avatarUrl,
+      'language': language,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
@@ -83,6 +101,7 @@ class User {
     DateTime? lastLoginAt,
     String? phoneNumber,
     String? avatarUrl,
+    String? language,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -96,6 +115,7 @@ class User {
       lastLoginAt: lastLoginAt ?? this.lastLoginAt,
       phoneNumber: phoneNumber ?? this.phoneNumber,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      language: language ?? this.language,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

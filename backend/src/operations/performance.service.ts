@@ -19,6 +19,7 @@ import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { hasPermission } from '../shared/roles';
 import { User } from '../users/entities/user.entity';
 import { AuditRun } from './entities/audit-run.entity';
+import { Organization } from '../organizations/entities/organization.entity';
 import { Department } from './entities/department.entity';
 import { Feedback360, Kpi, PerformanceReview } from './entities/performance.entity';
 import { TaskStatus, WorkTask } from './entities/task.entity';
@@ -36,6 +37,8 @@ import {
   reviewStepRefusal,
   weightsComplete,
 } from './performance';
+import { clockFrom } from './organization-clock';
+import { finishedOnTime } from './task-completion';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 
@@ -52,6 +55,8 @@ export class PerformanceService {
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(Department) private readonly departments: Repository<Department>,
     private readonly notifications: NotificationsService,
+    // Last, so callers that build the service by position keep their order.
+    @InjectRepository(Organization) private readonly organizations: Repository<Organization>,
   ) {}
 
   private me(user: CurrentUser) {
@@ -74,8 +79,11 @@ export class PerformanceService {
     return { me, member };
   }
 
-  /** The actual of a counted KPI, from the records of its period. */
-  private async counted(kpi: Kpi): Promise<number | null> {
+  /**
+   * The actual of a counted KPI, from the records of its period. `timeZone` is
+   * the workspace's, so a task finished near midnight lands on its own day.
+   */
+  private async counted(kpi: Kpi, timeZone: string): Promise<number | null> {
     const { from, to } = periodDays(kpi.period);
     const window = Between(new Date(`${from}T00:00:00Z`), new Date(`${to}T23:59:59Z`));
     switch (kpi.source) {
@@ -86,7 +94,7 @@ export class PerformanceService {
         });
         const dated = done.filter((task) => task.dueDate);
         if (!dated.length) return null;
-        const onTime = dated.filter((task) => new Date(task.completedAt!).toISOString().slice(0, 10) <= String(task.dueDate).slice(0, 10));
+        const onTime = dated.filter((task) => finishedOnTime(task, timeZone));
         return Math.round((onTime.length / dated.length) * 1000) / 10;
       }
       case 'tasks_done':
@@ -109,10 +117,14 @@ export class PerformanceService {
   async scorecard(userId: string | undefined, period: string, user: CurrentUser) {
     if (!isPeriod(period)) throw apiError(ErrorCode.ValidationFailed, 'period');
     const { me, member } = await this.person(userId, user);
-    const rows = await this.kpis.find({ where: { organizationId: me.organizationId, userId: member.id, period }, order: { createdAt: 'ASC' } });
+    const [rows, organization] = await Promise.all([
+      this.kpis.find({ where: { organizationId: me.organizationId, userId: member.id, period }, order: { createdAt: 'ASC' } }),
+      this.organizations.findOne({ where: { id: me.organizationId }, select: ['id', 'settings'] }),
+    ]);
+    const { timeZone } = clockFrom(organization?.settings);
     const kpis = await Promise.all(
       rows.map(async (kpi) => {
-        const actual = await this.counted(kpi);
+        const actual = await this.counted(kpi, timeZone);
         return { ...kpi, actual, achievement: achievement(kpi, actual) };
       }),
     );
@@ -150,10 +162,20 @@ export class PerformanceService {
       kpi.verifiedAt = null;
     }
     if (Array.isArray(change.milestones)) {
-      kpi.milestones = kpi.milestones.map((milestone, index) => ({ ...milestone, done: (change.milestones as unknown[])[index] === true }));
+      const ticks = change.milestones as unknown[];
+      const milestones = kpi.milestones.map((milestone, index) => ({ ...milestone, done: ticks[index] === true }));
+      // Like a new actual, different ticks are a different result from the one
+      // the manager confirmed, so the confirmation no longer stands.
+      if (milestones.some((milestone, index) => milestone.done !== Boolean(kpi.milestones[index].done))) {
+        kpi.verifiedBy = null;
+        kpi.verifiedAt = null;
+      }
+      kpi.milestones = milestones;
     }
     if (change.verified === true) {
-      if (!me.isManager || kpi.userId === me.id) throw apiError(ErrorCode.AccessDenied);
+      if (!me.isManager) throw apiError(ErrorCode.AccessDenied);
+      // Said as what it is, as for every other decision on one's own work.
+      if (kpi.userId === me.id) throw apiError(ErrorCode.SelfReview);
       kpi.verifiedBy = me.id;
       kpi.verifiedAt = new Date();
     }

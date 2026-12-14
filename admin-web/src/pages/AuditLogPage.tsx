@@ -10,6 +10,7 @@ import Select from '../components/common/Select';
 import Table from '../components/common/Table';
 import { adminService } from '../services/admin.service';
 import { AuditLogEntry } from '../types/admin.types';
+import { stampDayTime } from '../utils/localDay';
 
 const severityClasses = {
   info: 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
@@ -90,7 +91,7 @@ const AuditLogPage: React.FC = () => {
               key: 'createdAt',
               header: t('auditLog.time'),
               className: 'py-3 text-gray-500',
-              render: (log) => new Date(log.createdAt).toLocaleString(),
+              render: (log) => stampDayTime(log.createdAt),
             },
             {
               key: 'actor',

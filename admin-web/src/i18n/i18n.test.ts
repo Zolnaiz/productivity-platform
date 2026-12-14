@@ -137,3 +137,18 @@ describe('the workspace language', () => {
     localStorage.removeItem(languageStorageKey);
   });
 });
+
+describe('task sources', () => {
+  // The backend's TaskSource enum (operations/entities/task.entity.ts). A
+  // source without a label showed its raw key on the task card:
+  // "tasks.source.gemba_walk" on every task raised from a Gemba walk.
+  const sources = ['five_s_red_tag', 'audit_run', 'five_s_improvement', 'idea', 'gemba_walk'];
+
+  it('names every source a task can come from, in both languages', () => {
+    for (const locale of [en, mn]) {
+      for (const source of sources) {
+        expect(locale.tasks.source).toHaveProperty(source);
+      }
+    }
+  });
+});

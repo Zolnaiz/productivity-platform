@@ -9,6 +9,8 @@
  * states the rules.
  */
 
+import { isCalendarDay } from '../shared/dates/calendar-day';
+
 export type DirectiveStatus = 'sent' | 'accepted' | 'done';
 
 export const MIN_TITLE = 3;
@@ -40,7 +42,7 @@ export const cleanDirective = (input: Record<string, unknown> | null | undefined
   const assigneeId = typeof input?.assigneeId === 'string' ? input.assigneeId : '';
   if (!assigneeId) return { invalid: 'assigneeId' };
   const due = input?.dueDate;
-  if (due !== undefined && due !== null && due !== '' && !(typeof due === 'string' && /^\d{4}-\d{2}-\d{2}/.test(due))) {
+  if (due !== undefined && due !== null && due !== '' && !(typeof due === 'string' && isCalendarDay(due.slice(0, 10)))) {
     return { invalid: 'dueDate' };
   }
   return { title, description, assigneeId, dueDate: typeof due === 'string' && due ? due.slice(0, 10) : null };

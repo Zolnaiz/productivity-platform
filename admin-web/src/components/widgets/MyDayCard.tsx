@@ -9,6 +9,7 @@ import { useSaveFailure } from '../../hooks/useSaveFailure';
 import { operationsService } from '../../services/operations.service';
 import { localDay } from '../progress/progressBoard';
 import { WorkTask } from '../../types/operations.types';
+import { dayOfStamp } from '../../utils/localDay';
 
 /** How far ahead "coming up" looks: the working week. */
 const UPCOMING_DAYS = 7;
@@ -72,7 +73,7 @@ const MyDayCard: React.FC = () => {
   const finishedToday = tasks.filter(
     // Only a finish the server dated today: work finished before the date
     // was kept would otherwise count as today's.
-    (task) => task.assigneeId === user.id && task.status === 'done' && task.completedAt?.slice(0, 10) === today,
+    (task) => task.assigneeId === user.id && task.status === 'done' && dayOfStamp(task.completedAt) === today,
   );
   const due = (task: WorkTask) => task.dueDate?.slice(0, 10);
   const late = mine.filter((task) => due(task) && (due(task) as string) < today);

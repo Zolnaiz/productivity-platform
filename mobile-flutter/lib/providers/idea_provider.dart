@@ -61,6 +61,11 @@ class IdeaProvider extends ChangeNotifier {
   DateTime? offlineSince;
 
   List<Idea> ideas = [];
+
+  /// Whether the list shows an idea kept on the phone (no id yet). Once the
+  /// outbox has sent it, the list is read again (home_screen.dart _refresh)
+  /// so the server's copy replaces it; until then it stays labelled as kept.
+  bool get holdsKept => ideas.any((idea) => idea.id.isEmpty);
   bool loading = false;
   bool saving = false;
   bool lastKept = false;

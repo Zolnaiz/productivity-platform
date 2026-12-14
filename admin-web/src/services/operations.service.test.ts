@@ -259,6 +259,25 @@ describe('tasks raised from a finding, in demo mode', () => {
   });
 });
 
+describe('a task under review, in demo mode', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('demoSession', 'true');
+  });
+
+  it('keeps its holder until the review is decided, as the server does', async () => {
+    const { operationsService } = await import('./operations.service');
+    const task = await operationsService.createTask({ title: 'Write the SOP', assigneeId: 'u1', status: 'review' });
+    await operationsService.updateTask(task.id, { reviewStatus: 'submitted' });
+
+    await expect(operationsService.updateTask(task.id, { assigneeId: 'u2' })).rejects.toMatchObject({
+      response: { data: { errorCode: 'DELIVERABLE_LOCKED' } },
+    });
+    // Other edits still go through.
+    await expect(operationsService.updateTask(task.id, { priority: 'high' })).resolves.toMatchObject({ priority: 'high' });
+  });
+});
+
 describe('finishing a task closes its red tag, in demo mode', () => {
   const load = async () => (await import('./operations.service')).operationsService;
   const layoutKey = 'productivity-demo-5s-layouts';

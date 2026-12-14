@@ -123,6 +123,19 @@ describe('giving work to somebody', () => {
     await waitFor(() => expect(mocks.updateTask).toHaveBeenLastCalledWith('t1', { assigneeId: null }));
   });
 
+  it('says why a task under review cannot change hands, and keeps its holder', async () => {
+    mocks.updateTask.mockRejectedValue({ response: { status: 409, data: { errorCode: 'DELIVERABLE_LOCKED' } } });
+    renderPage();
+    await openDetails('Label the racking');
+    const who = (await screen.findByLabelText('Who Label the racking is for')) as HTMLSelectElement;
+    const before = who.value;
+
+    fireEvent.change(who, { target: { value: 'u2' } });
+
+    expect(await screen.findByText(/waiting for review/)).toBeTruthy();
+    await waitFor(() => expect(who.value).toBe(before));
+  });
+
   it('narrows the board to one person', async () => {
     renderPage();
     await screen.findAllByTestId('task-card');

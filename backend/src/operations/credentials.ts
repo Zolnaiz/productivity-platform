@@ -5,6 +5,8 @@
  * about. PeopleService stores and shows them; CertificateReminderService sends the reminders each morning.
  */
 
+import { isCalendarDay } from '../shared/dates/calendar-day';
+
 export const MAX_CERTIFICATES = 30;
 /** A certificate this close to its end is "expiring", and its holder and their manager are told once. */
 export const EXPIRY_WARNING_DAYS = 30;
@@ -42,11 +44,10 @@ export interface Cv {
 
 export const EMPTY_CV: Cv = { summary: '', education: [], experience: [] };
 
-const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const text = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
-const day = (value: unknown) => (typeof value === 'string' && DAY_PATTERN.test(value) && !Number.isNaN(Date.parse(value)) ? value : null);
+const day = (value: unknown) => (isCalendarDay(value) ? value : null);
 const month = (value: unknown) => (typeof value === 'string' && MONTH_PATTERN.test(value) ? value : null);
 
 /** Days from `from` to `to`, both "YYYY-MM-DD". */

@@ -10,8 +10,10 @@ import { RequirePermission } from '../shared/decorators/permissions.decorator';
 import { PermissionsGuard } from '../shared/guards/permissions.guard';
 import { OperationsAuthGuard } from './guards/operations-auth.guard';
 import { WorkloadService } from './workload.service';
+import { isCalendarDay } from '../shared/dates/calendar-day';
 
-const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
+/** A real calendar day, YYYY-MM-DD (shared/dates/calendar-day.ts). */
+const isDay = isCalendarDay;
 const isId = (value: string) => /^[0-9a-fA-F-]{8,64}$/.test(value);
 
 @ApiTags('workload')

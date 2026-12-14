@@ -1,5 +1,5 @@
 /** Unit test for LoginPage.tsx: LoginPage. */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -59,5 +59,25 @@ describe('LoginPage', () => {
     renderLogin();
 
     expect(screen.queryByRole('button', { name: 'Open demo workspace' })).toBeNull();
+  });
+
+  it('fills in the seed account only where the demo is on', () => {
+    apiMocks.demoEnabled = false;
+
+    renderLogin();
+
+    expect(screen.queryByDisplayValue('owner@example.com')).toBeNull();
+    expect(screen.queryByDisplayValue('Password123')).toBeNull();
+  });
+
+  it('signs in once however often the form is sent while it is on its way', async () => {
+    authMocks.login.mockReturnValue(new Promise(() => undefined));
+    renderLogin();
+
+    const form = screen.getByRole('button', { name: 'Sign in' }).closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    expect(authMocks.login).toHaveBeenCalledTimes(1);
   });
 });

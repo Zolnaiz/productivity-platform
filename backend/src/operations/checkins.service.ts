@@ -6,6 +6,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
+import { isCalendarDay } from '../shared/dates/calendar-day';
 import { User } from '../users/entities/user.entity';
 import { SaveCheckinDto } from './dto/checkins.dto';
 import { Department } from './entities/department.entity';
@@ -14,8 +15,15 @@ import { cleanFeeling, feelingVisible, groupAverage } from './people';
 
 type CurrentUser = { id?: string; organizationId?: string };
 
-/** The Monday of the week a date falls in, as a calendar day. */
+/**
+ * The Monday of the week a date falls in, as a calendar day.
+ *
+ * The day comes straight from a query string (check-ins, gemba walks), so
+ * anything that is not a real day is the caller's mistake: it used to reach
+ * toISOString as an invalid date and come back as a server error.
+ */
 export const mondayOf = (day: string) => {
+  if (!isCalendarDay(day)) throw apiError(ErrorCode.ValidationFailed, 'week');
   const [year, month, date] = day.split('-').map(Number);
   const at = new Date(Date.UTC(year, month - 1, date));
   // getUTCDay: Sunday 0 ... Saturday 6. Monday starts the week, as it does in Mongolia.

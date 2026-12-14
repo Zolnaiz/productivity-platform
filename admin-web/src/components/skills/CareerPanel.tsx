@@ -9,6 +9,7 @@ import { apiErrorMessage } from '../../i18n/apiError';
 import { Career, careerService } from '../../services/career.service';
 import { PositionNeeds } from '../../services/skills.service';
 import Button from '../common/Button';
+import { dayOfStamp } from '../../utils/localDay';
 
 const CareerPanel = ({ positions }: { positions: PositionNeeds[] }) => {
   const { t } = useTranslation();
@@ -69,7 +70,7 @@ const CareerPanel = ({ positions }: { positions: PositionNeeds[] }) => {
         </ul>
       )}
 
-      {career?.waitingRequest && <p role="status" className="text-sm text-blue-800 dark:text-blue-200">{t('career.waiting', { date: career.waitingRequest.submittedAt.slice(0, 10) })}</p>}
+      {career?.waitingRequest && <p role="status" className="text-sm text-blue-800 dark:text-blue-200">{t('career.waiting', { date: dayOfStamp(career.waitingRequest.submittedAt) })}</p>}
       {career?.ready && (
         <div className="flex flex-wrap items-end gap-2">
           <input

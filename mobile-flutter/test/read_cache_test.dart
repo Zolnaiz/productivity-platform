@@ -232,4 +232,61 @@ void main() {
     expect(logs.offlineSince, isNull);
     expect(find.byKey(const Key('offline-banner')), findsNothing);
   });
+
+  // Seen on an emulator (12.13): the idea list was read online, one idea was
+  // put in with no signal, and after the outbox had sent it the list still
+  // labelled it "kept on the phone" - nothing on that tab was an offline copy,
+  // so nothing read it again.
+  testWidgets('reads the ideas again once an idea kept offline has been sent',
+      (tester) async {
+    final server = Server()..lists['/ideas'] = [];
+    final (api, adapter, _) = await makeApi(server.reply);
+    final cache = ReadCache();
+    final auth = AuthProvider(apiService: api, readCache: cache);
+    await auth.fromJson({
+      'user': {'id': 'u1', 'email': 'op@example.com', 'fullName': 'Operator'},
+      'isAuthenticated': true
+    });
+    final outbox = Outbox(api);
+    await tester.runAsync(outbox.restore);
+    await tester.runAsync(() => outbox.signedIn('u1'));
+    final ideas = IdeaProvider(api, outbox: outbox, cache: cache);
+    await tester.runAsync(ideas.load);
+    expect(ideas.offlineSince, isNull);
+
+    server.online = false;
+    await tester.runAsync(() => ideas.submit(title: 'Offline idea'));
+    expect(ideas.holdsKept, isTrue);
+
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: auth),
+        ChangeNotifierProvider.value(value: TaskProvider(api, cache: cache)),
+        ChangeNotifierProvider.value(value: WorkLogProvider(api, cache: cache)),
+        ChangeNotifierProvider.value(value: InboxProvider(api, cache: cache)),
+        ChangeNotifierProvider.value(value: ideas),
+        ChangeNotifierProvider.value(value: FiveSProvider(api, cache: cache)),
+        ChangeNotifierProvider.value(value: outbox),
+      ],
+      child: const MaterialApp(
+        locale: Locale('en'),
+        supportedLocales: [Locale('en'), Locale('mn')],
+        localizationsDelegates: testDelegates,
+        home: HomeScreen(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    // The network returns: the outbox sends the idea, then says so.
+    server.online = true;
+    server.lists['/ideas'] = [
+      {'id': 'i1', 'title': 'Offline idea', 'status': 'submitted'}
+    ];
+    adapter.requests.clear();
+    outbox.reconnected.value++;
+    await settleUntil(tester, () => !ideas.holdsKept);
+
+    expect(adapter.requests.map((request) => request.path), contains('/ideas'));
+    expect(ideas.ideas.single.id, 'i1');
+  });
 }

@@ -7,6 +7,7 @@ import { Pin, Plus, StickyNote } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
+import ConfirmDialog from '../components/common/ConfirmDialog';
 import EmptyState from '../components/common/EmptyState';
 import Input from '../components/common/Input';
 import Modal from '../components/common/Modal';
@@ -20,16 +21,25 @@ const NotesPage: React.FC = () => {
   const { t } = useTranslation();
   const saveFailed = useSaveFailure();
   const [notes, setNotes] = useState<Note[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  /** The note waiting on the person's yes before it is deleted. */
+  const [deleting, setDeleting] = useState<Note | null>(null);
+  // While a note is on its way: a second press would write it twice.
+  const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState({ title: '', content: '', tag: 'work' });
   const [createOpen, setCreateOpen] = useState(false);
 
   useEffect(() => {
-    productivityService.getNotes().then(setNotes);
+    productivityService
+      .getNotes()
+      .then(setNotes)
+      .catch(() => setLoadFailed(true));
   }, []);
 
   const createNote = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!draft.title.trim() || !draft.content.trim()) return;
+    if (saving || !draft.title.trim() || !draft.content.trim()) return;
+    setSaving(true);
     let note: Awaited<ReturnType<typeof productivityService.createNote>>;
     try {
       note = await productivityService.createNote({
@@ -39,6 +49,8 @@ const NotesPage: React.FC = () => {
     } catch (error) {
       saveFailed(error);
       return;
+    } finally {
+      setSaving(false);
     }
     setNotes((current) => [note, ...current]);
     setDraft({ title: '', content: '', tag: 'work' });
@@ -67,8 +79,9 @@ const NotesPage: React.FC = () => {
     }
   };
 
+  // Asked in the page's own dialog, like every other delete, not the browser's.
   const deleteNote = async (note: Note) => {
-    if (!window.confirm(t('notes.confirmDelete', { title: note.title }))) return;
+    setDeleting(null);
     try {
       await productivityService.deleteNote(note.id);
     } catch (error) {
@@ -113,10 +126,19 @@ const NotesPage: React.FC = () => {
             <Button variant="outline" type="button" onClick={() => setCreateOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit">{t('notes.addNote')}</Button>
+            <Button type="submit" loading={saving}>
+              {t('notes.addNote')}
+            </Button>
           </div>
         </form>
       </Modal>
+
+      {/* A list that failed to load is said so, not shown as an empty one. */}
+      {loadFailed && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+          {t('notes.loadFailed')}
+        </p>
+      )}
 
       {notes.length ? (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -161,7 +183,7 @@ const NotesPage: React.FC = () => {
                   type="button"
                   className="rounded px-2 py-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
                   aria-label={t('notes.deleteNamed', { title: note.title })}
-                  onClick={() => deleteNote(note)}
+                  onClick={() => setDeleting(note)}
                 >
                   {t('notes.delete')}
                 </button>
@@ -169,13 +191,24 @@ const NotesPage: React.FC = () => {
             </Card>
           ))}
         </div>
-      ) : (
+      ) : loadFailed ? null : (
         <EmptyState
           icon={StickyNote}
           title={t('notes.emptyTitle')}
           description={t('notes.emptyDescription')}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deleting)}
+        title={t('notes.confirmDelete', { title: deleting?.title ?? '' })}
+        message={t('notes.deleteMessage')}
+        confirmLabel={t('notes.delete')}
+        cancelLabel={t('common.cancel')}
+        destructive
+        onConfirm={() => deleting && deleteNote(deleting)}
+        onCancel={() => setDeleting(null)}
+      />
     </div>
   );
 };

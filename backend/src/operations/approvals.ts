@@ -35,6 +35,16 @@
 
 export type RequestType = 'cross_unit_task' | 'skill' | 'over_limit' | 'job_grade' | 'promotion' | 'credit_spend' | 'org_change';
 export const REQUEST_TYPES: RequestType[] = ['cross_unit_task', 'skill', 'over_limit', 'job_grade', 'promotion', 'credit_spend', 'org_change'];
+
+/**
+ * The requests a person may raise straight from the requests route. The rest
+ * are raised only by the service that has checked them first: a promotion by
+ * CareerService once every requirement is met, spending credits by
+ * DevelopmentService once the balance covers it, a job grade by SkillsService
+ * once the score is worked out. Taking those from the route let anybody skip
+ * the check and hand an approver a request that looked already vetted.
+ */
+export const ASKABLE_REQUEST_TYPES: RequestType[] = ['cross_unit_task', 'skill', 'over_limit', 'org_change'];
 export type RequestStatus = 'submitted' | 'approved' | 'returned' | 'cancelled';
 
 /** Who decides, as a rule the organisation can change per request type. */
