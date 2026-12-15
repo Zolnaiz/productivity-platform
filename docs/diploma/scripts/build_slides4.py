@@ -372,6 +372,7 @@ text(s, Cm(1.9), Cm(11.0), Cm(30), Cm(3.0), [
     [('Код   ', {'color': PALE}), ('github.com/Zolnaiz/productivity-platform', {})],
 ], size=14, color=WHITE, after=6)
 
-out = OUTPUT + '/Urdchilsan_hamgaalalt_iltgel.pptx'
+# Өөрийн загвартай хуучин хувилбар. Хамгаалалтын илтгэл одоо тэнхимийн загвар дээр: build_slides_tpl.py.
+out = OUTPUT + '/Urdchilsan_hamgaalalt_iltgel_huuchin.pptx'
 prs.save(out)
 print('saved', out, len(prs.slides), 'slides')
