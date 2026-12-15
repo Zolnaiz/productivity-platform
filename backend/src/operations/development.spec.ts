@@ -88,3 +88,18 @@ describe('DevelopmentService.grant', () => {
     expect(repositories[1].save).not.toHaveBeenCalled();
   });
 });
+
+describe('DevelopmentService.awardNow', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('defaults to this month on the organization clock, not UTC', async () => {
+    // 04:00 on 1 October in Ulaanbaatar is still 30 September in UTC.
+    jest.useFakeTimers({ now: new Date('2026-09-30T20:00:00Z') });
+    const service = new (DevelopmentService as any)() as DevelopmentService;
+    const award = jest.spyOn(service, 'award').mockResolvedValue({ month: '', awarded: 0 });
+
+    await service.awardNow(undefined, { id: 'a1', role: 'organization_admin', organizationId: 'org-1' });
+
+    expect(award).toHaveBeenCalledWith('org-1', '2026-10');
+  });
+});

@@ -17,7 +17,7 @@ import { monthDue, summaryParams } from './month-report-mail';
 import { NotificationsService } from './notifications.service';
 import { clockFrom } from './organization-clock';
 import { ReportArchiveService } from './report-archive.service';
-import { todayIn } from './task-completion';
+import { organizationTimeZone, todayIn } from './task-completion';
 
 @Injectable()
 export class MonthReportMailService {
@@ -31,7 +31,7 @@ export class MonthReportMailService {
     @Optional() private readonly config?: ConfigService,
   ) {}
 
-  @Cron('0 0 9 * * *', { name: 'month-report-mail' })
+  @Cron('0 0 9 * * *', { name: 'month-report-mail', timeZone: organizationTimeZone() })
   async scheduled() {
     if (this.config && !this.config.get<boolean>('ENABLE_DAILY_REMINDERS', true)) return;
     try {

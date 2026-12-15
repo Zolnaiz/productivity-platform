@@ -13,7 +13,7 @@ import { CreateNoteDto, UpdateNoteDto } from './dto/notes.dto';
 import { NotificationsService } from './notifications.service';
 import { OperationsService } from './operations.service';
 import { PersonalNote } from './entities/personal-note.entity';
-import { todayIn } from './task-completion';
+import { organizationTimeZone, todayIn } from './task-completion';
 
 type CurrentUser = { id?: string; organizationId?: string };
 
@@ -86,7 +86,7 @@ export class NotesService {
   }
 
   /** Every morning: pins whose day has come are reminded to their author, once. */
-  @Cron('0 0 8 * * *', { name: 'pin-reminder' })
+  @Cron('0 0 8 * * *', { name: 'pin-reminder', timeZone: organizationTimeZone() })
   async scheduledReminders() {
     if (this.config && !this.config.get<boolean>('ENABLE_DAILY_REMINDERS', true)) return;
     try {

@@ -42,7 +42,7 @@ import { WorkLog } from './entities/work-log.entity';
 import { periodDays } from './performance';
 import { clockFrom } from './organization-clock';
 import { gapsFor, positionKey } from './skills';
-import { dayOf, finishedOnTime, todayIn } from './task-completion';
+import { dayOf, finishedOnTime, monthOf, organizationTimeZone, todayIn } from './task-completion';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 
@@ -218,11 +218,11 @@ export class DevelopmentService {
   /** An administrator runs the award for a month by hand (the scheduler does the month before on the 1st). */
   async awardNow(month: unknown, user: CurrentUser) {
     const me = this.me(user);
-    const value = typeof month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : new Date().toISOString().slice(0, 7);
+    const value = typeof month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : monthOf(new Date())!;
     return this.award(me.organizationId, value);
   }
 
-  @Cron('0 20 9 1 * *', { name: 'credit-award' })
+  @Cron('0 20 9 1 * *', { name: 'credit-award', timeZone: organizationTimeZone() })
   async scheduledAward() {
     if (!this.config.get<boolean>('ENABLE_DAILY_REMINDERS', true)) return;
     const last = new Date();
