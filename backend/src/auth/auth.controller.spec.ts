@@ -24,6 +24,14 @@ describe('AuthController', () => {
   const plain = { headers: {} };
   const response = () => ({ cookie: jest.fn(), clearCookie: jest.fn() });
 
+  it('refuses to register when ALLOW_REGISTRATION is false', async () => {
+    const closed = new AuthController(authService as unknown as AuthService, { get: jest.fn(() => false) } as never);
+    await expect(closed.register({} as never, plain, response())).rejects.toMatchObject({
+      response: expect.objectContaining({ errorCode: 'REGISTRATION_CLOSED' }),
+    });
+    expect(authService.register).not.toHaveBeenCalled();
+  });
+
   it('passes register payloads to AuthService', async () => {
     const dto = {
       firstName: 'Org',

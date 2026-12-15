@@ -39,9 +39,20 @@ export class AuthController {
     return this.configService.get<string>('NODE_ENV') === 'production';
   }
 
+  /**
+   * Whether anyone may create a new organization here. A server open to the
+   * internet sets ALLOW_REGISTRATION=false, so people join only by invitation
+   * (Team -> Invite). Unset means open, as before.
+   */
+  private get registrationOpen() {
+    const flag = this.configService.get<boolean | string>('ALLOW_REGISTRATION');
+    return flag !== false && flag !== 'false';
+  }
+
   @Public()
   @Post('register')
   async register(@Body() registerDto: RegisterDto, @Request() req, @Res({ passthrough: true }) res) {
+    if (!this.registrationOpen) throw apiError(ErrorCode.RegistrationClosed);
     return deliverSession(req, res, await this.authService.register(registerDto), this.secureCookies);
   }
 
