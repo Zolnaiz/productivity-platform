@@ -2,7 +2,7 @@
  * /login - sign in, or open the demo workspace (demo data, no server writes).
  */
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, type Location } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
@@ -10,9 +10,23 @@ import { useAuth } from '../contexts/AuthContext';
 import { isDemoEnabled } from '../services/api';
 import { apiErrorMessage } from '../i18n/apiError';
 
+/**
+ * Where to go after signing in: the page ProtectedRoute sent the person away
+ * from (its `state.from`), else the dashboard. Only an in-app path is taken.
+ */
+const returnPath = (state: unknown): string => {
+  const from = (state as { from?: Partial<Location> } | null)?.from;
+  const pathname = from?.pathname;
+  if (!pathname || !pathname.startsWith('/') || pathname.startsWith('//') || pathname === '/login') {
+    return '/dashboard';
+  }
+  return `${pathname}${from.search ?? ''}${from.hash ?? ''}`;
+};
+
 const LoginPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const { login, loginDemo } = useAuth();
   /*
     The seed account's sign-in is filled in only where the demo is on (a
@@ -34,7 +48,7 @@ const LoginPage: React.FC = () => {
 
     try {
       await login({ email, password });
-      navigate('/dashboard');
+      navigate(returnPath(location.state), { replace: true });
     } catch (submitError) {
       setError(apiErrorMessage(submitError, t));
     } finally {
