@@ -54,20 +54,23 @@ const writeExpenses = (items: ExpenseItem[]) => {
   return items;
 };
 
-const fallback = async <T>(request: () => Promise<T>, demoData: T): Promise<T> => {
-  if (isDemoMode()) return demoData;
+/** The server's data; the demo's (read only when needed) in demo mode or where a dev build has no server. */
+const fallback = async <T>(request: () => Promise<T>, demoData: () => T): Promise<T> => {
+  if (isDemoMode()) return demoData();
   try {
     return await request();
   } catch (error) {
     if (!shouldUseDemoFallback(error)) {
-      throw new Error('Backend request failed and demo fallback is disabled in production.');
+      // The server's own answer (403, 400, 404…), so the page can say what it
+      // said; a new Error here made every refusal read as "offline".
+      throw error;
     }
-    return demoData;
+    return demoData();
   }
 };
 
 export const financeService = {
-  getExpenses: () => fallback<ExpenseItem[]>(() => get('/expenses'), readExpenses()),
+  getExpenses: () => fallback<ExpenseItem[]>(() => get('/expenses'), readExpenses),
   /** The server records who submitted it; the demo has one person to name. */
   createExpense: (data: Omit<ExpenseItem, 'id' | 'submittedBy'>) => {
     if (!isDemoMode()) {

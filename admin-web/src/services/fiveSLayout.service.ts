@@ -39,7 +39,9 @@ const fallback = async <T>(request: () => Promise<ApiEnvelope<T>>, demoData: T |
     return unwrap(await request());
   } catch (error) {
     if (!shouldUseDemoFallback(error)) {
-      throw new Error('Backend request failed and demo fallback is disabled in production.');
+      // The server's own answer (403, 400, 404…), so the page can say what it
+      // said; a new Error here made every refusal read as "offline".
+      throw error;
     }
     return resolveDemoData(demoData);
   }

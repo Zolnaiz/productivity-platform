@@ -53,9 +53,11 @@ describe('notificationService', () => {
     });
 
     it('says the server failed rather than showing demo notifications as if they were real', async () => {
-      mocks.get.mockRejectedValue(new Error('500'));
+      const failure = new Error('500');
+      mocks.get.mockRejectedValue(failure);
 
-      await expect((await load()).list()).rejects.toThrow('Backend request failed');
+      // The server's own error, so the page can say what it said.
+      await expect((await load()).list()).rejects.toBe(failure);
     });
 
     it('falls back to the demo inbox where the API allows it', async () => {
