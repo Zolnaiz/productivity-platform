@@ -356,6 +356,36 @@ describe('UsersService', () => {
     });
   });
 
+  describe('acting on a member above the caller', () => {
+    // An admin who could edit the organization_admin's email could then take
+    // the account over through forgot-password; the same rank rule as a role change applies.
+    const admin = { id: 'admin-1', role: UserRole.ADMIN, organizationId: 'org-1' };
+    const owner = { ...user, id: 'owner-1', role: UserRole.ORGANIZATION_ADMIN, organizationId: 'org-1' };
+
+    beforeEach(() => {
+      repository.findOne.mockResolvedValue({ ...owner });
+      repository.save.mockImplementation(async (value) => value);
+    });
+
+    it.each([
+      ['edit', () => service.update('owner-1', { email: 'mine@example.com' }, admin)],
+      ['remove', () => service.remove('owner-1', admin)],
+      ['deactivate', () => service.deactivate('owner-1', admin)],
+      ['activate', () => service.activate('owner-1', admin)],
+    ])('refuses to %s them', async (_action, act) => {
+      await expect(act()).rejects.toMatchObject({ response: { errorCode: 'ACCESS_DENIED' } });
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    it('still lets them edit their own record', async () => {
+      repository.findOne.mockResolvedValue({ ...user, id: 'admin-1', role: UserRole.ADMIN, organizationId: 'org-1' });
+
+      const result = await service.update('admin-1', { firstName: 'Bold' }, admin);
+
+      expect(result.firstName).toBe('Bold');
+    });
+  });
+
   describe('bringing a removed member back', () => {
     const admin = { id: 'admin-1', role: UserRole.ORGANIZATION_ADMIN, organizationId: 'org-1' };
 

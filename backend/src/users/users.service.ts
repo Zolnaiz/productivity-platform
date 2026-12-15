@@ -219,6 +219,7 @@ export class UsersService {
 
   async update(id: string, updateUserDto: UpdateUserDto, currentUser: any) {
     const user = await this.findOne(id, currentUser);
+    this.assertOutranks(user, currentUser);
 
     return this.applyEdit(user, updateUserDto, currentUser?.id);
   }
@@ -292,6 +293,7 @@ export class UsersService {
     if (user.id === currentUser.id) {
       throw new BadRequestException('Cannot delete your own account');
     }
+    this.assertOutranks(user, currentUser);
 
     // Soft delete
     user.isActive = false;
@@ -320,6 +322,7 @@ export class UsersService {
     }
 
     this.checkUserAccess(user, currentUser);
+    this.assertOutranks(user, currentUser);
 
     user.isActive = true;
     user.deletedAt = null;
@@ -333,6 +336,7 @@ export class UsersService {
     if (user.id === currentUser.id) {
       throw new BadRequestException('Cannot deactivate your own account');
     }
+    this.assertOutranks(user, currentUser);
 
     user.isActive = false;
     return this.usersRepository.save(user);
@@ -445,6 +449,18 @@ export class UsersService {
     }
 
     return user;
+  }
+
+  /**
+   * Acting on somebody else's account (edit, remove, deactivate, activate)
+   * needs the same rank as giving them their role: an admin who could change
+   * the organization_admin's email could take the account over through
+   * forgot-password. One's own record is always reachable.
+   */
+  private assertOutranks(user: User, currentUser: any) {
+    if (user.id !== currentUser?.id && !canAssignRole(currentUser?.role, user.role)) {
+      throw apiError(ErrorCode.AccessDenied);
+    }
   }
 
   private checkUserAccess(user: User, currentUser: any) {
