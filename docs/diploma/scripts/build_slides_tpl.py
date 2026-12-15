@@ -123,9 +123,12 @@ def fill_table(frame, rows, row_height=None, widths=None):
 
 
 def notes(slide, text):
-    """Илтгэгчийн тэмдэглэл. Загварын тэмдэглэлийн мастер body placeholder-гүй тул хуулсан нөөц слайдад
-    тэмдэглэл бичигдэхгүй; тэдгээрийн тайлбар нь доорх дуудлагад код дотор үлдэнэ."""
-    frame = slide.notes_slide.notes_text_frame
+    """Илтгэгчийн тэмдэглэл. Хуулсан нөөц слайдын тэмдэглэлийн хуудас хоосон үүсдэг тул загварын
+    тэмдэглэлийн хайрцгийг (NOTES_BODY) хуулж нэмнэ."""
+    page = slide.notes_slide
+    if page.notes_text_frame is None and NOTES_BODY is not None:
+        page.shapes._spTree.append(copy.deepcopy(NOTES_BODY))  # загварын тэмдэглэлийн хайрцгийг хуулна
+    frame = page.notes_text_frame
     if frame is not None:
         frame.text = text
 
@@ -165,6 +168,9 @@ def replace_everywhere(prs, old, new):
 
 prs = Presentation(TEMPLATE)
 S = list(prs.slides)
+# Нөөц слайдын тэмдэглэлийн хуудас body placeholder-гүй үүсдэг тул загварын слайдынхыг хуулж ашиглана.
+NOTES_BODY = next((copy.deepcopy(item._element) for item in S[0].notes_slide.placeholders
+                   if item.placeholder_format.type == 2), None)  # 2 = BODY
 replace_everywhere(prs, '[Овог Нэр]', AUTHOR)  # хөл хэсэг бүр
 
 # 1. Нүүр
