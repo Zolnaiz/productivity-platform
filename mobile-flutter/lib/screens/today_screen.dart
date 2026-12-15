@@ -8,6 +8,10 @@ import '../providers/work_log_provider.dart';
 import '../utils/phase_one_strings.dart';
 import 'sus_screen.dart';
 import 'tasks_screen.dart';
+import 'calendar_screen.dart';
+import 'goals_screen.dart';
+import 'notes_screen.dart';
+import '../services/api_service.dart';
 
 /// The first thing on the phone: what is due today, whether today's work is
 /// written up and the morning's messages read, and one large button to check
@@ -130,8 +134,54 @@ class _TodayScreenState extends State<TodayScreen> {
               child: Text(strings.todayAllTasks(open)),
             ),
           ),
+          // Calendar, goals, notes and tasks used to sit in the account menu, where nobody found them.
+          _Shortcuts(api: tasks.api),
         ]),
       ),
+    );
+  }
+}
+
+/// One row of large buttons to the screens a person opens every day.
+class _Shortcuts extends StatelessWidget {
+  const _Shortcuts({required this.api});
+  final ApiService api;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = PhaseOneStrings(Localizations.localeOf(context));
+    final places = <(String, IconData, Widget Function())>[
+      ('calendar.title', Icons.calendar_month, () => CalendarScreen(api: api)),
+      ('goals.title', Icons.flag_outlined, () => GoalsScreen(api: api)),
+      ('notes.title', Icons.sticky_note_2_outlined, () => NotesScreen(api: api)),
+      ('tasks', Icons.checklist, () => const TasksScreen()),
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(children: [
+        for (final (label, icon, open) in places)
+          Expanded(
+            child: Card(
+              child: InkWell(
+                key: Key('shortcut-$label'),
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => open())),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                  child: Column(children: [
+                    Icon(icon),
+                    const SizedBox(height: 6),
+                    Text(strings.text(label),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurface, fontSize: 12)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+      ]),
     );
   }
 }
