@@ -71,9 +71,14 @@ const forgetSessionMemos = () => {
   }
 };
 
-/** A sign-in begins: its token in memory, nothing left from before. */
+/**
+ * A sign-in begins: its token in memory, nothing left from before - the demo flag included. Left set, it made every
+ * personal page (goals, notes) read this browser's sample data instead of the account (productivity.service
+ * hasRealAccessToken), so what was added on the phone never showed.
+ */
 export const startSession = (token: string) => {
   accessToken = token;
+  localStorage.removeItem(DEMO_SESSION_KEY);
   forgetStoredCredentials();
   forgetSessionMemos();
 };

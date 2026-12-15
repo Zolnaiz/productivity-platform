@@ -1,7 +1,11 @@
 /**
  * /goals - today's personal goals: add, tick off, review past days.
+ *
+ * The same goals are added and ticked off on the phone (mobile goals_screen, the same /daily-goals route), so the
+ * list is read again whenever the tab comes back into view and once a minute while it is open; without that, a goal
+ * written on the phone never appeared on a page that was already open.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, CheckCircle2, Circle, Plus, Target } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
@@ -14,6 +18,9 @@ import { localDay } from '../utils/localDay';
 
 const today = () => localDay();
 
+/** How often an open, visible page reads the goals again (ProgressBoardPage refreshes the same way). */
+export const GOALS_REFRESH_MS = 60_000;
+
 const DailyGoalsPage: React.FC = () => {
   const { t } = useTranslation();
   const [goals, setGoals] = useState<DailyGoal[]>([]);
@@ -23,26 +30,43 @@ const DailyGoalsPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-
-    const loadGoals = async () => {
+  /**
+   * Reads every goal. Only the first read reports a failure: a later one that fails keeps the list on screen rather
+   * than blanking what somebody is looking at over a hiccup.
+   */
+  const loadGoals = useCallback(
+    async (isActive: () => boolean, firstRead: boolean) => {
       try {
         const data = await productivityService.getGoals();
-        if (active) setGoals(data);
+        if (isActive()) setGoals(data);
       } catch {
-        if (active) setError(t('goals.loadFailed'));
+        if (isActive() && firstRead) setError(t('goals.loadFailed'));
       } finally {
-        if (active) setLoading(false);
+        if (isActive()) setLoading(false);
       }
-    };
+    },
+    [t],
+  );
 
-    loadGoals();
+  useEffect(() => {
+    let active = true;
+    const isActive = () => active;
+
+    loadGoals(isActive, true);
+
+    // Coming back to the tab - typically from the phone - is when somebody expects to see what they just added.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadGoals(isActive, false);
+    };
+    const timer = window.setInterval(onVisible, GOALS_REFRESH_MS);
+    document.addEventListener('visibilitychange', onVisible);
 
     return () => {
       active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, []);
+  }, [loadGoals]);
 
   const stats = useMemo(() => {
     const currentDate = today();
