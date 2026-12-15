@@ -100,7 +100,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               child: Text(strings.error(_error!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ),
           if (rows == null && _error == null) const Center(child: CircularProgressIndicator()),
-          if (rows != null && rows.isEmpty) Text(strings.text('myRequests.none')),
+          if (rows != null && rows.isEmpty) Text(strings.text('empty.myRequests')),
           for (final request in rows ?? const <Map<String, dynamic>>[])
             Card(
               key: Key('mine-${request['id']}'),

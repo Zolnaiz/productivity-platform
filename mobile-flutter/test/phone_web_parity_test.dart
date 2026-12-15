@@ -119,18 +119,18 @@ void main() {
         {'type': 'skill', 'name': 'Forklift', 'level': 3, 'reason': 'Licence since May'});
   });
 
-  testWidgets('Today has a place for each new screen, four to a row', (tester) async {
+  testWidgets('Today has a place for each new screen, three to a row', (tester) async {
     final (api, _, _) = await makeApi((_) => jsonReply(envelope([])));
     await tester.pumpWidget(_app(Scaffold(body: TodayShortcuts(api: api))));
 
     for (final label in ['projects.title', 'huddle.title', 'myRequests.title']) {
       expect(find.byKey(Key('shortcut-$label')), findsOneWidget);
     }
-    // Seven places: a row of four, then a row of three.
+    // Six places (no second way to the task list): two rows of three.
     expect(find.byType(Row), findsNWidgets(2));
 
     await tester.tap(find.byKey(const Key('shortcut-projects.title')));
-    await settleUntil(tester, () => find.text('Та одоогоор ямар ч төсөлд ороогүй байна.').evaluate().isNotEmpty);
+    await settleUntil(tester, () => find.textContaining('Та одоогоор ямар ч төсөлд ороогүй байна.').evaluate().isNotEmpty);
     expect(find.byType(ProjectsScreen), findsOneWidget);
   });
 }

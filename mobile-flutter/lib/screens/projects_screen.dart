@@ -58,7 +58,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           if (_error != null)
             Text(strings.error(_error!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
           if (projects == null && _error == null) const Center(child: CircularProgressIndicator()),
-          if (projects != null && projects.isEmpty) Text(strings.text('projects.none')),
+          if (projects != null && projects.isEmpty) Text(strings.text('empty.projects')),
           for (final project in projects ?? const <Map<String, dynamic>>[])
             Card(
               child: ListTile(

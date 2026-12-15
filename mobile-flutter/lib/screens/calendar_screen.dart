@@ -80,14 +80,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(strings.text('calendar.title'))),
       // A task on the chosen day (today when none is chosen): the deadline is what puts it here.
-      floatingActionButton: FloatingActionButton(
+      // Worded: a bare "+" did not say that it adds a task, not an event.
+      floatingActionButton: FloatingActionButton.extended(
         key: const Key('calendar-add'),
-        tooltip: strings.text('calendar.add'),
         onPressed: () async {
           final day = _selected == null ? DateTime.now() : DateTime.parse(_selected!);
           if (await showNewTaskSheet(context, api: widget.api, day: day)) await _load();
         },
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: Text(strings.text('calendar.add')),
       ),
       body: RefreshIndicator(
         onRefresh: _load,
@@ -109,7 +110,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ),
           if (items == null && _error == null) const Center(child: CircularProgressIndicator()),
           if (items != null && items.isEmpty)
-            Padding(padding: const EdgeInsets.all(16), child: Text(strings.text('calendar.none'))),
+            Padding(padding: const EdgeInsets.all(16), child: Text(strings.text('empty.calendar'))),
           for (final day in shown)
             ...[
               Padding(

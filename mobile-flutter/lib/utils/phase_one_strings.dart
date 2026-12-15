@@ -732,6 +732,16 @@ const _en = {
   'error.offline':
       'Could not reach the server. Check your connection and try again.',
   'error.unknown': 'Something went wrong. Try again.',
+  // UX review (task 7): empty screens that say what belongs on them and how it gets there.
+  'empty.goals': 'No goals for today yet. Write your 1–3 main goals above and tick each one off when it is done.',
+  'empty.myRequests': 'You have not asked for anything yet. To have a new skill confirmed, tap «Ask for a skill»; '
+      'time off is asked for under My profile.',
+  'empty.requests': 'Nothing waiting for your decision. When somebody sends you something to approve, '
+      'such as time off or a skill, it arrives here.',
+  'empty.projects': 'You are not in any project yet. A project shows here once a manager adds you to it.',
+  'empty.calendar': 'Nothing dated in the coming month. Tasks with a deadline, time off and notes with a '
+      'reminder show here.',
+  'week.linkHint': 'Write up your week: what was done, what is next, what is in the way.',
 };
 const _mn = {
   'tasks': 'Миний ажлууд',
@@ -1179,4 +1189,14 @@ const _mn = {
   'error.INTERNAL_ERROR': 'Серверт алдаа гарлаа. Дахин оролдоно уу.',
   'error.offline': 'Сервертэй холбогдож чадсангүй. Сүлжээгээ шалгана уу.',
   'error.unknown': 'Алдаа гарлаа. Дахин оролдоно уу.',
+  // UX review (task 7): empty screens that say what belongs on them and how it gets there.
+  'empty.goals': 'Өнөөдөр зорилго алга. Өдрийн 1–3 гол зорилгоо дээр бичээд, биелсэн бүрийг тэмдэглээрэй.',
+  'empty.myRequests': 'Та одоогоор хүсэлт гаргаагүй байна. Шинэ ур чадвараа батлуулах бол «Ур чадвар хүсэх»-ийг '
+      'дарна уу; чөлөөг «Миний профайл»-аас хүснэ.',
+  'empty.requests': 'Таны шийдвэр хүлээж буй хүсэлт алга. Хэн нэгэн танаас чөлөө, ур чадвар зэргийг '
+      'батлуулахаар илгээхэд энд ирнэ.',
+  'empty.projects': 'Та одоогоор ямар ч төсөлд ороогүй байна. Менежер таныг төсөлд нэмэхэд энд харагдана.',
+  'empty.calendar': 'Ирэх сард огноотой зүйл алга. Хугацаатай ажил, чөлөө, сануулгатай тэмдэглэл энд '
+      'харагдана.',
+  'week.linkHint': 'Долоо хоногоо бичих: юу хийсэн, дараа юу хийх, юу саад болж байна.',
 };

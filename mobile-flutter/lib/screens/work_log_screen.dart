@@ -325,6 +325,19 @@ class _WorkLogScreenState extends State<WorkLogScreen> {
                           trailing: Text(strings.hoursValue(log.hours)),
                         ),
                       )),
+                // The week, named under the day it is written from: the app bar
+                // keeps only an icon for it, which nobody took for "My week".
+                const SizedBox(height: 16),
+                Card(
+                  child: ListTile(
+                    key: const Key('week-link'),
+                    leading: const Icon(Icons.view_week_outlined),
+                    title: Text(strings.text('myWeek')),
+                    subtitle: Text(strings.text('week.linkHint')),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => openWeeklyCheckin(context),
+                  ),
+                ),
               ]),
         );
       }),

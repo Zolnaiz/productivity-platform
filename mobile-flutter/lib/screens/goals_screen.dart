@@ -112,7 +112,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
           if (_error != null)
             Text(strings.error(_error!), key: const Key('goals-error'), style: TextStyle(color: theme.colorScheme.error)),
           if (goals == null && _error == null) const Center(child: CircularProgressIndicator()),
-          if (goals != null && goals.isEmpty) Text(strings.text('goals.none')),
+          if (goals != null && goals.isEmpty) Text(strings.text('empty.goals')),
           if (goals != null && goals.isNotEmpty)
             Text(
               strings.text('goals.progress').replaceAll('{done}', '$done').replaceAll('{all}', '${goals.length}'),
