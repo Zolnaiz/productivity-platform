@@ -22,7 +22,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { UserRole, PaginationParams } from '../shared/constants';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { canAssignRole, permissionsFor } from '../shared/roles';
-import { createInvitationToken, hashInvitationToken } from '../auth/invitation-token';
+import { createInvitationToken, hashInvitationToken, normalizeEmail } from '../auth/invitation-token';
 import { PASSWORD_RESET_TTL_MS } from '../auth/password-reset-mail';
 
 @Injectable()
@@ -41,7 +41,7 @@ export class UsersService {
   async create(createUserDto: CreateUserDto, organizationId?: string) {
     // Check if user already exists
     const existingUser = await this.usersRepository.findOne({
-      where: { email: createUserDto.email },
+      where: { email: normalizeEmail(createUserDto.email) },
     });
 
     if (existingUser) {
@@ -157,9 +157,11 @@ export class UsersService {
     return user;
   }
 
+  // Stored emails are lowercased (User.normalizeEmail), so the lookup is too:
+  // otherwise "Bat@x.mn" cannot sign in and registering it hits the unique index.
   async findByEmail(email: string) {
     return this.usersRepository.findOne({
-      where: { email },
+      where: { email: normalizeEmail(email) },
       relations: ['organization'],
     });
   }

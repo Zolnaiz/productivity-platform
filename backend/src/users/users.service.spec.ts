@@ -1,5 +1,5 @@
 /** Unit test for users.service.ts: UsersService. */
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { UsersService } from './users.service';
 import { UserRole } from '../shared/constants';
@@ -353,6 +353,24 @@ describe('UsersService', () => {
       expect(query.andWhere).toHaveBeenCalledWith('user.organizationId = :organizationId', {
         organizationId: 'org-1',
       });
+    });
+  });
+
+  describe('looking an email up', () => {
+    // Stored emails are lowercased (User.normalizeEmail), so a lookup must be too.
+    it('finds the account whatever the casing typed', async () => {
+      repository.findOne.mockResolvedValue({ ...user });
+
+      await service.findByEmail('  User@Example.COM ');
+
+      expect(repository.findOne).toHaveBeenCalledWith(expect.objectContaining({ where: { email: 'user@example.com' } }));
+    });
+
+    it('treats a differently cased address as already taken on create', async () => {
+      repository.findOne.mockResolvedValue({ ...user });
+
+      await expect(service.create({ ...user, email: 'USER@example.com' } as never)).rejects.toBeInstanceOf(ConflictException);
+      expect(repository.findOne).toHaveBeenCalledWith({ where: { email: 'user@example.com' } });
     });
   });
 
