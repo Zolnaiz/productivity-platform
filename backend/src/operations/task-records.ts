@@ -5,7 +5,7 @@
  * steps of a plan they can start. OperationsService keeps the routes' API and calls this; AuditRecords raises its
  * corrective work through createTask so it is deduped and announced the same way.
  */
-import { Repository, Not } from 'typeorm';
+import { IsNull, Repository, Not } from 'typeorm';
 import { assertNotStale } from '../shared/concurrency/expected';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { User } from '../users/entities/user.entity';
@@ -79,6 +79,19 @@ export class TaskRecords {
     }
   }
 
+  /**
+   * Refuses to file work under another organization's project.
+   *
+   * The id arrives from the client, like the assignee's; the same not-found
+   * answer as resolveWorkLinks (operations.service.ts) gives work logs, so a
+   * foreign project's existence is not revealed either.
+   */
+  private async assertOwnProject(projectId: string | null | undefined, organizationId: string | null | undefined) {
+    if (!projectId) return;
+    const project = await this.deps.projects.findOne({ where: { id: projectId, organizationId: organizationId ?? IsNull() } });
+    if (!project) throw apiError(ErrorCode.ResourceNotFound, 'Project');
+  }
+
   async removeTask(id: string, user: CurrentUser) {
     const { tasks, scope } = this.deps;
     const task = await scope.findOneScoped(tasks, id, user, 'Task');
@@ -119,6 +132,7 @@ export class TaskRecords {
     // Work for somebody of another department is asked for, not given (M1): the task is made with nobody on
     // it and that department's manager is asked to let them take it.
     let askFor: string | null = null;
+    await this.assertOwnProject(payload.projectId, organizationId);
     if (user?.id) {
       await this.assertAssignable(payload.assigneeId, organizationId);
       if (await approvals?.needsRequest(payload.assigneeId, user)) {
@@ -240,8 +254,12 @@ export class TaskRecords {
     let askFor: string | null = null;
     // A project may say only approved documents finish a step (project-plan.ts); the approval itself comes
     // through here too, after recording the approval, so it passes.
+    if ('projectId' in payload) await this.assertOwnProject(payload.projectId, task.organizationId);
     if (payload.status && task.projectId) {
-      const project = await projects.findOne({ where: { id: task.projectId }, select: ['id', 'requiresApproval'] });
+      const project = await projects.findOne({
+        where: { id: task.projectId, organizationId: task.organizationId ?? IsNull() },
+        select: ['id', 'requiresApproval'],
+      });
       if (completionRefusal(project, task, payload.status, statusBefore)) throw apiError(ErrorCode.ApprovalRequired);
     }
     if ('assigneeId' in payload) {

@@ -389,6 +389,57 @@ describe('OperationsService organization scoping', () => {
     });
   });
 
+  describe('filing work under a project', () => {
+    // The project id comes from the client: only one of the caller's own organization's projects is accepted.
+    const ownProject = ({ where }: { where: { id: string; organizationId: string } }) =>
+      Promise.resolve(where.id === 'p1' && where.organizationId === 'org-1' ? { id: 'p1' } : null);
+
+    it('refuses to raise a task under another organization’s project', async () => {
+      const { service, repositories } = createService();
+      repositories.tasks.findOne.mockResolvedValue(undefined);
+      repositories.projects.findOne.mockImplementation(ownProject);
+
+      await expect(
+        service.createTask({ title: 'Secret plans', projectId: 'foreign' } as never, { id: 'm1', organizationId: 'org-1' }),
+      ).rejects.toMatchObject({ response: { errorCode: 'RESOURCE_NOT_FOUND' } });
+      expect(repositories.tasks.save).not.toHaveBeenCalled();
+    });
+
+    it('raises it under one of its own', async () => {
+      const { service, repositories } = createService();
+      repositories.tasks.findOne.mockResolvedValue(undefined);
+      repositories.projects.findOne.mockImplementation(ownProject);
+
+      await service.createTask({ title: 'Clear the dock', projectId: 'p1' } as never, { id: 'm1', organizationId: 'org-1' });
+
+      expect(repositories.tasks.save).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1' }));
+    });
+
+    it('refuses to move a task under another organization’s project', async () => {
+      const { service, repositories } = createService();
+      repositories.tasks.findOne.mockResolvedValue({ id: 't1', organizationId: 'org-1', status: 'todo', assigneeId: 'u1' });
+      repositories.projects.findOne.mockImplementation(ownProject);
+
+      await expect(
+        service.updateTask('t1', { projectId: 'foreign' } as never, { id: 'm1', role: 'manager', organizationId: 'org-1' }),
+      ).rejects.toMatchObject({ response: { errorCode: 'RESOURCE_NOT_FOUND' } });
+      expect(repositories.tasks.save).not.toHaveBeenCalled();
+    });
+
+    it('reads the task’s project within its organization when it changes status', async () => {
+      const { service, repositories } = createService();
+      repositories.tasks.findOne.mockResolvedValue({ id: 't1', organizationId: 'org-1', status: 'todo', projectId: 'p1' });
+      repositories.tasks.save.mockImplementation(async (value: any) => value);
+      repositories.projects.findOne.mockImplementation(ownProject);
+
+      await service.updateTask('t1', { status: 'in_progress' } as never, { id: 'm1', role: 'manager', organizationId: 'org-1' });
+
+      expect(repositories.projects.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'p1', organizationId: 'org-1' } }),
+      );
+    });
+  });
+
   describe('giving work to somebody', () => {
     it('refuses a person from another organization', async () => {
       // They would otherwise be told, and emailed, the task's title.
