@@ -177,6 +177,8 @@ docker compose --env-file .env.production -f docker-compose.prod.yml config
 docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build --wait
 ```
 
+From Git Bash, put `MSYS_NO_PATHCONV=1` in front of every `docker compose` command (`MSYS_NO_PATHCONV=1 docker compose ... build`). Without it Git Bash turns `VITE_API_URL=/api` into `C:/Program Files/Git/api` on the way to Docker, and the web would send every request there; the web build now stops with that message instead (`admin-web/apiUrlCheck.ts`). PowerShell does not convert paths.
+
 `--wait` holds until every health check passes, so a container that starts and
 never becomes healthy fails the command instead of being found later.
 

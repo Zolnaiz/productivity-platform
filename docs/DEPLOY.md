@@ -40,6 +40,8 @@ docker compose --env-file .env.production -f docker-compose.prod.yml build
 docker compose --env-file .env.production -f docker-compose.prod.yml up -d --wait
 ```
 
+From Git Bash, put `MSYS_NO_PATHCONV=1` in front of every `docker compose` command (`MSYS_NO_PATHCONV=1 docker compose ... build`). Without it Git Bash turns `VITE_API_URL=/api` into `C:/Program Files/Git/api` on the way to Docker, and the web would send every request there; the web build now stops with that message instead (`admin-web/apiUrlCheck.ts`). PowerShell does not convert paths.
+
 `DB_MIGRATIONS_RUN=true` is the Compose default, so migrations are applied when the API starts. To apply them by hand from `backend` with the production database settings, run `npm run migration:run`. To undo the last one, run `npm run migration:revert`.
 
 These services are optional and are switched on with `--profile`: `cache` (Redis), `backup` (scheduled `pg_dump`) and `monitoring` (Prometheus and Grafana).

@@ -16,7 +16,9 @@
     1. Starts Docker Desktop if its engine is not answering, and waits for it.
     2. Starts the stack and the "backup" profile (database dump and attached
        files, both daily). Images are not rebuilt; run compose with --build
-       after changing the code.
+       after changing the code (from Git Bash, as MSYS_NO_PATHCONV=1 docker
+       compose ...: otherwise VITE_API_URL=/api is turned into a Windows path
+       and the web build stops, docs/DEPLOY.md).
     3. Stops any tunnel this script started before, and starts a new one over
        HTTP/2: some networks drop the UDP that cloudflared tries first.
     4. Reads the new https://...trycloudflare.com address from the tunnel's log.
