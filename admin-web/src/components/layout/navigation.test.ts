@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { currentPage, everydayPageCount, sections, visibleSections } from './navigation';
+import { currentPage, sections, visibleSections } from './navigation';
 
 describe('the menu', () => {
   it('groups pages by subject, with no catch-all section', () => {
