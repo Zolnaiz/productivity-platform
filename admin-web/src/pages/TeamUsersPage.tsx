@@ -168,11 +168,18 @@ const TeamUsersPage: React.FC = () => {
     }
   };
 
+  // The whole link the new person opens, not the bare token: nobody should have
+  // to glue an address and a code together by hand. Built from this page's own
+  // address, so it follows the server whatever its public address is today.
+  const invitationLink = issued
+    ? `${window.location.origin}/accept-invitation?token=${encodeURIComponent(issued.token)}`
+    : '';
+
   const copyToken = async () => {
     if (!issued) return;
 
     try {
-      await navigator.clipboard.writeText(issued.token);
+      await navigator.clipboard.writeText(invitationLink);
       setCopied(true);
     } catch {
       // Clipboard access can be refused; the token is on screen to read.
@@ -214,7 +221,7 @@ const TeamUsersPage: React.FC = () => {
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <code className="flex-1 break-all rounded-md bg-gray-100 px-3 py-2 font-mono text-xs dark:bg-gray-900">
-              {issued.token}
+              {invitationLink}
             </code>
             <Button variant="outline" size="sm" icon={Copy} type="button" onClick={copyToken}>
               {copied ? t('users.copied') : t('users.copy')}
