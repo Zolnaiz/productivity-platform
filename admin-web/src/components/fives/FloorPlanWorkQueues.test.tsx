@@ -114,4 +114,12 @@ describe('FloorPlanAuditWalk', () => {
     walk([]);
     expect(screen.getByText('No mapped areas for audit walk.')).toBeTruthy();
   });
+
+  it('prints the last audit as a local day, not the raw server stamp', () => {
+    // 07:30 local: in Ulaanbaatar still the day before in UTC.
+    const stamp = new Date(2026, 11, 11, 7, 30).toISOString();
+    walk([walkItem('a1', 'due', 0, { lastAuditAt: stamp })]);
+
+    expect(screen.getByText('Last audit: 2026-12-11')).toBeTruthy();
+  });
 });

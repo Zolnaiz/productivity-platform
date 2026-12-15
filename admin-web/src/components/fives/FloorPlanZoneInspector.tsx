@@ -394,7 +394,8 @@ const FloorPlanZoneInspector: React.FC<FloorPlanZoneInspectorProps> = ({
             <input
               className={fieldClass}
               type="date"
-              value={selectedZone.lastAuditAt || ''}
+              // The server stamps a moment; a date field shows only YYYY-MM-DD (else blank).
+              value={dayOfStamp(selectedZone.lastAuditAt)}
               onChange={(event) => updateZone(selectedZone.id, { lastAuditAt: event.target.value })}
             />
           </label>

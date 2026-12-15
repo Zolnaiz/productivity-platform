@@ -14,6 +14,7 @@ import Button from '../common/Button';
 import { FiveSZone } from '../../types/fiveS.types';
 import { AuditWalkStatus } from './floorPlanFormats';
 import { stageKeys } from './floorPlanRules';
+import { dayOfStamp } from '../../utils/localDay';
 
 /** Only the first few rows are listed; the CSV export carries all of them. */
 const ROLLOUT_ROWS = 6;
@@ -221,7 +222,7 @@ export const FloorPlanAuditWalk: React.FC<FloorPlanAuditWalkProps> = ({
                   {t(`fiveS.walk.${item.timing.status}`, { days: Math.abs(item.timing.daysUntil) })}
                 </span>
                 <span className="text-gray-500">
-                  {t('fiveS.ui.labelLastAudit')} {item.zone.lastAuditAt || '-'}
+                  {t('fiveS.ui.labelLastAudit')} {dayOfStamp(item.zone.lastAuditAt) || '-'}
                 </span>
                 <span className="text-gray-500">
                   {t('fiveS.ui.colScore')} {item.zone.lastAuditScore === undefined ? '-' : `${item.zone.lastAuditScore}%`}
