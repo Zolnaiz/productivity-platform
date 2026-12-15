@@ -4,9 +4,10 @@ import {
   Bell,
   BarChart3,
   Briefcase,
+  GraduationCap,
+  LifeBuoy,
   Lightbulb,
   Map as MapIcon,
-  MoreHorizontal,
   Settings,
   Sun,
   Users,
@@ -15,16 +16,15 @@ import {
 /**
  * Where everything is.
  *
- * The menu had 27 entries in six groups - four of them dashboards, two of
- * them the same page as another - and an operator saw nearly all of them.
- * Apps people keep open all day hold their main menu to a handful of places
- * and put the rest one step down (Asana, Linear, Tervene). So the menu names
- * sections, and a section's pages are tabs across the top of it: nothing is
- * gone, but each person's menu is only what their job uses.
+ * The menu names sections and a section's pages are tabs across its top, so
+ * the side menu stays short. Each section is one subject - my day, the work,
+ * 5S, ideas, growth and pay, reports - and holds every page of that subject.
  *
- * Within that, a page marked `core` for a person's tier stays where it is;
- * every other page they may open moves to one "Other" section. An employee
- * keeps at most eight pages in sight, a manager twelve; nothing is removed.
+ * There used to be an "Other" section that collected whatever was not
+ * everyday work for a person's tier: goals next to pay bands next to the
+ * feedback form, thirteen tabs that had nothing to do with each other. Pages
+ * now stay in the section their subject belongs to; nothing is hidden behind
+ * a catch-all, and a person sees only the pages their role may open.
  */
 
 /** Whose everyday work a page is: `employee` for staff, `manager` for whoever runs others' work. */
@@ -34,7 +34,6 @@ export interface NavPage {
   path: string;
   labelKey: string;
   roles?: string[];
-  core?: Tier[];
 }
 
 export interface NavSection {
@@ -43,7 +42,7 @@ export interface NavSection {
   icon: LucideIcon;
   pages: NavPage[];
   roles?: string[];
-  /** Administration: shown whole to those who may see it, never folded into "Other". */
+  /** Administration: kept at the end of the menu, after everyday work. */
   whole?: boolean;
 }
 
@@ -57,48 +56,41 @@ const ownerRoles = ['super_admin'];
 
 export const sections: NavSection[] = [
   {
+    // What is mine today: the day's page, my goals, my notes (meeting notes too), my dated things.
     id: 'today',
     labelKey: 'nav.section.today',
     icon: Sun,
     pages: [
-      { path: '/dashboard', labelKey: 'nav.today', core: ['employee', 'manager'] },
+      { path: '/dashboard', labelKey: 'nav.today' },
       { path: '/goals', labelKey: 'nav.goals' },
+      { path: '/calendar', labelKey: 'nav.calendar' },
       { path: '/notes', labelKey: 'nav.notes' },
       { path: '/badges', labelKey: 'nav.badges' },
-      // The organisation as a 2D map and a sheet, with everybody's card (M4, M13).
-      { path: '/organization', labelKey: 'nav.organization' },
-      // Skills: catalogue, what positions need, gaps, who can do what (M4).
-      { path: '/skills', labelKey: 'nav.skills' },
-      // KPIs, the review and 360° feedback (M6).
-      { path: '/performance', labelKey: 'nav.performance' },
-      // The development plan and credits (M8).
-      { path: '/development', labelKey: 'nav.development' },
-      // Pay bands per level and grade: one's own, or all for HR (M9).
-      { path: '/pay', labelKey: 'nav.pay' },
     ],
   },
   {
+    // Running the team: the morning meeting board, progress, going to see.
     id: 'team',
     labelKey: 'nav.section.team',
     icon: Activity,
     roles: managerRoles,
     pages: [
-      { path: '/huddle', labelKey: 'nav.huddle', core: ['manager'] },
-      { path: '/progress', labelKey: 'nav.progressBoard', core: ['manager'] },
-      { path: '/gemba', labelKey: 'nav.gemba', core: ['manager'] },
+      { path: '/huddle', labelKey: 'nav.huddle' },
+      { path: '/progress', labelKey: 'nav.progressBoard' },
+      { path: '/gemba', labelKey: 'nav.gemba' },
     ],
   },
   {
+    // The work itself: tasks, projects and their plan, the month plan, time written up.
     id: 'work',
     labelKey: 'nav.section.work',
     icon: Briefcase,
     pages: [
-      { path: '/tasks', labelKey: 'nav.tasks', core: ['employee', 'manager'] },
-      { path: '/projects', labelKey: 'nav.projects', core: ['manager'] },
-      { path: '/plan', labelKey: 'nav.monthPlan', core: ['manager'] },
-      { path: '/calendar', labelKey: 'nav.calendar' },
-      { path: '/work-logs', labelKey: 'nav.workLogs', core: ['employee', 'manager'] },
-      { path: '/weekly', labelKey: 'nav.weekly', core: ['employee'] },
+      { path: '/tasks', labelKey: 'nav.tasks' },
+      { path: '/projects', labelKey: 'nav.projects' },
+      { path: '/plan', labelKey: 'nav.monthPlan' },
+      { path: '/work-logs', labelKey: 'nav.workLogs' },
+      { path: '/weekly', labelKey: 'nav.weekly' },
     ],
   },
   {
@@ -106,7 +98,7 @@ export const sections: NavSection[] = [
     labelKey: 'nav.section.quality',
     icon: MapIcon,
     pages: [
-      { path: '/fives', labelKey: 'nav.fiveS', core: ['employee', 'manager'] },
+      { path: '/fives', labelKey: 'nav.fiveS' },
       { path: '/audit-insights', labelKey: 'nav.auditInsights' },
       { path: '/audit-templates', labelKey: 'nav.auditTemplates' },
       { path: '/assessments', labelKey: 'nav.assessments' },
@@ -117,14 +109,28 @@ export const sections: NavSection[] = [
     id: 'ideas',
     labelKey: 'nav.section.ideas',
     icon: Lightbulb,
-    pages: [{ path: '/ideas', labelKey: 'nav.section.ideas', core: ['employee', 'manager'] }],
+    pages: [{ path: '/ideas', labelKey: 'nav.section.ideas' }],
+  },
+  {
+    // A person's place and growth: the organisation (M4, M13), skills (M4), KPIs and reviews (M6),
+    // the development plan (M8) and pay bands (M9).
+    id: 'growth',
+    labelKey: 'nav.section.growth',
+    icon: GraduationCap,
+    pages: [
+      { path: '/organization', labelKey: 'nav.organization' },
+      { path: '/skills', labelKey: 'nav.skills' },
+      { path: '/performance', labelKey: 'nav.performance' },
+      { path: '/development', labelKey: 'nav.development' },
+      { path: '/pay', labelKey: 'nav.pay' },
+    ],
   },
   {
     id: 'notifications',
     labelKey: 'nav.notifications',
     icon: Bell,
     pages: [
-      { path: '/notifications', labelKey: 'nav.notifications', core: ['employee', 'manager'] },
+      { path: '/notifications', labelKey: 'nav.notifications' },
       // Requests and decisions (M1); the ones waiting for me also show in the action centre.
       { path: '/requests', labelKey: 'nav.requests' },
     ],
@@ -134,7 +140,7 @@ export const sections: NavSection[] = [
     labelKey: 'nav.section.reports',
     icon: BarChart3,
     pages: [
-      { path: '/reports', labelKey: 'nav.monthlyReport', core: ['employee', 'manager'] },
+      { path: '/reports', labelKey: 'nav.monthlyReport' },
       { path: '/reports/period', labelKey: 'nav.periodReports' },
       { path: '/history', labelKey: 'nav.history' },
       { path: '/analytics', labelKey: 'nav.analytics' },
@@ -143,16 +149,6 @@ export const sections: NavSection[] = [
       // Monitoring and evaluation: pillars, indicators, targets, forecasts; productivity by department (M&E).
       { path: '/monitoring', labelKey: 'nav.monitoring', roles: managerRoles },
       { path: '/expenses', labelKey: 'nav.expenses' },
-    ],
-  },
-  {
-    id: 'support',
-    labelKey: 'nav.section.support',
-    icon: Lightbulb,
-    pages: [
-      { path: '/help', labelKey: 'nav.help' },
-      { path: '/feedback', labelKey: 'nav.feedback' },
-      { path: '/usability', labelKey: 'nav.usability' },
     ],
   },
   {
@@ -180,6 +176,18 @@ export const sections: NavSection[] = [
       { path: '/audit', labelKey: 'nav.auditLog', roles: ownerRoles },
     ],
   },
+  {
+    // Help, the feedback form and the usability survey: last, for everyone.
+    id: 'support',
+    labelKey: 'nav.section.support',
+    icon: LifeBuoy,
+    whole: true,
+    pages: [
+      { path: '/help', labelKey: 'nav.help' },
+      { path: '/feedback', labelKey: 'nav.feedback' },
+      { path: '/usability', labelKey: 'nav.usability' },
+    ],
+  },
 ];
 
 const allowed = (roles: string[] | undefined, userRoles: readonly string[]) =>
@@ -188,41 +196,17 @@ const allowed = (roles: string[] | undefined, userRoles: readonly string[]) =>
 /** The tier whose everyday pages this person keeps in sight. */
 export const tierOf = (userRoles: readonly string[]): Tier => (runsOthersWork(userRoles) ? 'manager' : 'employee');
 
-/**
- * The sections this person has, each holding only the pages they may open.
- *
- * Pages that are not everyday work for their tier are gathered, in menu
- * order, into one "Other" section placed before administration.
- */
-export const visibleSections = (userRoles: readonly string[]): NavSection[] => {
-  const tier = tierOf(userRoles);
-  const everyday: NavSection[] = [];
-  const administration: NavSection[] = [];
-  const other: NavPage[] = [];
+/** The sections this person has, each holding only the pages they may open; empty ones are left out. */
+export const visibleSections = (userRoles: readonly string[]): NavSection[] =>
+  sections
+    .filter((section) => allowed(section.roles, userRoles))
+    .map((section) => ({ ...section, pages: section.pages.filter((page) => allowed(page.roles, userRoles)) }))
+    .filter((section) => section.pages.length > 0);
 
-  for (const section of sections) {
-    if (!allowed(section.roles, userRoles)) continue;
-    const pages = section.pages.filter((page) => allowed(page.roles, userRoles));
-    if (section.whole) {
-      if (pages.length) administration.push({ ...section, pages });
-      continue;
-    }
-    const kept = pages.filter((page) => page.core?.includes(tier));
-    other.push(...pages.filter((page) => !page.core?.includes(tier)));
-    if (kept.length) everyday.push({ ...section, pages: kept });
-  }
-
-  const more: NavSection[] = other.length
-    ? [{ id: 'more', labelKey: 'nav.section.more', icon: MoreHorizontal, pages: other }]
-    : [];
-
-  return [...everyday, ...more, ...administration];
-};
-
-/** How many pages a person sees outside "Other" and administration — the number kept small. */
+/** How many pages a person sees outside administration and help. */
 export const everydayPageCount = (userRoles: readonly string[]) =>
   visibleSections(userRoles)
-    .filter((section) => section.id !== 'more' && !section.whole)
+    .filter((section) => !section.whole)
     .reduce((count, section) => count + section.pages.length, 0);
 
 const matches = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`);
