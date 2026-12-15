@@ -21,6 +21,29 @@ extension ApiPeople on ApiService {
         data: {'note': note});
   }
 
+  /// Asks for a skill level on my own profile; my department's manager decides (backend approvals.ts `skill`).
+  Future<Map<String, dynamic>> askSkill({required String name, required int level, String? reason}) async {
+    final response = await _dio.post('/requests', data: {
+      'type': 'skill',
+      'name': name,
+      'level': level,
+      if (reason != null && reason.isNotEmpty) 'reason': reason,
+    });
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
+  /// Takes back a request of mine that nobody has decided yet.
+  Future<void> cancelRequest(String id) async {
+    await _dio.post('/requests/$id/cancel');
+  }
+
+  /// A project's plan: its phases, the steps I may see (a worker only their own) and the progress
+  /// (backend project-plan.service.ts `plan`): `{project, today, phases, steps, progress}`.
+  Future<Map<String, dynamic>> getProjectPlan(String projectId) async {
+    final response = await _dio.get('/projects/$projectId/plan');
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
   /// The organisation as branches → departments → teams → people, with every member's card as the viewer may
   /// see it (backend operations/org.service.ts `map`): `{today, showAge, tree, cards}`.
   Future<Map<String, dynamic>> getOrgMap() async {
