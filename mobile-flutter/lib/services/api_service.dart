@@ -174,11 +174,18 @@ class ApiService {
   /// there when it changed. Only while the server in use is the built-in one
   /// or one the directory gave before: an address a person picked stays.
   ///
-  /// Same server, new address: the session is kept. Any failure (no network,
-  /// no directory, an address that does not answer /health) leaves things as
-  /// they are, so this can never make the app worse than without it.
-  Future<void> followServerDirectory({Duration timeout = const Duration(seconds: 6)}) async {
-    if (_directoryUrl.isEmpty) return;
+  /// The directory is a web page anyone in its path could tamper with, so an
+  /// address from it must be HTTPS (an http:// one is ignored; addresses set
+  /// in the build or typed by a person may still be http for development),
+  /// and a move to another host drops the session: tokens never go to a host
+  /// they were not issued by. Any failure (no network, no directory, an
+  /// address that does not answer /health) leaves things as they are, so this
+  /// can never make the app worse than without it. [directoryUrl] is for tests.
+  Future<void> followServerDirectory({
+    Duration timeout = const Duration(seconds: 6),
+    String directoryUrl = _directoryUrl,
+  }) async {
+    if (directoryUrl.isEmpty) return;
     final picked = _prefs.getString(_serverKey);
     final fromDirectory = _prefs.getString(_directoryServerKey);
     if (picked != null && picked != fromDirectory) return;
@@ -190,16 +197,20 @@ class ApiService {
     ))
       ..httpClientAdapter = _dio.httpClientAdapter;
     try {
-      final answer = (await bare.get<String>(_directoryUrl)).data?.trim() ?? '';
+      final answer = (await bare.get<String>(directoryUrl)).data?.trim() ?? '';
       final address = normalizeServerAddress(answer);
       if (address == null || address == _dio.options.baseUrl) return;
+      if (Uri.parse(address).scheme != 'https') return;
 
       final health = (await bare.get<String>('$address/health')).data ?? '';
       if (!health.contains('"ok"')) return;
 
+      final hostChanged =
+          Uri.parse(address).host != Uri.parse(_dio.options.baseUrl).host;
       _dio.options.baseUrl = address;
       await _prefs.setString(_serverKey, address);
       await _prefs.setString(_directoryServerKey, address);
+      if (hostChanged) await _clearAuth();
     } catch (_) {
       // Directory unreachable or garbled: keep the current server.
     }
