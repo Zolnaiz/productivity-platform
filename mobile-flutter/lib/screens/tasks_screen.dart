@@ -17,6 +17,8 @@ import 'notes_screen.dart';
 import 'org_screen.dart';
 import 'profile_screen.dart';
 import 'monitoring_screen.dart';
+import 'new_task_sheet.dart';
+import '../providers/theme_provider.dart';
 import 'team_workload_screen.dart';
 
 class TasksScreen extends StatefulWidget {
@@ -46,6 +48,15 @@ class _TasksScreenState extends State<TasksScreen> {
       appBar: AppBar(title: Text(strings.text('tasks')), actions: [
         AccountMenu(api: context.read<TaskProvider>().api),
       ]),
+      // A new task - with its deadline and, for a planner, whose it is.
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('new-task'),
+        onPressed: () async {
+          if (await showNewTaskSheet(context, api: context.read<TaskProvider>().api)) await _load();
+        },
+        icon: const Icon(Icons.add),
+        label: Text(strings.text('newTask.title')),
+      ),
       body: Consumer<TaskProvider>(builder: (context, provider, _) {
         if (provider.loading && provider.tasks.isEmpty)
           return const Center(child: CircularProgressIndicator());
@@ -233,7 +244,9 @@ class AccountMenu extends StatelessWidget {
       tooltip: strings.text('account'),
       icon: const Icon(Icons.account_circle_outlined),
       onSelected: (choice) {
-        if (choice == 'logout') {
+        if (choice == 'theme') {
+          _pickTheme(context);
+        } else if (choice == 'logout') {
           context.read<AuthProvider>().logout();
         } else if (choice == 'profile') {
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(api: api)));
@@ -255,11 +268,38 @@ class AccountMenu extends StatelessWidget {
         // Monitoring and evaluation: the same roles hold reports:close on the server.
         if (plannerRoles.contains(role))
           PopupMenuItem(value: 'monitoring', child: Text(strings.text('me.title'))),
+        PopupMenuItem(value: 'theme', child: Text(strings.text('theme.title'))),
         PopupMenuItem(value: 'logout', child: Text(strings.text('logout'))),
         PopupMenuItem(value: 'delete', child: Text(strings.text('deleteAccount'))),
       ],
     );
   }
+}
+
+/// Light, dark, or as the phone is set: kept on the phone (ThemeProvider).
+Future<void> _pickTheme(BuildContext context) async {
+  final strings = PhaseOneStrings(Localizations.localeOf(context));
+  final themes = context.read<ThemeProvider>();
+  final picked = await showDialog<ThemeMode>(
+    context: context,
+    builder: (dialog) => SimpleDialog(
+      title: Text(strings.text('theme.title')),
+      children: [
+        for (final (mode, label, icon) in [
+          (ThemeMode.light, 'theme.light', Icons.light_mode_outlined),
+          (ThemeMode.dark, 'theme.dark', Icons.dark_mode_outlined),
+          (ThemeMode.system, 'theme.system', Icons.phone_android),
+        ])
+          ListTile(
+            leading: Icon(icon),
+            title: Text(strings.text(label)),
+            trailing: themes.themeMode == mode ? const Icon(Icons.check) : null,
+            onTap: () => Navigator.pop(dialog, mode),
+          ),
+      ],
+    ),
+  );
+  if (picked != null) themes.setThemeMode(picked);
 }
 
 Future<void> _requestDeletion(BuildContext context, ApiService api) async {

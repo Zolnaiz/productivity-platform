@@ -2,37 +2,35 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { currentPage, everydayPageCount, sections, visibleSections } from './navigation';
+import { currentPage, sections, visibleSections } from './navigation';
 
 describe('the menu', () => {
-  it('keeps eight everyday pages for staff and twelve for a manager; the rest is under Other', () => {
-    expect(everydayPageCount(['user'])).toBeLessThanOrEqual(8);
-    expect(everydayPageCount(['manager'])).toBeLessThanOrEqual(12);
-    expect(everydayPageCount(['user'])).toBe(8);
-    expect(everydayPageCount(['manager'])).toBe(12);
-
+  it('groups pages by subject, with no catch-all section', () => {
     expect(visibleSections(['user']).map((section) => section.id)).toEqual([
       'today',
       'work',
       'quality',
       'ideas',
+      'growth',
       'notifications',
       'reports',
-      'more',
+      'support',
     ]);
-    // An administrator keeps a manager's everyday pages, plus the administration sections.
+    // An administrator also gets the team pages and administration, help still last.
     expect(visibleSections(['admin']).map((section) => section.id)).toEqual([
       'today',
       'team',
       'work',
       'quality',
       'ideas',
+      'growth',
       'notifications',
       'reports',
-      'more',
       'people',
       'settings',
+      'support',
     ]);
+    expect(visibleSections(['admin']).some((section) => section.id === 'more')).toBe(false);
   });
 
   it('moves pages, never drops them: everything a role could open is still reachable', () => {
@@ -46,18 +44,18 @@ describe('the menu', () => {
     }
   });
 
-  it('puts help and feedback, goals and notes under Other for staff', () => {
-    const other = visibleSections(['user']).find((section) => section.id === 'more')?.pages.map((page) => page.path);
-    expect(other).toEqual(expect.arrayContaining(['/help', '/feedback', '/goals', '/notes', '/projects']));
-    expect(other).not.toContain('/tasks');
+  it('keeps each page with its subject: goals and notes in my day, pay with growth, help with support', () => {
+    const pathsOf = (id: string) =>
+      visibleSections(['user']).find((section) => section.id === id)?.pages.map((page) => page.path);
+    expect(pathsOf('today')).toEqual(expect.arrayContaining(['/dashboard', '/goals', '/notes', '/calendar']));
+    expect(pathsOf('growth')).toEqual(expect.arrayContaining(['/organization', '/skills', '/pay']));
+    expect(pathsOf('support')).toEqual(['/help', '/feedback', '/usability']);
   });
 
-  it('gives a manager the team pages and the month plan in sight, the weekly check-in under Other', () => {
-    const everyday = visibleSections(['manager'])
-      .filter((section) => section.id !== 'more')
-      .flatMap((section) => section.pages.map((page) => page.path));
-    expect(everyday).toEqual(expect.arrayContaining(['/huddle', '/gemba', '/progress', '/plan', '/projects']));
-    expect(everyday).not.toContain('/weekly');
+  it('gives a manager the team pages; staff do not see them', () => {
+    const paths = (roles: string[]) => visibleSections(roles).flatMap((section) => section.pages.map((page) => page.path));
+    expect(paths(['manager'])).toEqual(expect.arrayContaining(['/huddle', '/gemba', '/progress', '/plan', '/projects']));
+    expect(paths(['user'])).not.toContain('/huddle');
   });
 
   it('keeps the owner-only audit log from an admin who is not the owner', () => {

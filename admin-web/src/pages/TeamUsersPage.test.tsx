@@ -61,7 +61,7 @@ describe('TeamUsersPage', () => {
     expect(screen.getByText('bat@example.com')).toBeTruthy();
   });
 
-  it('invites rather than creating, and shows the token once', async () => {
+  it('invites rather than creating, and shows the link once', async () => {
     people.invite.mockResolvedValue({
       invitation: { id: 'i1', email: 'new@example.com', role: 'user', expiresAt: '2026-10-01', createdAt: '2026-09-14' },
       token: 'the-only-copy',
@@ -75,7 +75,9 @@ describe('TeamUsersPage', () => {
     // `user` is the default: an ordinary employee, and a role an organization
     // admin may grant.
     await waitFor(() => expect(people.invite).toHaveBeenCalledWith('new@example.com', 'user'));
-    expect(await screen.findByText('the-only-copy')).toBeTruthy();
+    expect(
+      await screen.findByText(`${window.location.origin}/accept-invitation?token=the-only-copy`),
+    ).toBeTruthy();
   });
 
   // With no mail on the server, the reset link the email would carry is

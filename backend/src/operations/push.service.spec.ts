@@ -56,10 +56,12 @@ const me = { id: 'u1', organizationId: 'o1' };
 const reply = (status: number, body: unknown) =>
   ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body) }) as Response;
 
-// Each test awaits a dozen fake round trips; a busy parallel run once took longer than jest's 5 s default.
+// The slow part is generating an RSA key (configured()); a busy parallel run once took longer than jest's 5 s default.
 jest.setTimeout(30000);
 
 describe('PushService', () => {
+  afterEach(() => jest.useRealTimers());
+
   it('is off without Firebase settings: devices are still kept, nothing is sent', async () => {
     const table = memoryDevices();
     const service = new PushService(table.repo as never, unconfigured);
@@ -71,14 +73,24 @@ describe('PushService', () => {
   });
 
   it('moves a known token to whoever signs in on that phone, keeps at most ten, and forgets only one’s own', async () => {
+    // register() stamps lastSeenAt with the wall clock. On the real clock, which devices count as "seen longest ago"
+    // hung on how many milliseconds a busy run happened to tick between calls (ties drop the wrong ones), so the
+    // clock is held and moved a second before each registration, as on real phones.
+    jest.useFakeTimers({ now: new Date('2026-12-01T09:00:00Z') });
     const table = memoryDevices();
     const service = new PushService(table.repo as never, unconfigured);
-    await service.register({ token: TOKEN(1) }, { id: 'someone-else', organizationId: 'o1' });
-    await service.register({ token: TOKEN(1) }, me);
+    const register = (token: string, user: { id: string; organizationId: string }) => {
+      jest.setSystemTime(Date.now() + 1000);
+      return service.register({ token }, user);
+    };
+    await register(TOKEN(1), { id: 'someone-else', organizationId: 'o1' });
+    await register(TOKEN(1), me);
     expect(table.rows()).toHaveLength(1);
     expect(table.rows()[0].userId).toBe('u1');
-    for (let i = 2; i <= MAX_DEVICES + 2; i += 1) await service.register({ token: TOKEN(i) }, me);
+    for (let i = 2; i <= MAX_DEVICES + 2; i += 1) await register(TOKEN(i), me);
     expect(table.rows().filter((row) => row.userId === 'u1')).toHaveLength(MAX_DEVICES);
+    // The two seen longest ago are the ones dropped: TOKEN(1) and TOKEN(2).
+    expect(table.rows().map((row) => row.token)).toEqual(Array.from({ length: MAX_DEVICES }, (_, i) => TOKEN(i + 3)));
     await expect(service.register({ token: 'bad' }, me)).rejects.toBeTruthy();
     expect(await service.forget({ token: TOKEN(5) }, { id: 'intruder' })).toEqual({ forgotten: false });
     expect(await service.forget({ token: TOKEN(5) }, me)).toEqual({ forgotten: true });

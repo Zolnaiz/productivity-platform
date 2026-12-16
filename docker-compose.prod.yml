@@ -61,6 +61,8 @@ services:
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
       JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
       CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS in .env.production}
+      # "false" once the server is open to the internet: new organizations only by invitation.
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
       ENABLE_SWAGGER: "false"
       ENABLE_METRICS: ${ENABLE_METRICS:-false}
       ALLOW_PUBLIC_OPERATIONS: "false"

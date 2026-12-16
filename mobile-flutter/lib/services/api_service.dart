@@ -113,6 +113,17 @@ class ApiService {
           ? const String.fromEnvironment('API_BASE_URL')
           : dotenv.get('API_BASE_URL', fallback: 'http://10.0.2.2:3000/api');
 
+  /// A fixed page that answers, as plain text, the API address the server has
+  /// today: `--dart-define=SERVER_DIRECTORY_URL`, e.g. the organization's own
+  /// site (https://mpo.mn/e-buteemj/?api). A quick tunnel gets a new address
+  /// every time it restarts; with a directory, the app follows it by itself
+  /// instead of everyone typing the new address in under Server > Change.
+  static const _directoryUrl = String.fromEnvironment('SERVER_DIRECTORY_URL');
+
+  /// The last address the directory gave, so the app knows the server in use
+  /// came from it (and may follow it again) rather than from a person.
+  static const _directoryServerKey = 'server_url_from_directory';
+
   /// The API every request goes to now, for the sign-in screen to show.
   String get serverAddress => _dio.options.baseUrl;
 
@@ -153,8 +164,45 @@ class ApiService {
     _dio.options.baseUrl = address;
     _prefs = await SharedPreferences.getInstance();
     await _prefs.setString(_serverKey, address);
+    // Picked by a person: the directory no longer moves this app.
+    await _prefs.remove(_directoryServerKey);
     await _clearAuth();
     return address;
+  }
+
+  /// Asks the directory ([_directoryUrl]) for today's API address and moves
+  /// there when it changed. Only while the server in use is the built-in one
+  /// or one the directory gave before: an address a person picked stays.
+  ///
+  /// Same server, new address: the session is kept. Any failure (no network,
+  /// no directory, an address that does not answer /health) leaves things as
+  /// they are, so this can never make the app worse than without it.
+  Future<void> followServerDirectory({Duration timeout = const Duration(seconds: 6)}) async {
+    if (_directoryUrl.isEmpty) return;
+    final picked = _prefs.getString(_serverKey);
+    final fromDirectory = _prefs.getString(_directoryServerKey);
+    if (picked != null && picked != fromDirectory) return;
+
+    final bare = Dio(BaseOptions(
+      connectTimeout: timeout,
+      receiveTimeout: timeout,
+      responseType: ResponseType.plain,
+    ))
+      ..httpClientAdapter = _dio.httpClientAdapter;
+    try {
+      final answer = (await bare.get<String>(_directoryUrl)).data?.trim() ?? '';
+      final address = normalizeServerAddress(answer);
+      if (address == null || address == _dio.options.baseUrl) return;
+
+      final health = (await bare.get<String>('$address/health')).data ?? '';
+      if (!health.contains('"ok"')) return;
+
+      _dio.options.baseUrl = address;
+      await _prefs.setString(_serverKey, address);
+      await _prefs.setString(_directoryServerKey, address);
+    } catch (_) {
+      // Directory unreachable or garbled: keep the current server.
+    }
   }
 
   bool get isDebug => kDebugMode;
@@ -187,6 +235,9 @@ class ApiService {
     // A server picked on the sign-in screen wins over the built-in one.
     final chosenServer = _prefs.getString(_serverKey);
     if (chosenServer != null) _dio.options.baseUrl = chosenServer;
+
+    // A tunnel that restarted has a new address; the directory knows it.
+    if (client == null) await followServerDirectory();
 
     // Add request interceptor
     _dio.interceptors.add(InterceptorsWrapper(
@@ -407,6 +458,14 @@ class ApiService {
       if (isDebug) debugPrint('❌ Login failed: $e');
       rethrow;
     }
+  }
+
+  /// Creates a task (backend operations.controller.ts POST /tasks): `{title, dueDate?, assigneeId?, description?}`.
+  /// Who may give work to whom is the server's to decide; a refusal comes back as a DioException.
+  Future<Map<String, dynamic>> createTask(Map<String, dynamic> task) async {
+    final response = await _dio.post('/tasks', data: task);
+    final data = response.data;
+    return data is Map ? data.cast<String, dynamic>() : <String, dynamic>{};
   }
 
   Future<List<Map<String, dynamic>>> getTasks() async {

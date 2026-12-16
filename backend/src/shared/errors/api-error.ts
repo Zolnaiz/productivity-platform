@@ -35,6 +35,8 @@ export const ErrorCode = {
   InvitationInvalid: 'INVITATION_INVALID',
   InvitationExpired: 'INVITATION_EXPIRED',
   InvitationUsed: 'INVITATION_USED',
+  /** Self-registration is switched off (ALLOW_REGISTRATION=false): join by invitation. */
+  RegistrationClosed: 'REGISTRATION_CLOSED',
   PasswordResetInvalid: 'PASSWORD_RESET_INVALID',
   AuthCurrentPasswordWrong: 'AUTH_CURRENT_PASSWORD_WRONG',
   ResourceNotFound: 'RESOURCE_NOT_FOUND',
@@ -134,6 +136,10 @@ const definitions: Record<ErrorCode, ErrorDefinition> = {
   [ErrorCode.InvitationUsed]: {
     exception: ConflictException,
     message: 'This invitation has already been used',
+  },
+  [ErrorCode.RegistrationClosed]: {
+    exception: ForbiddenException,
+    message: 'Registration is closed. Ask your administrator for an invitation',
   },
   // One code for a wrong, expired and already-used token: telling them apart
   // would tell an attacker which guesses were once real.

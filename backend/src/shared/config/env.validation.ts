@@ -123,6 +123,8 @@ export const envValidationSchema = Joi.object({
         .invalid(...weakSecrets),
     }),
   JWT_REFRESH_EXPIRES_IN: Joi.string().default('7d'),
+  // false: POST /auth/register is refused and people join by invitation only.
+  ALLOW_REGISTRATION: Joi.boolean().truthy('true').falsy('false').default(true),
   ENABLE_SWAGGER: Joi.boolean().truthy('true').falsy('false').default(false),
   ENABLE_METRICS: Joi.boolean().truthy('true').falsy('false').default(false),
   // Where the operator hears that something broke (shared/alerts): a chat webhook (Telegram sendMessage, Slack,
