@@ -159,6 +159,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const response = await authService.login(credentials);
 
+      // A real account replaces whatever this tab held before, the demo
+      // workspace included: its flag is otherwise only dropped on sign-out,
+      // and would keep the real person in demo data.
+      clearSession();
       // In memory only; the refresh token is in the HttpOnly cookie the
       // server just set. Copies an earlier version left in storage go, and
       // so does anything remembered for a previous sign-in.
@@ -260,7 +264,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Хэрэглэгчийн мэдээлэл шинэчлэх
   const refreshUser = useCallback(async () => {
     try {
-      const userData = await authService.getMe();
+      // /auth/me carries no permissions; fetched alongside as sign-in and
+      // restore do, or a profile save would empty them and hide pages.
+      const userData = { ...(await authService.getMe()), permissions: await fetchPermissions() };
       setUser(userData);
       localStorage.setItem('user', JSON.stringify(userData));
     } catch (error) {

@@ -28,11 +28,13 @@ vi.mock('../services/api', async () => ({
 const person = { id: 'u1', email: 'op@example.com', name: 'Operator', roles: ['user'] };
 
 const AuthProbe = () => {
-  const { isAuthenticated, isLoading, login } = useAuth();
+  const { isAuthenticated, isLoading, login, refreshUser, user } = useAuth();
   return (
     <div>
       <p>{isLoading ? 'loading' : isAuthenticated ? 'signed-in' : 'signed-out'}</p>
+      <p>permissions: {user?.permissions?.join(',') ?? ''}</p>
       <button onClick={() => login({ email: person.email, password: 'secret' })}>sign in</button>
+      <button onClick={() => refreshUser()}>refresh</button>
     </div>
   );
 };
@@ -129,5 +131,34 @@ describe('AuthContext: where a session comes from', () => {
     expect(localStorage.getItem('token')).toBeNull();
     expect(localStorage.getItem('refreshToken')).toBeNull();
     expect(localStorage.getItem('user')).toBeNull();
+  });
+
+  it('leaves the demo workspace behind when somebody really signs in', async () => {
+    vi.mocked(authService.login).mockResolvedValue({ token: 'issued', refreshToken: '', user: person } as never);
+    renderAuth();
+    await waitFor(() => expect(screen.getByText('signed-out')).toBeTruthy());
+    // Set after the page load, as opening the demo from this page would.
+    localStorage.setItem('demoSession', 'true');
+
+    fireEvent.click(screen.getByText('sign in'));
+
+    await waitFor(() => expect(screen.getByText('signed-in')).toBeTruthy());
+    expect(localStorage.getItem('demoSession')).toBeNull();
+  });
+
+  it('keeps the permissions when the profile is reloaded, since /auth/me does not carry them', async () => {
+    vi.mocked(authService.login).mockResolvedValue({ token: 'issued', refreshToken: '', user: person } as never);
+    vi.mocked(authService.getMe).mockResolvedValue({ ...person, name: 'Renamed' } as never);
+    renderAuth();
+    await waitFor(() => expect(screen.getByText('signed-out')).toBeTruthy());
+    fireEvent.click(screen.getByText('sign in'));
+    await waitFor(() => expect(screen.getByText('permissions: tasks:read')).toBeTruthy());
+
+    fireEvent.click(screen.getByText('refresh'));
+
+    await waitFor(() => expect(authService.getMe).toHaveBeenCalled());
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('user')!).name).toBe('Renamed'));
+    expect(screen.getByText('permissions: tasks:read')).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem('user')!).permissions).toEqual(['tasks:read']);
   });
 });

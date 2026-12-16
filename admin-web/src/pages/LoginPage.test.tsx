@@ -1,7 +1,7 @@
 /** Unit test for LoginPage.tsx: LoginPage. */
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LoginPage from './LoginPage';
 
@@ -22,12 +22,19 @@ vi.mock('../services/api', () => ({
   isDemoEnabled: () => apiMocks.demoEnabled,
 }));
 
-const renderLogin = () =>
+// Shows where the sign-in sent the person, query included.
+const TasksProbe = () => {
+  const location = useLocation();
+  return <div>Tasks page {location.search}</div>;
+};
+
+const renderLogin = (from?: { pathname: string; search?: string; hash?: string }) =>
   render(
-    <MemoryRouter initialEntries={['/login']}>
+    <MemoryRouter initialEntries={[{ pathname: '/login', state: from ? { from } : undefined }]}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/dashboard" element={<div>Dashboard page</div>} />
+        <Route path="/tasks" element={<TasksProbe />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -79,5 +86,23 @@ describe('LoginPage', () => {
     fireEvent.submit(form);
 
     expect(authMocks.login).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns to the page that asked for a sign-in', async () => {
+    authMocks.login.mockResolvedValue(undefined);
+    renderLogin({ pathname: '/tasks', search: '?status=open' });
+
+    fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
+
+    expect(await screen.findByText('Tasks page ?status=open')).toBeTruthy();
+  });
+
+  it('goes to the dashboard when nothing asked for the sign-in', async () => {
+    authMocks.login.mockResolvedValue(undefined);
+    renderLogin();
+
+    fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
+
+    expect(await screen.findByText('Dashboard page')).toBeTruthy();
   });
 });
