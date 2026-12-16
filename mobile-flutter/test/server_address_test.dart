@@ -131,6 +131,46 @@ void main() {
     });
   });
 
+  group('ApiService.followServerDirectory', () {
+    const directory = 'https://directory.example.org/?api';
+
+    /// A directory that names [address], and an API answering /health at
+    /// both `localhost` and wherever the directory points.
+    Reply directoryNaming(String address) => (request) {
+          if (request.uri.toString() == directory) {
+            return ResponseBody.fromString(address, 200);
+          }
+          if (request.uri.path == '/api/health') {
+            return jsonReply(envelope({'status': 'ok'}));
+          }
+          return jsonReply(envelope([]));
+        };
+
+    test('refuses an address from the directory that is not HTTPS', () async {
+      final (api, _, tokens) =
+          await makeApi(directoryNaming('http://attacker.example.net'));
+      tokens.values['access_token'] = 'session';
+
+      await api.followServerDirectory(directoryUrl: directory);
+
+      expect(api.serverAddress, 'http://localhost/api');
+      expect(tokens.values['access_token'], 'session');
+    });
+
+    test('moves to a new HTTPS host without the old host’s session',
+        () async {
+      final (api, _, tokens) =
+          await makeApi(directoryNaming('https://new-tunnel.example.net'));
+      tokens.values['access_token'] = 'old';
+      tokens.values['refresh_token'] = 'old';
+
+      await api.followServerDirectory(directoryUrl: directory);
+
+      expect(api.serverAddress, 'https://new-tunnel.example.net/api');
+      expect(tokens.values, isEmpty);
+    });
+  });
+
   group('the sign-in screen', () {
     // Switching runs a request, then shared preferences, then token storage,
     // each awaited in turn; real time is let through a few times so the whole
