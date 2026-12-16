@@ -49,6 +49,8 @@ export class AuthController {
     return flag !== false && flag !== 'false';
   }
 
+  // Per client, like forgot/reset-password: limits sign-up floods.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Public()
   @Post('register')
   async register(@Body() registerDto: RegisterDto, @Request() req, @Res({ passthrough: true }) res) {
@@ -56,6 +58,8 @@ export class AuthController {
     return deliverSession(req, res, await this.authService.register(registerDto), this.secureCookies);
   }
 
+  // Per client: slows password guessing to ten tries a minute.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)

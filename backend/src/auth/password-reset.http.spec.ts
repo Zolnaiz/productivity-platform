@@ -243,6 +243,21 @@ describe('password reset over HTTP', () => {
     expect(statuses.slice(5)).toEqual([429, 429]);
   }, 20_000);
 
+  // Password guessing and sign-up floods: ten tries a minute per client, then
+  // 429. Wrong credentials and invalid bodies count too, since the guard runs
+  // before the handler and the validation pipe.
+  it.each([
+    ['login', { email: 'bat@example.com', password: 'wrong-password' }],
+    ['register', {}],
+  ])('rate-limits %s per client after ten requests a minute', async (route, body) => {
+    const statuses = [];
+    for (let i = 0; i < 11; i += 1) {
+      statuses.push((await request(app.getHttpServer()).post(`/api/auth/${route}`).send(body)).status);
+    }
+    expect(statuses.slice(0, 10)).not.toContain(429);
+    expect(statuses[10]).toBe(429);
+  }, 20_000);
+
   it('sends the Mongolian template by default and the English one for an English user', () => {
     const mn = passwordResetMail('mn', 'TOKEN', 'https://app.test/');
     expect(mn).toMatchInlineSnapshot(`
