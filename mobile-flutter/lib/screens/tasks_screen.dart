@@ -110,6 +110,16 @@ class _TaskCard extends StatelessWidget {
     }
   }
 
+  /// Opens the task in the edit sheet; what the server saved replaces the card.
+  Future<void> _edit(BuildContext context) async {
+    final tasks = context.read<TaskProvider>();
+    final saved = await showEditTaskSheet(context,
+        api: tasks.api,
+        task: task,
+        shownTitle: strings.taskTitle(title: task.title, key: task.titleKey, params: task.titleParams));
+    if (saved != null) tasks.replaceTask(saved);
+  }
+
   @override
   Widget build(BuildContext context) => Card(
         margin: const EdgeInsets.only(bottom: 12),
@@ -137,6 +147,13 @@ class _TaskCard extends StatelessWidget {
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             decoration: task.status == 'done' ? TextDecoration.lineThrough : null)),
                   ),
+                ),
+                // Changing the title, the deadline or (for a planner) the person: the same sheet as a new task.
+                IconButton(
+                  key: Key('edit-${task.id}'),
+                  tooltip: strings.text('editTask.edit'),
+                  onPressed: () => _edit(context),
+                  icon: const Icon(Icons.edit_outlined),
                 ),
               ]),
               if (task.dueDate != null)

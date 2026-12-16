@@ -78,6 +78,17 @@ class TaskProvider extends ChangeNotifier {
     }
   }
 
+  /// A task changed from its card (new_task_sheet showEditTaskSheet), as the server saved it. Given to somebody
+  /// else, it leaves this list, which holds the person's own work only.
+  void replaceTask(Map<String, dynamic> saved) {
+    final task = Task.fromJson(saved);
+    tasks = [
+      for (final item in tasks)
+        if (item.id != task.id) item else if (task.assigneeId == _assigneeId) task
+    ];
+    notifyListeners();
+  }
+
   Future<void> changeStatus(Task task, String status) async {
     final before = tasks;
     tasks = [
