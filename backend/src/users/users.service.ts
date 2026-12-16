@@ -22,7 +22,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { UserRole, PaginationParams } from '../shared/constants';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { canAssignRole, permissionsFor } from '../shared/roles';
-import { createInvitationToken, hashInvitationToken } from '../auth/invitation-token';
+import { createInvitationToken, hashInvitationToken, normalizeEmail } from '../auth/invitation-token';
 import { PASSWORD_RESET_TTL_MS } from '../auth/password-reset-mail';
 
 @Injectable()
@@ -41,7 +41,7 @@ export class UsersService {
   async create(createUserDto: CreateUserDto, organizationId?: string) {
     // Check if user already exists
     const existingUser = await this.usersRepository.findOne({
-      where: { email: createUserDto.email },
+      where: { email: normalizeEmail(createUserDto.email) },
     });
 
     if (existingUser) {
@@ -157,9 +157,11 @@ export class UsersService {
     return user;
   }
 
+  // Stored emails are lowercased (User.normalizeEmail), so the lookup is too:
+  // otherwise "Bat@x.mn" cannot sign in and registering it hits the unique index.
   async findByEmail(email: string) {
     return this.usersRepository.findOne({
-      where: { email },
+      where: { email: normalizeEmail(email) },
       relations: ['organization'],
     });
   }
@@ -219,6 +221,7 @@ export class UsersService {
 
   async update(id: string, updateUserDto: UpdateUserDto, currentUser: any) {
     const user = await this.findOne(id, currentUser);
+    this.assertOutranks(user, currentUser);
 
     return this.applyEdit(user, updateUserDto, currentUser?.id);
   }
@@ -292,6 +295,7 @@ export class UsersService {
     if (user.id === currentUser.id) {
       throw new BadRequestException('Cannot delete your own account');
     }
+    this.assertOutranks(user, currentUser);
 
     // Soft delete
     user.isActive = false;
@@ -320,6 +324,7 @@ export class UsersService {
     }
 
     this.checkUserAccess(user, currentUser);
+    this.assertOutranks(user, currentUser);
 
     user.isActive = true;
     user.deletedAt = null;
@@ -333,6 +338,7 @@ export class UsersService {
     if (user.id === currentUser.id) {
       throw new BadRequestException('Cannot deactivate your own account');
     }
+    this.assertOutranks(user, currentUser);
 
     user.isActive = false;
     return this.usersRepository.save(user);
@@ -445,6 +451,18 @@ export class UsersService {
     }
 
     return user;
+  }
+
+  /**
+   * Acting on somebody else's account (edit, remove, deactivate, activate)
+   * needs the same rank as giving them their role: an admin who could change
+   * the organization_admin's email could take the account over through
+   * forgot-password. One's own record is always reachable.
+   */
+  private assertOutranks(user: User, currentUser: any) {
+    if (user.id !== currentUser?.id && !canAssignRole(currentUser?.role, user.role)) {
+      throw apiError(ErrorCode.AccessDenied);
+    }
   }
 
   private checkUserAccess(user: User, currentUser: any) {

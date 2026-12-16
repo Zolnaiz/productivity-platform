@@ -1,5 +1,5 @@
 /** Unit test for users.service.ts: UsersService. */
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { UsersService } from './users.service';
 import { UserRole } from '../shared/constants';
@@ -353,6 +353,54 @@ describe('UsersService', () => {
       expect(query.andWhere).toHaveBeenCalledWith('user.organizationId = :organizationId', {
         organizationId: 'org-1',
       });
+    });
+  });
+
+  describe('looking an email up', () => {
+    // Stored emails are lowercased (User.normalizeEmail), so a lookup must be too.
+    it('finds the account whatever the casing typed', async () => {
+      repository.findOne.mockResolvedValue({ ...user });
+
+      await service.findByEmail('  User@Example.COM ');
+
+      expect(repository.findOne).toHaveBeenCalledWith(expect.objectContaining({ where: { email: 'user@example.com' } }));
+    });
+
+    it('treats a differently cased address as already taken on create', async () => {
+      repository.findOne.mockResolvedValue({ ...user });
+
+      await expect(service.create({ ...user, email: 'USER@example.com' } as never)).rejects.toBeInstanceOf(ConflictException);
+      expect(repository.findOne).toHaveBeenCalledWith({ where: { email: 'user@example.com' } });
+    });
+  });
+
+  describe('acting on a member above the caller', () => {
+    // An admin who could edit the organization_admin's email could then take
+    // the account over through forgot-password; the same rank rule as a role change applies.
+    const admin = { id: 'admin-1', role: UserRole.ADMIN, organizationId: 'org-1' };
+    const owner = { ...user, id: 'owner-1', role: UserRole.ORGANIZATION_ADMIN, organizationId: 'org-1' };
+
+    beforeEach(() => {
+      repository.findOne.mockResolvedValue({ ...owner });
+      repository.save.mockImplementation(async (value) => value);
+    });
+
+    it.each([
+      ['edit', () => service.update('owner-1', { email: 'mine@example.com' }, admin)],
+      ['remove', () => service.remove('owner-1', admin)],
+      ['deactivate', () => service.deactivate('owner-1', admin)],
+      ['activate', () => service.activate('owner-1', admin)],
+    ])('refuses to %s them', async (_action, act) => {
+      await expect(act()).rejects.toMatchObject({ response: { errorCode: 'ACCESS_DENIED' } });
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    it('still lets them edit their own record', async () => {
+      repository.findOne.mockResolvedValue({ ...user, id: 'admin-1', role: UserRole.ADMIN, organizationId: 'org-1' });
+
+      const result = await service.update('admin-1', { firstName: 'Bold' }, admin);
+
+      expect(result.firstName).toBe('Bold');
     });
   });
 
