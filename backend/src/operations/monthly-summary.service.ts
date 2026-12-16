@@ -12,6 +12,7 @@ import { MonthlySummary } from './entities/monthly-summary.entity';
 import { WeeklyCheckin } from './entities/weekly-checkin.entity';
 import { MonthlyReport } from './monthly-report';
 import { ReportArchiveService } from './report-archive.service';
+import { monthOf } from './task-completion';
 
 type CurrentUser = { id?: string; role?: string; organizationId?: string };
 
@@ -33,7 +34,8 @@ export interface MonthFacts {
 }
 
 export const monthFacts = (report: MonthlyReport, ideas: Idea[], checkins: WeeklyCheckin[]): MonthFacts => {
-  const inMonth = (value?: Date | string | null) => Boolean(value) && new Date(value as string).toISOString().slice(0, 7) === report.period;
+  // On the organization's calendar (monthOf), as the report itself counts months, not UTC.
+  const inMonth = (value?: Date | string | null) => monthOf(value) === report.period;
   return {
     period: report.period,
     people: report.people.length,

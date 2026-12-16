@@ -16,7 +16,7 @@ import { Department } from './entities/department.entity';
 import { PersonProfile } from './entities/people.entity';
 import { NotificationsService } from './notifications.service';
 import { clockFrom } from './organization-clock';
-import { todayIn } from './task-completion';
+import { organizationTimeZone, todayIn } from './task-completion';
 
 @Injectable()
 export class CertificateReminderService {
@@ -31,7 +31,7 @@ export class CertificateReminderService {
     @Optional() private readonly config?: ConfigService,
   ) {}
 
-  @Cron('0 30 8 * * *', { name: 'certificate-expiry' })
+  @Cron('0 30 8 * * *', { name: 'certificate-expiry', timeZone: organizationTimeZone() })
   async scheduled() {
     if (this.config && !this.config.get<boolean>('ENABLE_DAILY_REMINDERS', true)) return;
     try {

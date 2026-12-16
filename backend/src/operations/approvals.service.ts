@@ -62,7 +62,7 @@ import { PeopleService } from './people.service';
 import { SkillsService } from './skills.service';
 import { CareerService } from './career.service';
 import { DevelopmentService } from './development.service';
-import { todayIn } from './task-completion';
+import { organizationTimeZone, todayIn } from './task-completion';
 
 type CurrentUser = { id?: string; organizationId?: string; role?: string };
 type TrailStep = { approverId: string; decidedAt: string; note: string | null };
@@ -506,7 +506,7 @@ export class ApprovalsService {
     return matrix;
   }
 
-  @Cron('0 0 9 * * *', { name: 'approval-follow-up' })
+  @Cron('0 0 9 * * *', { name: 'approval-follow-up', timeZone: organizationTimeZone() })
   async scheduledFollowUp() {
     if (!this.config.get<boolean>('ENABLE_DAILY_REMINDERS', true)) return;
     try {

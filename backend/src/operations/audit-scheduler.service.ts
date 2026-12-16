@@ -8,7 +8,7 @@ import { Department } from './entities/department.entity';
 import { User } from '../users/entities/user.entity';
 import { assigneeForTier } from './tier-assignee';
 import { TaskSource } from './entities/task.entity';
-import { todayIn } from './task-completion';
+import { organizationTimeZone, todayIn } from './task-completion';
 import { OperationsService } from './operations.service';
 import { HeldRedTag, holdTaskSourceId, isHoldExpired, SchedulableZone } from './audit-schedule';
 import {
@@ -83,7 +83,7 @@ export class AuditSchedulerService {
     return this.configService.get<boolean>('ENABLE_AUDIT_SCHEDULER', true);
   }
 
-  @Cron(CronExpression.EVERY_DAY_AT_6AM, { name: 'five-s-audit-due' })
+  @Cron(CronExpression.EVERY_DAY_AT_6AM, { name: 'five-s-audit-due', timeZone: organizationTimeZone() })
   async raiseDueAudits() {
     if (!this.enabled) {
       return;

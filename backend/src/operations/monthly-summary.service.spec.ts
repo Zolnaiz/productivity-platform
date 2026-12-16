@@ -43,6 +43,22 @@ describe('the month in facts', () => {
   });
 });
 
+describe('the month in facts, on the organization clock', () => {
+  it('places an idea by its Ulaanbaatar day, not its UTC one', () => {
+    const edges = [
+      // 1 September 04:00 in Ulaanbaatar, still August in UTC: September's.
+      { title: 'Early September', status: IdeaStatus.DONE, reviewedAt: new Date('2026-08-31T20:00:00Z'), createdAt: new Date('2026-08-31T20:00:00Z') },
+      // 1 October 02:00 in Ulaanbaatar, still September in UTC: not September's.
+      { title: 'Early October', status: IdeaStatus.DONE, reviewedAt: new Date('2026-09-30T18:00:00Z'), createdAt: new Date('2026-09-30T18:00:00Z') },
+    ] as never;
+
+    const facts = monthFacts(report, edges, []);
+
+    expect(facts.ideasPutInPlace).toEqual(['Early September']);
+    expect(facts.ideasSubmitted).toBe(1);
+  });
+});
+
 describe('drafting the summary', () => {
   const createService = (apiKey?: string) => {
     const summaries = {
