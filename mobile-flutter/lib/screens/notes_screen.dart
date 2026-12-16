@@ -102,11 +102,12 @@ class _NotesScreenState extends State<NotesScreen> {
     final notes = _notes;
     return Scaffold(
       appBar: AppBar(title: Text(strings.text('notes.title'))),
-      floatingActionButton: FloatingActionButton(
+      // Worded, as on the tasks and ideas screens, rather than a bare "+".
+      floatingActionButton: FloatingActionButton.extended(
         key: const Key('note-new'),
-        tooltip: strings.text('notes.new'),
         onPressed: _write,
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: Text(strings.text('notes.new')),
       ),
       body: RefreshIndicator(
         onRefresh: _load,

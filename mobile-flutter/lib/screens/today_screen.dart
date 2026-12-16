@@ -11,9 +11,12 @@ import 'tasks_screen.dart';
 import 'calendar_screen.dart';
 import 'goals_screen.dart';
 import 'huddle_screen.dart';
+import 'monitoring_screen.dart';
 import 'my_requests_screen.dart';
 import 'notes_screen.dart';
 import 'projects_screen.dart';
+import 'requests_screen.dart';
+import 'team_workload_screen.dart';
 import '../services/api_service.dart';
 
 /// The first thing on the phone: what is due today, whether today's work is
@@ -145,7 +148,7 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 }
 
-/// Large buttons to the screens a person opens every day, four to a row.
+/// Large buttons to the screens a person opens every day, three to a row.
 class TodayShortcuts extends StatelessWidget {
   const TodayShortcuts({super.key, required this.api});
   final ApiService api;
@@ -153,16 +156,30 @@ class TodayShortcuts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = PhaseOneStrings(Localizations.localeOf(context));
+    // The role decides the manager's places; read optionally, as AccountMenu does,
+    // so the rows still draw in a test without sign-in state.
+    String? role;
+    try {
+      role = context.read<AuthProvider>().user?.role;
+    } catch (_) {}
+    // No "My tasks" place: the "All tasks" link right above the rows opens the same list.
     final places = <(String, IconData, Widget Function())>[
       ('calendar.title', Icons.calendar_month, () => CalendarScreen(api: api)),
       ('goals.title', Icons.flag_outlined, () => GoalsScreen(api: api)),
       ('notes.title', Icons.sticky_note_2_outlined, () => NotesScreen(api: api)),
-      ('tasks', Icons.checklist, () => const TasksScreen()),
       ('projects.title', Icons.account_tree_outlined, () => ProjectsScreen(api: api)),
       ('huddle.title', Icons.groups_outlined, () => HuddleScreen(api: api)),
       ('myRequests.title', Icons.outbox_outlined, () => MyRequestsScreen(api: api)),
+      // Those who give out work also decide and watch: these were only in the account
+      // menu and behind an unnamed icon in the inbox. Same roles as the server allows.
+      if (plannerRoles.contains(role)) ...[
+        ('requests.title', Icons.how_to_reg_outlined, () => RequestsScreen(api: api)),
+        ('workload.title', Icons.groups_2_outlined, () => TeamWorkloadScreen(api: api)),
+        ('me.title', Icons.insights_outlined, () => MonitoringScreen(api: api)),
+      ],
     ];
-    const perRow = 4;
+    // Three, not four: at four a Mongolian label such as "Өнөөдрийн зорилго" broke inside a word.
+    const perRow = 3;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(children: [

@@ -139,7 +139,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
                   key: const Key('requests-error'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ),
           if (rows == null && _error == null) const Center(child: CircularProgressIndicator()),
-          if (rows != null && rows.isEmpty) Text(strings.text('requests.none')),
+          if (rows != null && rows.isEmpty) Text(strings.text('empty.requests')),
           for (final request in rows ?? <Map<String, dynamic>>[])
             Card(
               key: Key('request-${request['id']}'),
