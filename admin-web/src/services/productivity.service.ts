@@ -3,7 +3,7 @@
  */
 import { Badge, DailyGoal, FocusSession, Note } from '../types/productivity.types';
 import { del, get, getAccessToken, isDemoMode, localId, patch, post, shouldUseDemoFallback } from './api';
-import { localDay } from '../utils/localDay';
+import { dayOfStamp, localDay } from '../utils/localDay';
 
 type ProductivityKey = 'notes' | 'goals' | 'focusSessions' | 'badges';
 type ApiEnvelope<T> = T | { data: T; success?: boolean };
@@ -58,8 +58,9 @@ const write = <T>(key: ProductivityKey, items: T[]) => {
   return items;
 };
 
+/** Demo-workspace ids carry `demo-`, so moveLocalNotes can tell them from this browser's own offline notes. */
 const create = <T extends { id: string }>(key: ProductivityKey, data: Omit<T, 'id'>) => {
-  const item = { ...data, id: localId() } as T;
+  const item = { ...data, id: localId(isDemoMode() ? 'demo' : 'local') } as T;
   write(key, [item, ...read<T>(key)]);
   return item;
 };
@@ -109,7 +110,9 @@ const fallback = async <T>(request: () => Promise<ApiEnvelope<T>>, demoData: T |
     return unwrap(await request());
   } catch (error) {
     if (!shouldUseDemoFallback(error)) {
-      throw new Error('Backend request failed and demo fallback is disabled in production.');
+      // The server's own answer (403, 400, 404…), so the page can say what it
+      // said; a new Error here made every refusal read as "offline".
+      throw error;
     }
     return resolveDemoData(demoData);
   }
@@ -118,17 +121,18 @@ const fallback = async <T>(request: () => Promise<ApiEnvelope<T>>, demoData: T |
 /** Set once this browser's own notes have been copied to the server. */
 const notesMovedKey = 'productivity-notes-moved-to-server';
 
-const fromServer = (note: Note & { createdAt?: string }) => ({ ...note, createdAt: String(note.createdAt ?? '').slice(0, 10) });
+const fromServer = (note: Note & { createdAt?: string }) => ({ ...note, createdAt: dayOfStamp(note.createdAt) });
 
 /**
  * Notes written in this browser before they were kept on the server, copied
- * up once so nobody loses what they wrote. The demo's sample notes stay behind.
+ * up once so nobody loses what they wrote. The demo's sample notes, and notes
+ * written in the demo workspace (`demo-` ids), stay behind.
  */
 const moveLocalNotes = async () => {
   if (localStorage.getItem(notesMovedKey)) return;
   const stored = localStorage.getItem(storageKey('notes'));
   const sampleIds = new Set((defaults.notes as Note[]).map((note) => note.id));
-  const own = stored ? (JSON.parse(stored) as Note[]).filter((note) => !sampleIds.has(note.id)) : [];
+  const own = stored ? (JSON.parse(stored) as Note[]).filter((note) => !sampleIds.has(note.id) && !note.id.startsWith('demo-')) : [];
   for (const note of own) {
     await post('/notes', { title: note.title, content: note.content, ...(note.tag ? { tag: note.tag } : {}) });
   }

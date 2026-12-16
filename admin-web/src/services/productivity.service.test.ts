@@ -169,4 +169,32 @@ describe('productivityService demo storage', () => {
     expect(apiMocks.patch).toHaveBeenCalledWith('/daily-goals/server-goal', { completed: true });
     expect(goal.completed).toBe(true);
   });
+
+  it('leaves notes written in the demo workspace out of the next real account', async () => {
+    localStorage.setItem('demoSession', 'true');
+    const demo = (await import('./productivity.service')).productivityService;
+    await demo.createNote({ title: 'Demo scribble', content: 'not mine', tag: 'work', createdAt: '2026-10-01' });
+    localStorage.removeItem('demoSession');
+    vi.resetModules();
+    await signInWithToken();
+    apiMocks.get.mockResolvedValue([]);
+    const { productivityService } = await import('./productivity.service');
+
+    await productivityService.getNotes();
+
+    expect(apiMocks.post).not.toHaveBeenCalled();
+  });
+
+  it('dates a server note by the local day it was written on', async () => {
+    await signInWithToken();
+    localStorage.setItem('productivity-notes-moved-to-server', 'done');
+    // 07:30 local: in Ulaanbaatar still the day before in UTC.
+    const stamp = new Date(2026, 9, 1, 7, 30).toISOString();
+    apiMocks.get.mockResolvedValue([{ id: 's1', title: 'Early', content: '', createdAt: stamp }]);
+    const { productivityService } = await import('./productivity.service');
+
+    const [note] = await productivityService.getNotes();
+
+    expect(note.createdAt).toBe('2026-10-01');
+  });
 });
