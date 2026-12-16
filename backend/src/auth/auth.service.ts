@@ -264,6 +264,8 @@ export class AuthService {
       email: user.email,
       role: user.role,
       organizationId: user.organizationId || user.organization?.id,
+      // Session version, so OperationsAuthGuard refuses access tokens from before a sign-out or password change.
+      ver: user.tokenVersion ?? 0,
     };
 
     const accessToken = this.jwtService.sign(payload, {

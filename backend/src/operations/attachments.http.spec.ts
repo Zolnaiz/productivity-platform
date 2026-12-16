@@ -12,6 +12,7 @@ import { AttachmentsService } from './attachments.service';
 import { ATTACHMENT_STORE, createAttachmentStore } from './attachment-store';
 import { Attachment } from './entities/attachment.entity';
 import { OperationsAuthGuard } from './guards/operations-auth.guard';
+import { ActiveAccounts } from './guards/active-accounts';
 import { PermissionsGuard } from '../shared/guards/permissions.guard';
 import { UserRole } from '../shared/constants';
 import { configureRequestHandling } from '../app-config';
@@ -63,6 +64,8 @@ describe('uploading an attachment over HTTP', () => {
       providers: [
         AttachmentsService,
         OperationsAuthGuard,
+        // Every token in this file belongs to an active account on its current session.
+        { provide: ActiveAccounts, useValue: { find: async () => ({ isActive: true, tokenVersion: 0 }) } },
         PermissionsGuard,
         MetricsService,
         { provide: JwtService, useValue: { verify: () => verified } },

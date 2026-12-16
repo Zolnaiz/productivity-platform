@@ -88,6 +88,8 @@ describe('AuthService', () => {
       role: UserRole.ADMIN,
       organizationId: 'org-1',
     });
+    // The access token carries the session version the guard compares.
+    expect(jwtService.sign).toHaveBeenNthCalledWith(1, expect.objectContaining({ sub: 'user-1', ver: 0 }), expect.anything());
   });
 
   it('rejects invalid login credentials', async () => {

@@ -109,6 +109,7 @@ import { ReportsController } from './reports.controller';
 import { ReportArchiveService } from './report-archive.service';
 import { DailyReminderService } from './daily-reminder.service';
 import { User } from '../users/entities/user.entity';
+import { ActiveAccounts } from './guards/active-accounts';
 import { Attachment } from './entities/attachment.entity';
 import { OperationsController } from './operations.controller';
 import { OperationsService } from './operations.service';
@@ -243,6 +244,7 @@ import { NotificationsService } from './notifications.service';
     DailyReminderService,
     NotificationsService,
     OperationsAuthGuard,
+    ActiveAccounts,
     PermissionsGuard,
   ],
   exports: [OperationsService, AttachmentsService, NotificationsService],

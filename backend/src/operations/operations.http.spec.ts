@@ -27,6 +27,7 @@ import { WorkTask } from './entities/task.entity';
 import { TimeEntry } from './entities/time-entry.entity';
 import { WorkLog } from './entities/work-log.entity';
 import { OperationsAuthGuard } from './guards/operations-auth.guard';
+import { ActiveAccounts } from './guards/active-accounts';
 import { OperationsController } from './operations.controller';
 import { OperationsService } from './operations.service';
 import { NotificationsController } from './notifications.controller';
@@ -115,6 +116,8 @@ describe('operations API over HTTP', () => {
         // Off here (no FCM settings), as on a server without Firebase.
         PushService,
         OperationsAuthGuard,
+        // Every token in this file belongs to an active account on its current session.
+        { provide: ActiveAccounts, useValue: { find: async () => ({ isActive: true, tokenVersion: 0 }) } },
         PermissionsGuard,
         MetricsService,
         {
