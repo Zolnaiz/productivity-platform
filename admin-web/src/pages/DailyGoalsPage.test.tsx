@@ -125,4 +125,23 @@ describe('DailyGoalsPage', () => {
     expect(screen.getByText('Added on the phone')).toBeTruthy();
     expect(screen.queryByText('Could not load goals.')).toBeNull();
   });
+  it('keeps a goal just added when a refresh that started before the save answers after it', async () => {
+    render(<DailyGoalsPage />);
+    await screen.findByText('No goals for today');
+
+    // A refresh leaves before the save and answers after it, with the list as it was before the new goal.
+    let answerStaleRead: (goals: unknown[]) => void = () => {};
+    mocks.getGoals.mockReturnValueOnce(new Promise((resolve) => { answerStaleRead = resolve; }));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(mocks.getGoals).toHaveBeenCalledTimes(2));
+
+    mocks.createGoal.mockImplementation(async (payload) => ({ id: 'new', ...payload }));
+    fireEvent.change(screen.getByLabelText('Goal title'), { target: { value: 'Plan the audit' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add goal' }));
+    expect(await screen.findByText('Plan the audit')).toBeTruthy();
+
+    answerStaleRead([]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByText('Plan the audit')).toBeTruthy();
+  });
 });

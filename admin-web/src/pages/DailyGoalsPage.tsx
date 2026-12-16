@@ -5,7 +5,7 @@
  * list is read again whenever the tab comes back into view and once a minute while it is open; without that, a goal
  * written on the phone never appeared on a page that was already open.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, CheckCircle2, Circle, Plus, Target } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
@@ -29,6 +29,9 @@ const DailyGoalsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Counts saves (add, tick off). A read that started before the latest save answers with a list that may lack it,
+  // so that answer is dropped instead of making a goal just added vanish until the next refresh.
+  const writes = useRef(0);
 
   /**
    * Reads every goal. Only the first read reports a failure: a later one that fails keeps the list on screen rather
@@ -36,9 +39,10 @@ const DailyGoalsPage: React.FC = () => {
    */
   const loadGoals = useCallback(
     async (isActive: () => boolean, firstRead: boolean) => {
+      const writesAtStart = writes.current;
       try {
         const data = await productivityService.getGoals();
-        if (isActive()) setGoals(data);
+        if (isActive() && writes.current === writesAtStart) setGoals(data);
       } catch {
         if (isActive() && firstRead) setError(t('goals.loadFailed'));
       } finally {
@@ -90,6 +94,7 @@ const DailyGoalsPage: React.FC = () => {
 
     setSaving(true);
     setError(null);
+    writes.current += 1;
 
     try {
       const goal = await productivityService.createGoal({
@@ -109,6 +114,7 @@ const DailyGoalsPage: React.FC = () => {
 
   const toggleGoal = async (goal: DailyGoal) => {
     setError(null);
+    writes.current += 1;
 
     try {
       const updated = await productivityService.updateGoal(goal.id, { completed: !goal.completed });
