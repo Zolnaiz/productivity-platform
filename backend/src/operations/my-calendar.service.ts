@@ -43,11 +43,11 @@ export class MyCalendarService {
     const end = isDay(to) ? to : addDays(start, 31);
     const organizationId = user.organizationId;
     const [tasks, assigned, toMe, byMe, goals, dailyGoals, pins, leave] = await Promise.all([
-      this.tasks.find({ where: { organizationId, assigneeId: user.id }, select: ['id', 'title', 'dueDate', 'status'] }),
+      this.tasks.find({ where: { organizationId, assigneeId: user.id }, select: ['id', 'title', 'titleKey', 'titleParams', 'dueDate', 'status'] }),
       // Work I added for somebody else; my own is already above, work with nobody on it is not anybody's day yet.
       this.tasks.find({
         where: { organizationId, reporterId: user.id, assigneeId: Not(user.id), dueDate: Between(start, end) },
-        select: ['id', 'title', 'dueDate', 'status', 'assigneeId'],
+        select: ['id', 'title', 'titleKey', 'titleParams', 'dueDate', 'status', 'assigneeId'],
       }),
       this.directives.find({ where: { organizationId, assigneeId: user.id }, select: ['id', 'title', 'dueDate', 'status'] }),
       this.directives.find({ where: { organizationId, createdBy: user.id }, select: ['id', 'title', 'dueDate', 'status'] }),

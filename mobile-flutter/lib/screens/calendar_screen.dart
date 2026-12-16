@@ -64,9 +64,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
-  /// A leave item's title is its kind (vacation, sick, ...), worded here; the others carry their own title.
+  /// A leave item's title is its kind (vacation, sick, ...), worded here; a task the server raised
+  /// (a 5S follow-up...) comes with its title as a key and is worded in the reader's language;
+  /// the others carry their own title.
   String _title(Map<String, dynamic> item, PhaseOneStrings strings) {
-    if (item['kind'] != 'leave') return item['title'] as String? ?? '';
+    if (item['kind'] != 'leave') {
+      return strings.taskTitle(
+        title: item['title'] as String? ?? '',
+        key: item['titleKey'] as String?,
+        params: (item['titleParams'] as Map?)?.cast<String, dynamic>() ?? const {},
+      );
+    }
     final kind = strings.text('leave.kind.${item['title']}');
     return item['until'] == null ? kind : '$kind · ${strings.text('calendar.until').replaceAll('{day}', '${item['until']}')}';
   }

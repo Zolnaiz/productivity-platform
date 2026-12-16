@@ -21,12 +21,25 @@ export interface CalendarItem {
   until?: string;
   /** Work given to others only: whom it was given to, so the page can name them. */
   assigneeId?: string;
+  /** Tasks the server raised (a 5S follow-up...) keep their title as a key; the clients word it in the reader's language. */
+  titleKey?: string | null;
+  titleParams?: Record<string, string | number> | null;
 }
 
+/** A task as the calendar reads it; the key and its params come along so a raised title is not shown in English. */
+type CalendarTask = {
+  id: string;
+  title: string;
+  dueDate?: string | null;
+  status: string;
+  titleKey?: string | null;
+  titleParams?: Record<string, string | number> | null;
+};
+
 export interface CalendarSources {
-  tasks: Array<{ id: string; title: string; dueDate?: string | null; status: string }>;
+  tasks: CalendarTask[];
   /** Tasks the person added and gave to somebody else: theirs to follow up, not to do. */
-  assigned?: Array<{ id: string; title: string; dueDate?: string | null; status: string; assigneeId?: string | null }>;
+  assigned?: Array<CalendarTask & { assigneeId?: string | null }>;
   directives: Array<{ id: string; title: string; dueDate?: string | null; status: string }>;
   goals: Array<{ id: string; skill: string; dueDate?: string | null; status: string }>;
   pins: Array<{ id: string; title: string; remindOn?: string | null; taskId?: string | null }>;
@@ -49,12 +62,14 @@ export const myCalendar = (sources: CalendarSources, from: string, to: string, t
     late: !done && date < today,
     path,
   });
+  // Only a raised task carries its key; a typed title has none and is shown as written.
+  const wording = (t: CalendarTask) => (t.titleKey ? { titleKey: t.titleKey, titleParams: t.titleParams ?? null } : {});
   const order: Record<CalendarKind, number> = { leave: -1, task: 0, assigned: 1, directive: 2, goal: 3, daily: 4, pin: 5 };
   return [
-    ...sources.tasks.filter((t) => inRange(day(t.dueDate))).map((t) => item('task', t.id, t.title, day(t.dueDate)!, t.status === 'done', '/tasks')),
+    ...sources.tasks.filter((t) => inRange(day(t.dueDate))).map((t) => ({ ...item('task', t.id, t.title, day(t.dueDate)!, t.status === 'done', '/tasks'), ...wording(t) })),
     ...(sources.assigned ?? [])
       .filter((t) => !!t.assigneeId && inRange(day(t.dueDate)))
-      .map((t) => ({ ...item('assigned', t.id, t.title, day(t.dueDate)!, t.status === 'done', '/tasks'), assigneeId: t.assigneeId! })),
+      .map((t) => ({ ...item('assigned', t.id, t.title, day(t.dueDate)!, t.status === 'done', '/tasks'), assigneeId: t.assigneeId!, ...wording(t) })),
     ...sources.directives.filter((d) => inRange(day(d.dueDate))).map((d) => item('directive', d.id, d.title, day(d.dueDate)!, d.status === 'done', '/dashboard')),
     ...sources.goals.filter((g) => inRange(day(g.dueDate))).map((g) => item('goal', g.id, g.skill, day(g.dueDate)!, g.status === 'done', '/development')),
     ...(sources.dailyGoals ?? [])

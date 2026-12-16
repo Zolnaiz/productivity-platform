@@ -37,6 +37,26 @@ void main() {
     expect(find.text('Vacation · until 2026-12-12'), findsOneWidget);
   });
 
+  testWidgets('a task the server raised is worded in the reader\'s language, not its stored English title', (tester) async {
+    final (api, _, _) = await makeApi((request) => jsonReply(envelope({
+          'from': '2026-12-01',
+          'to': '2026-12-31',
+          'items': [
+            {'id': 't1', 'kind': 'task', 'date': '2026-12-01', 'title': '5S follow-up: A02', 'titleKey': 'raised.auditFollowUp', 'titleParams': {'place': 'A02'}, 'done': false, 'late': false, 'path': '/tasks'},
+          ],
+        })));
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('mn'),
+      supportedLocales: const [Locale('en'), Locale('mn')],
+      localizationsDelegates: testDelegates,
+      home: CalendarScreen(api: api),
+    ));
+    await settleUntil(tester, () => find.textContaining('A02').evaluate().isNotEmpty);
+
+    expect(find.text('5S follow-up: A02'), findsNothing);
+    expect(find.textContaining('A02'), findsOneWidget);
+  });
+
   test('byDay keeps the server order and one group per day', () {
     final groups = byDay([
       {'id': 'a', 'date': '2026-12-01'},

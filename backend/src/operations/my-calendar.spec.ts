@@ -92,4 +92,25 @@ describe('my calendar', () => {
       { id: 'daily-g2', kind: 'daily', date: '2026-11-27', title: 'Call two suppliers', done: true, late: false, path: '/goals' },
     ]);
   });
+
+  it('passes a raised task\'s title key and params on, and none for a typed title', () => {
+    const items = myCalendar(
+      {
+        tasks: [
+          { id: 't1', title: '5S follow-up: A02', titleKey: 'raised.auditFollowUp', titleParams: { place: 'A02' }, dueDate: '2026-11-28', status: 'todo' },
+          { id: 't2', title: 'Weld frame', titleKey: null, dueDate: '2026-11-28', status: 'todo' },
+        ],
+        assigned: [{ id: 'a1', title: '5S follow-up: A01', titleKey: 'raised.auditFollowUp', titleParams: { place: 'A01' }, dueDate: '2026-11-29', status: 'todo', assigneeId: 'bat' }],
+        directives: [],
+        goals: [],
+        pins: [],
+      },
+      '2026-11-20',
+      '2026-12-31',
+      '2026-11-27',
+    );
+    expect(items.find((i) => i.id === 'task-t1')).toMatchObject({ titleKey: 'raised.auditFollowUp', titleParams: { place: 'A02' } });
+    expect(items.find((i) => i.id === 'task-t2')).not.toHaveProperty('titleKey');
+    expect(items.find((i) => i.id === 'assigned-a1')).toMatchObject({ titleKey: 'raised.auditFollowUp', assigneeId: 'bat' });
+  });
 });
