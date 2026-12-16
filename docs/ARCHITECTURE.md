@@ -7,6 +7,34 @@ what it talks to; this page is the map that connects them. Why things are the wa
 
 ![Architecture](diploma/latex/Figures/architecture.png)
 
+## 0. Repository map and how to run it
+
+| Folder / file | What it is |
+|---|---|
+| `backend/` | The API (NestJS). `src/main.ts` starts it, `src/app-config.ts` is the request pipeline shared with the HTTP specs, `src/migrations` builds the database. |
+| `admin-web/` | The web app (React + Vite). `src/App.tsx` lists every route; `src/services/` is the only code that calls the API. |
+| `mobile-flutter/` | The phone app (Flutter). `lib/main.dart` → `lib/app_router.dart` → `lib/screens/`. |
+| `docker-compose.yml` (+ `.dev.yml`) | Local stack: PostgreSQL, the API from source, pgAdmin. |
+| `docker-compose.test.yml` | A throw-away PostgreSQL for the use-case tests. |
+| `docker-compose.prod.yml` | Production on one machine (`productivity-*-prod` containers: API, web/nginx, PostgreSQL, Redis, backups, watchdog, Prometheus, Grafana). Never started from a development checkout; see [DEPLOY.md](DEPLOY.md). |
+| `scripts/` | Verification (`verify.ps1`, `verify-live.ps1`, `runtime-smoke.ps1`, `mobile-verify.ps1`), attachment backups, the public tunnel (`start-public.ps1`). |
+| `monitoring/` | Prometheus and Grafana configuration for the production stack. |
+| `.github/workflows/ci.yml` | CI on pull requests and pushes to main: backend, web and mobile tests and lint, migration check, builds, dependency audit, browser tests, a live-API job and a check of the production compose file. |
+| `docs/` | This documentation ([README.md](README.md) is its map); `docs/diploma/` is the thesis. |
+
+Run everything locally (details: [BACKEND_DEV_SETUP.md](BACKEND_DEV_SETUP.md), [../README.md](../README.md),
+[../mobile-flutter/README.md](../mobile-flutter/README.md)):
+
+```bash
+cd backend && npm run db:up && npm run migration:run && npm run seed && npm run start:dev   # API on :3000/api
+cd admin-web && npm run dev                                                               # web on :3001, /api proxied to :3000
+cd mobile-flutter && flutter run --flavor dev --dart-define=API_BASE_URL=http://10.0.2.2:3000/api
+```
+
+Ports: 3000 API and 3001 web in development; production publishes 3100 (API) and 3101 (web). From Git Bash,
+prefix `docker compose ... build` with `MSYS_NO_PATHCONV=1`, otherwise a value such as `/api` is rewritten to a
+Windows path.
+
 ## 1. Parts
 
 | Part | Folder | Technology | Role |
@@ -68,11 +96,20 @@ the code into a message in the user's language.
 | `five-s-audit-due` | daily 06:00 | `operations/audit-scheduler.service.ts` | Raises tasks for 5S audits that have fallen due. |
 | `idempotency-key-expiry` | every hour at :40 | `shared/idempotency/idempotency.service.ts` | Deletes keys older than 24 hours. |
 | `audit-log-retention` | daily 03:00 | `audit/audit-retention.service.ts` | Deletes audit-log entries past the retention period. |
+| `pin-reminder` | daily 08:00 | `operations/notes.service.ts` | Reminds each author of the pinned notes whose day has come, once. |
+| `certificate-expiry` | daily 08:30 | `operations/certificate-reminder.service.ts` | Reminds owners of certificates that end soon. |
+| `approval-follow-up` | daily 09:00 | `operations/approvals.service.ts` | Reminds deciders of unanswered requests, then escalates them. |
+| `month-report-mail` | daily 09:00 | `operations/month-report-mail.service.ts` | Mails each manager the previous month's report once, in the month's first five days. |
+| `credit-award` | 1st of the month 09:20 | `operations/development.service.ts` | Awards the development credits earned in the previous month. |
+
+Times are the server's clock unless the job says otherwise: `daily-work-reminder` and `monthly-report-close`
+work on each organisation's own clock; the others follow the container's time zone (UTC in the Docker images).
+To list the jobs from the code: `grep -rn "@Cron(" backend/src`.
 
 ### 2.4 Database
 
-52 tables, built by 68 migrations (`src/migrations`, files named `*Runtime*` or `*Operations*` - a file named
-otherwise is never loaded, and `schema-coverage.spec.ts` fails on one; the two
+The tables are built by the migrations in `src/migrations` (count them with `ls backend/src/migrations`; files named
+`*Runtime*` or `*Operations*` - a file named otherwise is never loaded, and `schema-coverage.spec.ts` fails on one; the two
 `1700000000000*` files are legacy and are never run). Every operations table has `organizationId`, and every
 query is filtered by it. Schema changes are always a new migration; `npm run migration:check` fails when the
 entities and migrations disagree.
