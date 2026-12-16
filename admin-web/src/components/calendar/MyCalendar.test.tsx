@@ -29,6 +29,17 @@ describe('MyCalendar', () => {
     await waitFor(() => expect(api.get).toHaveBeenLastCalledWith('/calendar/mine?from=2026-11-13&to=2026-12-28'));
   });
 
+  it('words a task the server raised from its key, not its stored title', async () => {
+    api.get.mockResolvedValue({
+      items: [
+        { id: 'task-9', kind: 'task', date: '2026-11-28', title: 'stored text', titleKey: 'raised.auditFollowUp', titleParams: { place: 'A02' }, done: false, late: false, path: '/tasks' },
+      ],
+    });
+    render(<MemoryRouter><MyCalendar /></MemoryRouter>);
+    expect(await screen.findByText('5S follow-up: A02')).toBeTruthy();
+    expect(screen.queryByText('stored text')).toBeNull();
+  });
+
   it('shows work I gave out and my goals for the day under their own names', async () => {
     api.get.mockResolvedValue({
       items: [

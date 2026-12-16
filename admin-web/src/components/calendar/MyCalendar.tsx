@@ -17,6 +17,7 @@ import { peopleService } from '../../services/people.service';
 import { TeamUser, memberName } from '../../types/people.types';
 import { localDay } from '../../utils/localDay';
 import Card from '../common/Card';
+import { raisedTitle } from '../common/raisedText';
 
 export interface CalendarItem {
   id: string;
@@ -28,6 +29,9 @@ export interface CalendarItem {
   path: string;
   /** Leave only: its last day. */
   until?: string;
+  /** A task the server raised: its title as a key, worded here in the reader's language. */
+  titleKey?: string | null;
+  titleParams?: Record<string, string | number> | null;
   /** Work given to others only: whom it went to, named from the team list. */
   assigneeId?: string;
 }
@@ -180,7 +184,7 @@ const MyCalendar = () => {
                   <span className={`rounded-full px-2 py-0.5 text-xs ${kindTone[item.kind]}`}>{t(`calendar.kind.${item.kind}`)}</span>
                   <Link to={item.path} className={`hover:underline ${item.done ? 'text-gray-500 line-through' : 'text-gray-900 dark:text-white'}`}>
                     {/* A leave item's title is its kind, worded here; it runs to its last day. */}
-                    {item.kind === 'leave' ? `${t(`leave.kind.${item.title}`)} · ${t('leave.until', { day: item.until })}` : item.title}
+                    {item.kind === 'leave' ? `${t(`leave.kind.${item.title}`)} · ${t('leave.until', { day: item.until })}` : raisedTitle({ title: item.title, titleKey: item.titleKey ?? undefined, titleParams: item.titleParams ?? undefined }, t)}
                   </Link>
                   {item.kind === 'assigned' && item.assigneeId && nameOf(item.assigneeId) && (
                     <span className="text-xs text-gray-500 dark:text-gray-400">→ {nameOf(item.assigneeId)}</span>
