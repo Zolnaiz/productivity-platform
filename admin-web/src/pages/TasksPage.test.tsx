@@ -174,6 +174,26 @@ describe('giving work to somebody', () => {
     await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1' })));
   });
 
+  it('opened from a day on the calendar, the new task is due that day', async () => {
+    mocks.createTask.mockResolvedValue({ id: 'server-id', title: 'Order gloves', status: 'todo', priority: 'medium', dueDate: '2026-12-18' });
+    renderPage('/tasks?due=2026-12-18');
+
+    // The form is already open, the day filled in.
+    expect(((await screen.findByLabelText('Due date')) as HTMLInputElement).value).toBe('2026-12-18');
+    fireEvent.change(screen.getByLabelText('Task title'), { target: { value: 'Order gloves' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({ title: 'Order gloves', dueDate: '2026-12-18' })));
+  });
+
+  it('a day on the calendar opens nothing for somebody who may not give out work', async () => {
+    mocks.permissions = ['tasks:update'];
+    renderPage('/tasks?due=2026-12-18');
+
+    await screen.findAllByTestId('task-card');
+    expect(screen.queryByLabelText('Task title')).toBeNull();
+  });
+
   it('shows every project again when the filter is lifted', async () => {
     renderPage('/tasks?project=p1');
     await waitFor(() => expect(screen.getAllByTestId('task-card')).toHaveLength(1));

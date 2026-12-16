@@ -113,6 +113,22 @@ const TasksPage: React.FC = () => {
     if (wantsNew && canAssign) document.getElementById('quick-add-title')?.focus();
   }, [wantsNew, canAssign]);
 
+  // A day clicked on "My calendar" (MyCalendar) opens the new-task form due that day. The day is then taken out of
+  // the address, so closing the form and reloading does not open it again; the project filter, if any, stays.
+  const dueFromCalendar = searchParams.get('due');
+  useEffect(() => {
+    if (!dueFromCalendar || !canAssign || !/^\d{4}-\d{2}-\d{2}$/.test(dueFromCalendar)) return;
+    setDraft((current) => ({ ...current, dueDate: dueFromCalendar }));
+    setCreateOpen(true);
+    setSearchParams(
+      (params) => {
+        params.delete('due');
+        return params;
+      },
+      { replace: true },
+    );
+  }, [dueFromCalendar, canAssign, setSearchParams]);
+
   // New work opened from a project is filed under it.
   useEffect(() => {
     setDraft((current) => ({ ...current, projectId: projectFilter }));

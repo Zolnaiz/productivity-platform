@@ -1499,6 +1499,21 @@ describe('M3 Пин, хувийн хуанли (pins and the personal calendar)'
     expect(after.items.filter((i: any) => i.title === 'Call the supplier').map((i: any) => i.kind)).toEqual(['task']);
   });
 
+  it('the calendar shows work I gave to others and my goals for the day', async () => {
+    const day = today();
+    const given = data(await team.manager.post('/tasks', { title: 'Restock bay 4', assigneeId: team.employeeId, dueDate: day }));
+    const goal = data(await team.manager.post('/daily-goals', { title: 'Walk the line', date: day }));
+
+    const mine = data(await team.manager.get(`/calendar/mine?from=${day}&to=${day}`)).items;
+    expect(mine.find((i: any) => i.id === `assigned-${given.id}`)).toMatchObject({ kind: 'assigned', assigneeId: team.employeeId });
+    expect(mine.find((i: any) => i.id === `daily-${goal.id}`)).toMatchObject({ kind: 'daily', title: 'Walk the line', path: '/goals' });
+
+    // The person it was given to has it as their own task, and nobody else's goal.
+    const theirs = data(await team.employee.get(`/calendar/mine?from=${day}&to=${day}`)).items;
+    expect(theirs.find((i: any) => i.id.endsWith(given.id))?.kind).toBe('task');
+    expect(theirs.some((i: any) => i.id === `daily-${goal.id}`)).toBe(false);
+  });
+
   it('nobody else changes or reads my notes', async () => {
     const note = data(await team.employee.post('/notes', { title: 'Mine only' }));
     expect((await team.manager.patch(`/notes/${note.id}`, { pinned: true })).status).toBe(404);

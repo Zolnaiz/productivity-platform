@@ -1,11 +1,11 @@
 /**
  * The personal calendar (PLAN_V2 M3): everything with a date that is the person's, in one list - their tasks and
- * plan steps (M2), directives given to or by them (M14), their development goals (M8), and their pinned notes with
- * a reminder date, and their leave (M12). Each item says what it is and where it opens. Pure: MyCalendarService loads, this merges;
- * my-calendar.spec.ts states it.
+ * plan steps (M2), the work they gave to others, directives given to or by them (M14), their development goals (M8),
+ * their goals for the day, their pinned notes with a reminder date, and their leave (M12). Each item says what it is
+ * and where it opens. Pure: MyCalendarService loads, this merges; my-calendar.spec.ts states it.
  */
 
-export type CalendarKind = 'task' | 'directive' | 'goal' | 'pin' | 'leave';
+export type CalendarKind = 'task' | 'assigned' | 'directive' | 'goal' | 'daily' | 'pin' | 'leave';
 
 export interface CalendarItem {
   id: string;
@@ -19,15 +19,21 @@ export interface CalendarItem {
   path: string;
   /** Leave only: its last day; the item sits on its first day inside the period. */
   until?: string;
+  /** Work given to others only: whom it was given to, so the page can name them. */
+  assigneeId?: string;
 }
 
 export interface CalendarSources {
   tasks: Array<{ id: string; title: string; dueDate?: string | null; status: string }>;
+  /** Tasks the person added and gave to somebody else: theirs to follow up, not to do. */
+  assigned?: Array<{ id: string; title: string; dueDate?: string | null; status: string; assigneeId?: string | null }>;
   directives: Array<{ id: string; title: string; dueDate?: string | null; status: string }>;
   goals: Array<{ id: string; skill: string; dueDate?: string | null; status: string }>;
   pins: Array<{ id: string; title: string; remindOn?: string | null; taskId?: string | null }>;
   /** The kind is the item's title (vacation, sick, ...); the page words it. */
   leave?: Array<{ id: string; kind: string; startsOn: string; endsOn: string }>;
+  /** The person's goals for a day (DailyGoal); a day's goal is never late, the day simply ends. */
+  dailyGoals?: Array<{ id: string; title: string; date: string; completed: boolean }>;
 }
 
 /** Every dated item between `from` and `to` (inclusive, YYYY-MM-DD), by day, tasks first within a day. */
@@ -43,11 +49,17 @@ export const myCalendar = (sources: CalendarSources, from: string, to: string, t
     late: !done && date < today,
     path,
   });
-  const order: Record<CalendarKind, number> = { leave: -1, task: 0, directive: 1, goal: 2, pin: 3 };
+  const order: Record<CalendarKind, number> = { leave: -1, task: 0, assigned: 1, directive: 2, goal: 3, daily: 4, pin: 5 };
   return [
     ...sources.tasks.filter((t) => inRange(day(t.dueDate))).map((t) => item('task', t.id, t.title, day(t.dueDate)!, t.status === 'done', '/tasks')),
+    ...(sources.assigned ?? [])
+      .filter((t) => !!t.assigneeId && inRange(day(t.dueDate)))
+      .map((t) => ({ ...item('assigned', t.id, t.title, day(t.dueDate)!, t.status === 'done', '/tasks'), assigneeId: t.assigneeId! })),
     ...sources.directives.filter((d) => inRange(day(d.dueDate))).map((d) => item('directive', d.id, d.title, day(d.dueDate)!, d.status === 'done', '/dashboard')),
     ...sources.goals.filter((g) => inRange(day(g.dueDate))).map((g) => item('goal', g.id, g.skill, day(g.dueDate)!, g.status === 'done', '/development')),
+    ...(sources.dailyGoals ?? [])
+      .filter((g) => inRange(day(g.date)))
+      .map((g) => ({ ...item('daily', g.id, g.title, day(g.date)!, g.completed, '/goals'), late: false })),
     // A pin that became a task is the task now; it is not shown twice.
     ...sources.pins.filter((p) => !p.taskId && inRange(day(p.remindOn))).map((p) => item('pin', p.id, p.title, day(p.remindOn)!, false, '/notes')),
     // Leave that touches the period, once, on its first day inside it; never late.
