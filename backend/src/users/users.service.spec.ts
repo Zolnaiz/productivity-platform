@@ -115,6 +115,16 @@ describe('UsersService', () => {
     await expect(service.completePasswordReset('user-1', 'hash-1', 'Other12345')).resolves.toBe(false);
   });
 
+  it('ends every session by bumping the token version in one write', async () => {
+    repository.update.mockResolvedValue({ affected: 1 });
+
+    await service.endSessions('user-1');
+
+    expect(repository.update).toHaveBeenCalledWith('user-1', { tokenVersion: expect.any(Function) });
+    const bump = repository.update.mock.calls[0][1].tokenVersion as () => string;
+    expect(bump()).toBe('token_version + 1');
+  });
+
   it('allows ADMIN users to read users from their own organization', async () => {
     repository.findOne.mockResolvedValue({
       ...user,
