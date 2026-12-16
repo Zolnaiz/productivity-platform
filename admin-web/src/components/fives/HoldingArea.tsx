@@ -9,6 +9,7 @@ import EmptyState from '../common/EmptyState';
 import { auditBands, auditBandText } from '../charts/palette';
 import { FiveSRedTag, FiveSZone } from '../../types/fiveS.types';
 import { heldItems, HOLD_PERIOD_DAYS, unrecordedClosures } from './holdingRules';
+import { dayOfStamp } from '../../utils/localDay';
 
 interface HoldingAreaProps {
   zones: FiveSZone[];
@@ -134,7 +135,7 @@ const HoldingArea: React.FC<HoldingAreaProps> = ({ zones, onDecide, onSelectZone
                     </button>
                   </div>
                   <span className="whitespace-nowrap text-xs text-gray-500 dark:text-gray-400">
-                    {t('holdingArea.clearedOn', { date: String(redTag.closedAt).slice(0, 10) })}
+                    {t('holdingArea.clearedOn', { date: dayOfStamp(redTag.closedAt) })}
                   </span>
                 </div>
                 {decisions(zone.id, redTag.id)}

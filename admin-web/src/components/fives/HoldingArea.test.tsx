@@ -153,4 +153,11 @@ describe('tags cleared without a recorded decision', () => {
 
     expect(screen.queryByText(/nothing recorded about what happened/)).toBeNull();
   });
+
+  it('dates a cleared item by the local day, not the UTC one', () => {
+    // 07:30 local: in Ulaanbaatar still the day before in UTC.
+    renderArea([zone([tag({ closedAt: new Date(2026, 8, 20, 7, 30).toISOString() })])]);
+
+    expect(screen.getByText('Cleared 2026-09-20')).toBeTruthy();
+  });
 });
