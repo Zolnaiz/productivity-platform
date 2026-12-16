@@ -28,7 +28,14 @@ class HuddleFigures {
   final List<Map<String, dynamic>> ideasWaiting;
 }
 
-String? _day(Object? value) => value is String && value.length >= 10 ? value.substring(0, 10) : null;
+// A stamp (completedAt) is read on its local day: sliced, one made before 08:00 in Ulaanbaatar fell on the UTC day
+// before. A plain yyyy-mm-dd (a due date) stays as written.
+String? _day(Object? value) {
+  if (value is! String || value.length < 10) return null;
+  if (value.length == 10) return value;
+  final moment = DateTime.tryParse(value);
+  return moment == null ? value.substring(0, 10) : moment.toLocal().toIso8601String().substring(0, 10);
+}
 
 bool _open(Map<String, dynamic> task) => task['status'] != 'done' && task['status'] != 'backlog';
 

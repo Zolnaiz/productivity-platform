@@ -45,6 +45,18 @@ void main() {
     expect(ids(figures.nobodyOnIt), ['unassigned']);
   });
 
+  test('counts a task finished before eight in the morning on the local day it was finished', () {
+    // Built from local clock readings, so the test holds in any time zone; in
+    // Ulaanbaatar (UTC+8) both stamps fall on the UTC day before.
+    String earlyOn(int date) => DateTime(2026, 12, date, 7, 30).toUtc().toIso8601String();
+    final figures = huddleFigures(today: today, ideas: const [], tasks: [
+      task('yesterday-early', status: 'done', completedAt: earlyOn(15)),
+      task('today-early', status: 'done', completedAt: earlyOn(16)),
+    ]);
+
+    expect(ids(figures.finishedYesterday), ['yesterday-early']);
+  });
+
   test('counts the ideas still waiting for a decision', () {
     final figures = huddleFigures(today: today, tasks: const [], ideas: [
       {'id': 'new', 'title': 'Label the shelves', 'status': 'submitted'},
