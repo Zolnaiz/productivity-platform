@@ -10,7 +10,10 @@ import 'sus_screen.dart';
 import 'tasks_screen.dart';
 import 'calendar_screen.dart';
 import 'goals_screen.dart';
+import 'huddle_screen.dart';
+import 'my_requests_screen.dart';
 import 'notes_screen.dart';
+import 'projects_screen.dart';
 import '../services/api_service.dart';
 
 /// The first thing on the phone: what is due today, whether today's work is
@@ -135,16 +138,16 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
           ),
           // Calendar, goals, notes and tasks used to sit in the account menu, where nobody found them.
-          _Shortcuts(api: tasks.api),
+          TodayShortcuts(api: tasks.api),
         ]),
       ),
     );
   }
 }
 
-/// One row of large buttons to the screens a person opens every day.
-class _Shortcuts extends StatelessWidget {
-  const _Shortcuts({required this.api});
+/// Large buttons to the screens a person opens every day, four to a row.
+class TodayShortcuts extends StatelessWidget {
+  const TodayShortcuts({super.key, required this.api});
   final ApiService api;
 
   @override
@@ -155,33 +158,46 @@ class _Shortcuts extends StatelessWidget {
       ('goals.title', Icons.flag_outlined, () => GoalsScreen(api: api)),
       ('notes.title', Icons.sticky_note_2_outlined, () => NotesScreen(api: api)),
       ('tasks', Icons.checklist, () => const TasksScreen()),
+      ('projects.title', Icons.account_tree_outlined, () => ProjectsScreen(api: api)),
+      ('huddle.title', Icons.groups_outlined, () => HuddleScreen(api: api)),
+      ('myRequests.title', Icons.outbox_outlined, () => MyRequestsScreen(api: api)),
     ];
+    const perRow = 4;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(children: [
-        for (final (label, icon, open) in places)
-          Expanded(
-            child: Card(
-              child: InkWell(
-                key: Key('shortcut-$label'),
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => open())),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-                  child: Column(children: [
-                    Icon(icon),
-                    const SizedBox(height: 6),
-                    Text(strings.text(label),
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface, fontSize: 12)),
-                  ]),
-                ),
-              ),
-            ),
-          ),
+      child: Column(children: [
+        for (var start = 0; start < places.length; start += perRow)
+          Row(children: [
+            for (var index = start; index < start + perRow; index++)
+              // A short last row keeps the same widths: the empty places hold their room.
+              index < places.length ? _place(context, strings, places[index]) : const Spacer(),
+          ]),
       ]),
+    );
+  }
+
+  Widget _place(BuildContext context, PhaseOneStrings strings, (String, IconData, Widget Function()) place) {
+    final (label, icon, open) = place;
+    return Expanded(
+      child: Card(
+        child: InkWell(
+          key: Key('shortcut-$label'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => open())),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            child: Column(children: [
+              Icon(icon),
+              const SizedBox(height: 6),
+              Text(strings.text(label),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface, fontSize: 12)),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }
