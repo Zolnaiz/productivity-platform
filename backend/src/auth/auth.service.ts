@@ -136,8 +136,20 @@ export class AuthService {
     }
   }
 
+  /**
+   * Signs the person out everywhere: bumping the token version voids every
+   * refresh token issued so far (web cookie and phone alike). Always answers
+   * success, so a client that is leaving anyway never gets stuck on an error.
+   */
   async logout(userId: string) {
     this.logger.log(`Logout for user: ${userId}`);
+    if (userId) {
+      try {
+        await this.usersService.endSessions(userId);
+      } catch (error) {
+        this.logger.error(`Could not end sessions on logout: ${error.message}`);
+      }
+    }
     return { message: 'Logged out successfully' };
   }
 

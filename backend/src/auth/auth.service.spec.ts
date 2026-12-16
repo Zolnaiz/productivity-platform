@@ -40,6 +40,7 @@ describe('AuthService', () => {
       create: jest.fn(),
       update: jest.fn(),
       changePassword: jest.fn(),
+      endSessions: jest.fn(),
     };
     organizationsService = {
       create: jest.fn(),
@@ -208,5 +209,20 @@ describe('AuthService', () => {
     usersService.findById.mockResolvedValue({ ...mockUser, tokenVersion: 0 });
 
     await expect(service.refreshToken('legacy-refresh')).resolves.toMatchObject({ access_token: expect.any(String) });
+  });
+  it('ends every refresh token of the user on logout', async () => {
+    usersService.endSessions.mockResolvedValue(undefined);
+
+    await expect(service.logout('user-1')).resolves.toEqual({ message: 'Logged out successfully' });
+    expect(usersService.endSessions).toHaveBeenCalledWith('user-1');
+  });
+
+  it('still answers success on logout when the account is gone or the write fails', async () => {
+    usersService.endSessions.mockRejectedValue(new Error('db down'));
+    await expect(service.logout('user-1')).resolves.toEqual({ message: 'Logged out successfully' });
+
+    usersService.endSessions.mockClear();
+    await expect(service.logout(undefined as unknown as string)).resolves.toEqual({ message: 'Logged out successfully' });
+    expect(usersService.endSessions).not.toHaveBeenCalled();
   });
 });

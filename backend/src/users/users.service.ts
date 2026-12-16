@@ -252,6 +252,15 @@ export class UsersService {
     return this.usersRepository.save(user);
   }
 
+  /**
+   * Ends every session of the account: refresh tokens carry the version they
+   * were issued at, so AuthService.refreshToken refuses all older ones.
+   * One atomic increment, safe against a password change at the same time.
+   */
+  async endSessions(userId: string) {
+    await this.usersRepository.update(userId, { tokenVersion: () => 'token_version + 1' });
+  }
+
   /** Stores the hash of a reset token. One live token per account: a new request replaces the old. */
   async setResetToken(userId: string, tokenHash: string, expiresAt: Date) {
     await this.usersRepository.update(userId, {
