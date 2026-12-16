@@ -4,6 +4,7 @@ import type { Idea } from '../../types/idea.types';
 import type { FiveSLayoutPlan, FiveSRedTag, FiveSZone } from '../../types/fiveS.types';
 import type { AuditRun, WorkTask } from '../../types/operations.types';
 import type { TeamUser } from '../../types/people.types';
+import { dayOfStamp } from '../../utils/localDay';
 
 /** How many days ahead a task that nobody has started counts as at risk. */
 export const AT_RISK_DAYS = 2;
@@ -43,7 +44,9 @@ export interface HuddleFigures {
   noCheckin: TeamUser[];
 }
 
-const day = (value?: string | null) => value?.slice(0, 10);
+// A stamp (completedAt, createdAt) is read on its local day: sliced, one made
+// before 08:00 in Ulaanbaatar fell on the UTC day before. A due date stays as written.
+const day = (value?: string | null) => (value ? dayOfStamp(value) : undefined);
 const open = (task: WorkTask) => task.status !== 'done' && task.status !== 'backlog';
 
 const daysAfter = (isoDay: string, days: number) => {

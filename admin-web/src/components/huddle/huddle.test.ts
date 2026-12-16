@@ -102,4 +102,19 @@ describe('the morning huddle', () => {
   it('says there is no audit average when nothing was audited', () => {
     expect(huddleFigures({ ...base, auditRuns: [] }).averageYesterday).toBeNull();
   });
+
+  it('counts a task finished before eight in the morning on the local day it was finished', () => {
+    // Built from local clock readings, so the test holds in any time zone; in
+    // Ulaanbaatar (UTC+8) both stamps fall on the UTC day before.
+    const finished = (id: string, date: number) => ({
+      id,
+      title: 'Early shift',
+      status: 'done' as const,
+      priority: 'low' as const,
+      completedAt: new Date(2026, 9, date, 7, 30).toISOString(),
+    });
+    const figures = huddleFigures({ ...base, tasks: [finished('yesterday-early', 1), finished('today-early', 2)] });
+
+    expect(figures.finishedYesterday.map((task) => task.id)).toEqual(['yesterday-early']);
+  });
 });
