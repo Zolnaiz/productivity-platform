@@ -107,4 +107,41 @@ describe('DailyGoalsPage', () => {
     expect(await screen.findByText('Could not update the goal.')).toBeTruthy();
     expect(within(todayCard).getByText('Clear the inbox')).toBeTruthy();
   });
+
+  it('shows a goal added on the phone once the tab is back in view, and keeps the list if that read fails', async () => {
+    mocks.getGoals.mockResolvedValueOnce([goal()]);
+    render(<DailyGoalsPage />);
+    await screen.findByText('Clear the inbox');
+
+    // Added on the phone while the page stayed open; seen when somebody returns to the tab.
+    mocks.getGoals.mockResolvedValueOnce([goal(), goal({ id: 'p1', title: 'Added on the phone' })]);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(await screen.findByText('Added on the phone')).toBeTruthy();
+
+    // A later read that fails leaves what is on screen and says nothing: only the first read reports.
+    mocks.getGoals.mockRejectedValueOnce(new Error('offline'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(mocks.getGoals).toHaveBeenCalledTimes(3));
+    expect(screen.getByText('Added on the phone')).toBeTruthy();
+    expect(screen.queryByText('Could not load goals.')).toBeNull();
+  });
+  it('keeps a goal just added when a refresh that started before the save answers after it', async () => {
+    render(<DailyGoalsPage />);
+    await screen.findByText('No goals for today');
+
+    // A refresh leaves before the save and answers after it, with the list as it was before the new goal.
+    let answerStaleRead: (goals: unknown[]) => void = () => {};
+    mocks.getGoals.mockReturnValueOnce(new Promise((resolve) => { answerStaleRead = resolve; }));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(mocks.getGoals).toHaveBeenCalledTimes(2));
+
+    mocks.createGoal.mockImplementation(async (payload) => ({ id: 'new', ...payload }));
+    fireEvent.change(screen.getByLabelText('Goal title'), { target: { value: 'Plan the audit' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add goal' }));
+    expect(await screen.findByText('Plan the audit')).toBeTruthy();
+
+    answerStaleRead([]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByText('Plan the audit')).toBeTruthy();
+  });
 });

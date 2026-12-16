@@ -74,6 +74,14 @@ describe('api demo mode guard', () => {
     expect(sessionStorage.length).toBe(0);
     expect(localStorage.getItem('token')).toBeNull();
   });
+
+  it('ends the demo when a real account signs in', () => {
+    startDemoSession();
+
+    startSession('issued');
+
+    expect(isDemoMode()).toBe(false);
+  });
 });
 
 describe('normalizeTokenResponse', () => {
