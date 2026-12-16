@@ -1,10 +1,14 @@
-# Демо видеоны сценари (≈ 4 мин)
+# Демо видеоны сценари (≈ 4.5 мин: вэб 3:30 + утас 0:58)
+
+v3 (2026.12.16): `main` (0690a52)-ийг тусдаа worktree-д, шинэ `pp_video` демо сан (seed) дээр бичсэн. Нэмэлт зураг
+авалт: ажил үүсгэж Тэмүүлэнд хуваарилах (ачааллын шалгалт), өдрийн зорилго нэмэх (`/goals`), календарь
+(`/calendar`). Хадмал бүрт «демо» гэж тэмдэглэсэн.
 
 Урьдчилсан хамгаалалтад шаардсан «программын ажиллагааны видео бичлэг». Бичлэг **демо сан** (`pp_demo`,
 seed-ийн жишээ өгөгдөл) дээр, **локал dev орчинд** хийгдэнэ — production (порт 3100/3101) биш. Дэлгэц дээрх
 тоо (K1 ≈ 83%, K3 ≈ 84 г.м.) нь **демо өгөгдөл**; туршилтын ажиллагааны үр дүн биш гэдгийг тайлбарт хэлнэ.
 
-- Вэб хэсэг (1–9-р зураг авалт): `scripts/record_demo.py` Playwright-аар автоматаар бичнэ → `output/Demo_web_menejer_v2.webm`.
+- Вэб хэсэг (1–9-р зураг авалт): `scripts/record_demo.py` Playwright-аар автоматаар бичнэ → `output/Demo_web_menejer_v3.webm`.
 - Утасны хэсэг (10–13): өмнө нь Android эмулятороос бичсэн `output/Demo_utas_ajiltan.mp4` (58 с).
 - Тоглуулах дараалал: вэб → утас. Дуу хоолой хэрэгтэй бол доорх «Хэлэх үг»-ийг уншиж Win+Alt+R-аар бичнэ.
 
@@ -32,4 +36,4 @@ seed-ийн жишээ өгөгдөл) дээр, **локал dev орчинд**
 1. Docker-ийн dev Postgres (5432) асаалттай; демо сан шинэчлэх бол `backend` дотор `$env:DB_DATABASE='pp_demo'; npm run seed`.
 2. API: `backend` дотор `$env:DB_DATABASE='pp_demo'; npm run start:dev` (порт 3000).
 3. Вэб: `admin-web` дотор `npm run dev -- --host 127.0.0.1 --port 3001`.
-4. `python scripts/record_demo.py` (Playwright Chromium, 1280×720) → `output/Demo_web_menejer_v2.webm`.
+4. `python scripts/record_demo.py` (Playwright Chromium, 1280×720) → `output/Demo_web_menejer_v3.webm`.

@@ -10,12 +10,12 @@
 | ☐ | `Urdchilsan_hamgaalalt_iltgel.pptx` | Илтгэл (26 слайд: 18 үндсэн + 8 нөөц) | `python scripts/build_slides_tpl.py` |
 | ☐ | `Urdchilsan_hamgaalalt_iltgel.pdf` | Илтгэл PDF (PowerPoint-гүй компьютерт) | PowerPoint → PDF |
 | ☐ | `Diplom.pdf` | Диплом, хэвлэхэд бэлэн | `latex/` (pdfLaTeX + biber) |
-| ☐ | `Demo_web_menejer_v2.webm` эсвэл `Demo_web_menejer.webm` | Вэб демо (менежер), монгол хадмалтай | `python scripts/record_demo.py` |
+| ☐ | `Demo_web_menejer_v3.webm` | Вэб демо 3:30 (менежер; нэвтрэх, ажил хуваарилах, зорилго, календарь, 5S, тайлан), монгол хадмалтай | `python scripts/record_demo.py` |
 | ☐ | `Demo_utas_ajiltan.mp4` | Утасны демо (ажилтан, сүлжээгүй горим) | Android эмулятор |
 | ☐ | `Buteemj.apk` | Android апп (утсанд суулгах) | `flutter build apk` |
 | ☐ | `Demo_video_tsenarii.md` | Видеоны сценари, хэлэх үг | энэ хавтас |
 
-Видеог хоёуланг нь Chrome эсвэл VLC-ээр урьдчилан нээж тоглож үзнэ (WebM-ийг Windows-ийн Media Player
+Хуучин `Demo_web_menejer.webm`, `_v2.webm`-ийг USB-ээс хассан. Видеог хоёуланг нь Chrome эсвэл VLC-ээр урьдчилан нээж тоглож үзнэ (WebM-ийг Windows-ийн Media Player
 заримдаа тоглуулдаггүй).
 
 ## Өглөө (хамгаалалтаас өмнө, зөвхөн та)
