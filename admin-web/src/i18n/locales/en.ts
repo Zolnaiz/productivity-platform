@@ -1502,6 +1502,8 @@ const en = {
     standardOf: '{{code}} — standard',
     photoOf: '{{code}} — attach a photo',
     qrOf: 'QR code for area {{code}}',
+    downloadQrOf: 'Download the QR code of area {{code}} as PNG',
+    qrDownloadFailed: 'The QR image could not be made. Try another browser.',
     removeOf: 'Remove area {{code}}',
     problem: {
       nameRequired: 'Enter a name.',

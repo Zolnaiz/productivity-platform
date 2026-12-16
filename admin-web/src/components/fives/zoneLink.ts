@@ -61,3 +61,50 @@ export const qrPath = (text: string): QrCode => {
 
   return { size, path: parts.join('') };
 };
+
+/**
+ * The file name of a zone's downloaded code: `5S_A01.png`. The area code is
+ * what is written on the wall, so it is what someone searches their folder for.
+ */
+export const qrPngFileName = (code: string) => `5S_${code.trim().replace(/[^\p{L}\p{N}_-]+/gu, '_') || 'zone'}.png`;
+
+/** Pixels per QR module: about 6 cm across at 300 dpi, big enough to scan from a step away. */
+const PNG_MODULE = 20;
+/** The blank margin a scanner needs around a code, in modules (the QR standard asks for four). */
+const QUIET = 4;
+
+/**
+ * One zone's code as a print-ready PNG, with its code and name under it, for
+ * a single label stuck at the area (the label sheet prints many at once).
+ * Drawn from the same path as the on-screen square, so both scan alike.
+ */
+export const qrPng = (text: string, caption: string[]): Promise<Blob> => {
+  const code = qrPath(text);
+  const side = (code.size + QUIET * 2) * PNG_MODULE;
+  const lineHeight = 44;
+  const canvas = document.createElement('canvas');
+  canvas.width = side;
+  canvas.height = side + caption.length * lineHeight + PNG_MODULE;
+  const context = canvas.getContext('2d');
+  if (!context) return Promise.reject(new Error('Canvas is not available'));
+
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = '#000';
+  context.save();
+  context.scale(PNG_MODULE, PNG_MODULE);
+  context.translate(QUIET, QUIET);
+  context.fill(new Path2D(code.path));
+  context.restore();
+
+  context.textAlign = 'center';
+  caption.forEach((line, index) => {
+    // The first line is the area code, larger; the name under it may be long, so it is fitted to the width.
+    context.font = `${index === 0 ? 'bold 36px' : '28px'} system-ui, sans-serif`;
+    context.fillText(line, side / 2, side + index * lineHeight, side - PNG_MODULE * 2);
+  });
+
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('PNG export failed'))), 'image/png'),
+  );
+};

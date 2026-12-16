@@ -1,6 +1,6 @@
 /** Unit test for zoneLink.ts: where a zone label points. */
-import { describe, expect, it } from 'vitest';
-import { qrPath, zonePath, zoneUrl } from './zoneLink';
+import { describe, expect, it, vi } from 'vitest';
+import { qrPath, qrPng, qrPngFileName, zonePath, zoneUrl } from './zoneLink';
 
 describe('where a zone label points', () => {
   it('names the plan and the zone', () => {
@@ -63,5 +63,36 @@ describe('the square on the label', () => {
     expect(qrPath('https://mpc.example.com/zone/l1/z1').path).not.toBe(
       qrPath('https://mpc.example.com/zone/l1/z2').path,
     );
+  });
+});
+
+describe('a zone code saved as an image', () => {
+  it('is named by the area code, as the wall label says it', () => {
+    expect(qrPngFileName('A01')).toBe('5S_A01.png');
+    expect(qrPngFileName(' Б-2/цех ')).toBe('5S_Б-2_цех.png');
+    expect(qrPngFileName('')).toBe('5S_zone.png');
+  });
+
+  it('draws the code with a quiet margin and writes the code and name under it', async () => {
+    const texts: string[] = [];
+    const context = {
+      fillRect: vi.fn(), fill: vi.fn(), save: vi.fn(), restore: vi.fn(), scale: vi.fn(), translate: vi.fn(),
+      fillText: (line: string) => texts.push(line),
+    };
+    vi.stubGlobal('Path2D', class { constructor(public d: string) {} });
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
+    const toBlob = vi
+      .spyOn(HTMLCanvasElement.prototype, 'toBlob')
+      .mockImplementation((done) => done(new Blob(['png'], { type: 'image/png' })));
+
+    const png = await qrPng('https://example.com/zone/p/z', ['A01', 'Assembly']);
+
+    expect(png.type).toBe('image/png');
+    expect(context.translate).toHaveBeenCalledWith(4, 4);
+    expect(context.fill).toHaveBeenCalledTimes(1);
+    expect(texts).toEqual(['A01', 'Assembly']);
+    getContext.mockRestore();
+    toBlob.mockRestore();
+    vi.unstubAllGlobals();
   });
 });

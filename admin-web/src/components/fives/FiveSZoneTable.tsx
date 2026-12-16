@@ -3,7 +3,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ImagePlus, Plus, Trash2 } from 'lucide-react';
+import { Download, ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Button from '../common/Button';
 import Card from '../common/Card';
@@ -16,7 +16,8 @@ import { peopleService } from '../../services/people.service';
 import type { FiveSLayoutPlan, FiveSZone } from '../../types/fiveS.types';
 import type { TeamUser } from '../../types/people.types';
 import { newZone, zoneProblems } from './zoneTable';
-import { qrPath, zonePath, zoneUrl } from './zoneLink';
+import { saveFile } from './floorPlanExport';
+import { qrPath, qrPng, qrPngFileName, zonePath, zoneUrl } from './zoneLink';
 
 const cell = 'w-full rounded border border-gray-300 px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white';
 
@@ -134,6 +135,18 @@ const FiveSZoneTable: React.FC = () => {
       setError(apiErrorMessage(saveError, t));
     } finally {
       setSaving(false);
+    }
+  };
+
+  /** Saves one area's QR as a PNG with its code and name under it, to print and stick at that area. */
+  const downloadQr = async (zone: FiveSZone) => {
+    if (!plan) return;
+    setError(null);
+    try {
+      const png = await qrPng(zoneUrl(window.location.origin, plan.id, zone.id), [zone.code, zone.name]);
+      saveFile(png, 'image/png', qrPngFileName(zone.code));
+    } catch {
+      setError(t('fiveSTable.qrDownloadFailed'));
     }
   };
 
@@ -342,6 +355,17 @@ const FiveSZoneTable: React.FC = () => {
                             label={t('fiveSTable.qrOf', { code: zone.code })}
                           />
                         </Link>
+                      )}
+                      {plan && (
+                        <button
+                          type="button"
+                          className="mt-1 inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"
+                          aria-label={t('fiveSTable.downloadQrOf', { code: zone.code })}
+                          onClick={() => downloadQr(zone)}
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          PNG
+                        </button>
                       )}
                     </td>
                     {canEdit && (

@@ -1497,6 +1497,8 @@ const mn: Translations<typeof en> = {
     standardOf: '{{code}} — стандарт',
     photoOf: '{{code}} — зураг хавсаргах',
     qrOf: '{{code}} талбайн QR код',
+    downloadQrOf: '{{code}} талбайн QR кодыг PNG-ээр татах',
+    qrDownloadFailed: 'QR зургийг үүсгэж чадсангүй. Өөр хөтөч ашиглаад үзнэ үү.',
     removeOf: '{{code}} талбайг устгах',
     problem: {
       nameRequired: 'Нэр бичнэ үү.',

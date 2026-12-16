@@ -22,6 +22,12 @@ vi.mock('../../services/people.service', () => ({ peopleService: { getMembers: m
 vi.mock('../../services/attachment.service', () => ({
   attachmentService: { list: mocks.list, upload: mocks.upload },
 }));
+const download = vi.hoisted(() => ({ saveFile: vi.fn(), qrPng: vi.fn() }));
+vi.mock('./floorPlanExport', () => ({ saveFile: download.saveFile }));
+vi.mock('./zoneLink', async (original) => ({
+  ...(await original<typeof import('./zoneLink')>()),
+  qrPng: download.qrPng,
+}));
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ hasPermission: () => mocks.canEdit }),
 }));
@@ -47,6 +53,8 @@ describe('5S area table', () => {
     mocks.getMembers.mockResolvedValue([{ id: 'u1', firstName: 'Bat', lastName: 'Dorj' }]);
     mocks.list.mockResolvedValue([]);
     mocks.savePlan.mockImplementation(async (saved) => saved);
+    download.saveFile.mockReset();
+    download.qrPng.mockReset();
   });
 
   it('lists the areas with a QR code each', async () => {
@@ -54,6 +62,27 @@ describe('5S area table', () => {
 
     expect(await screen.findByDisplayValue('Assembly')).toBeTruthy();
     expect(screen.getByRole('img', { name: 'QR code for area A01' })).toBeTruthy();
+  });
+
+  it('downloads an area\'s QR as a PNG named by its code, with its code and name under it', async () => {
+    const png = new Blob(['png'], { type: 'image/png' });
+    download.qrPng.mockResolvedValue(png);
+    renderTable();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Download the QR code of area A01 as PNG' }));
+
+    await waitFor(() => expect(download.saveFile).toHaveBeenCalledWith(png, 'image/png', '5S_A01.png'));
+    expect(download.qrPng).toHaveBeenCalledWith(expect.stringMatching(/\/zone\/plan-1\/z1$/), ['A01', 'Assembly']);
+  });
+
+  it('says so when the QR image cannot be made', async () => {
+    download.qrPng.mockRejectedValue(new Error('no canvas'));
+    renderTable();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Download the QR code of area A01 as PNG' }));
+
+    expect(await screen.findByText('The QR image could not be made. Try another browser.')).toBeTruthy();
+    expect(download.saveFile).not.toHaveBeenCalled();
   });
 
   it('adds a row, edits it and saves the plan with the new area, area size and owner', async () => {
