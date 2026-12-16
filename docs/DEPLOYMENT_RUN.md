@@ -79,6 +79,8 @@ error while interpolating services.backend.environment.JWT_SECRET: required vari
 docker compose --env-file .env.production -f docker-compose.prod.yml build
 ```
 
+From Git Bash, put `MSYS_NO_PATHCONV=1` in front of every `docker compose` command (`MSYS_NO_PATHCONV=1 docker compose ... build`). Without it Git Bash turns `VITE_API_URL=/api` into `C:/Program Files/Git/api` on the way to Docker, and the web would send every request there; the web build now stops with that message instead (`admin-web/apiUrlCheck.ts`). PowerShell does not convert paths.
+
 ```
  Image agent-...-admin-web Built
  Image agent-...-backend Built
