@@ -44,4 +44,52 @@ describe('my calendar', () => {
       { id: 'leave-l1', kind: 'leave', date: '2026-11-25', title: 'vacation', done: false, late: false, path: '/account', until: '2026-12-02' },
     ]);
   });
+
+  it('adds work I gave to others, after my own, naming whom it went to', () => {
+    const items = myCalendar(
+      {
+        tasks: [{ id: 't1', title: 'My own', dueDate: '2026-11-28', status: 'todo' }],
+        assigned: [
+          { id: 'a1', title: 'Check the press', dueDate: '2026-11-28', status: 'todo', assigneeId: 'bat' },
+          { id: 'a2', title: 'Old order', dueDate: '2026-11-25', status: 'done', assigneeId: 'bat' },
+          { id: 'a3', title: 'Nobody on it', dueDate: '2026-11-28', status: 'todo', assigneeId: null },
+        ],
+        directives: [],
+        goals: [],
+        pins: [],
+      },
+      '2026-11-20',
+      '2026-12-31',
+      '2026-11-27',
+    );
+    expect(items.map((i) => [i.date, i.kind, i.title])).toEqual([
+      ['2026-11-25', 'assigned', 'Old order'],
+      ['2026-11-28', 'task', 'My own'],
+      ['2026-11-28', 'assigned', 'Check the press'],
+    ]);
+    expect(items[0]).toMatchObject({ done: true, late: false, path: '/tasks', assigneeId: 'bat' });
+  });
+
+  it('adds my goals for the day, done or not, never late', () => {
+    const items = myCalendar(
+      {
+        tasks: [],
+        directives: [],
+        goals: [],
+        pins: [],
+        dailyGoals: [
+          { id: 'g1', title: 'Clear the inbox', date: '2026-11-26', completed: false },
+          { id: 'g2', title: 'Call two suppliers', date: '2026-11-27', completed: true },
+          { id: 'g3', title: 'Out of range', date: '2026-11-10', completed: false },
+        ],
+      },
+      '2026-11-20',
+      '2026-12-31',
+      '2026-11-27',
+    );
+    expect(items).toEqual([
+      { id: 'daily-g1', kind: 'daily', date: '2026-11-26', title: 'Clear the inbox', done: false, late: false, path: '/goals' },
+      { id: 'daily-g2', kind: 'daily', date: '2026-11-27', title: 'Call two suppliers', done: true, late: false, path: '/goals' },
+    ]);
+  });
 });
