@@ -27,6 +27,7 @@ import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { dashboardFigures } from './dashboard-summary';
 import { WeeklyCheckin } from './entities/weekly-checkin.entity';
 import { verifyImprovements } from './improvement-verification';
+import { projectProgressPercent } from './monthly-people';
 import { buildMonthlyReport, MonthRecords, OrganizationRecords, selectMonthRecords } from './monthly-report';
 import { FiveSRecords } from './five-s-records';
 import { TaskRecords } from './task-records';
@@ -218,11 +219,21 @@ export class OperationsService {
     return this.fiveS.restoreLayoutVersion(layoutId, versionId, user);
   }
 
+  /**
+   * The organization's projects, each with the progress its tasks show.
+   *
+   * `project.progress` is an estimate typed for a project that has no tasks yet. Sent as it stood, every screen that
+   * read it (home, analytics, the action centre, search) showed another figure than the projects page.
+   */
   findProjects(user: CurrentUser) {
-    return this.projects.find({
-      where: this.scope.organizationWhere(user),
-      order: { createdAt: 'DESC' },
-    });
+    const where = this.scope.organizationWhere(user);
+
+    return Promise.all([
+      this.projects.find({ where, order: { createdAt: 'DESC' } }),
+      this.tasks.find({ where, select: ['id', 'projectId', 'status'] }),
+    ]).then(([projects, tasks]) =>
+      projects.map((project) => ({ ...project, progress: projectProgressPercent(project, tasks) })),
+    );
   }
 
   createProject(payload: Partial<Project>, user: CurrentUser) {

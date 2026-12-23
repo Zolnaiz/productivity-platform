@@ -89,6 +89,29 @@ describe('OperationsService organization scoping', () => {
     });
   });
 
+  it('sends a project with the progress its tasks show, so no screen can show another figure', async () => {
+    const { service, repositories } = createService();
+    repositories.projects.find.mockResolvedValue([
+      { id: 'finished', progress: 0 },
+      { id: 'no-tasks', progress: 35 },
+    ]);
+    repositories.tasks.find.mockResolvedValue([
+      { projectId: 'finished', status: 'done' },
+      { projectId: 'finished', status: 'done' },
+    ]);
+
+    const projects = await service.findProjects({ id: 'user-1', organizationId: 'org-1' });
+
+    expect(projects).toEqual([
+      { id: 'finished', progress: 100 },
+      { id: 'no-tasks', progress: 35 },
+    ]);
+    expect(repositories.tasks.find).toHaveBeenCalledWith({
+      where: { organizationId: 'org-1' },
+      select: ['id', 'projectId', 'status'],
+    });
+  });
+
   it('uses the authenticated organization when create payload includes another organization', async () => {
     const { service, repositories } = createService();
 

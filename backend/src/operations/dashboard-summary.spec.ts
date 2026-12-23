@@ -26,6 +26,36 @@ describe('dashboardFigures', () => {
     expect(figures.recent.tasks.map((task) => task.id)).toEqual(['t1', 't5', 't3', 't4', 't2']);
   });
 
+  it('sends the latest audits: the page has a list for them and said none were recorded', () => {
+    const auditRuns = ['2026-12-01', '2026-12-09', '2026-12-03'].map((day, index) => ({
+      id: `a${index}`,
+      score: 80,
+      createdAt: at(day),
+    }));
+
+    const figures = dashboardFigures(records({ auditRuns } as never), { id: 'm1', role: 'manager' });
+
+    expect(figures.recent.auditRuns.map((run) => run.id)).toEqual(['a1', 'a2', 'a0']);
+  });
+
+  it('gives a recent project the progress its tasks show, not the typed estimate', () => {
+    const projects = [
+      { id: 'finished', progress: 0, createdAt: at('2026-12-02') },
+      { id: 'no-tasks', progress: 35, createdAt: at('2026-12-01') },
+    ];
+    const tasks = [
+      { id: 't1', projectId: 'finished', status: 'done' },
+      { id: 't2', projectId: 'finished', status: 'done' },
+    ];
+
+    const figures = dashboardFigures(records({ projects, tasks } as never), { id: 'm1', role: 'manager' });
+
+    expect(figures.recent.projects.map((project) => [project.id, project.progress])).toEqual([
+      ['finished', 100],
+      ['no-tasks', 35],
+    ]);
+  });
+
   it('counts only an operator’s own work for them', () => {
     const tasks = [
       { id: 'mine', assigneeId: 'u1', status: 'done', createdAt: at('2026-12-01') },
