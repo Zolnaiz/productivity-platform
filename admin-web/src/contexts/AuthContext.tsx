@@ -10,6 +10,7 @@ import {
   forgetStoredCredentials,
   isDemoEnabled,
   isDemoMode,
+  isSessionOver,
   refreshSession,
   startDemoSession,
   startSession,
@@ -25,6 +26,10 @@ interface AuthContextType {
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  /** Somebody is signed in here, but the server does not answer, so their session cannot be restored yet. */
+  serverAway: boolean;
+  /** Asks the server for the session again now, rather than at the next try. */
+  retrySession: () => Promise<void>;
   login: (credentials: LoginCredentials) => Promise<void>;
   loginDemo: () => void;
   logout: () => Promise<void>;
@@ -42,6 +47,9 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
  * signed in. It is never sent anywhere: the demo has no server session.
  */
 const DEMO_TOKEN = 'demo-token';
+
+/** How often a page opened while the server was away asks for it again. */
+const SERVER_RETRY_MS = 5000;
 
 /**
  * What the server says this person may do.
@@ -110,48 +118,75 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { addNotification } = useNotification();
   const { t } = useTranslation();
 
+  const [serverAway, setServerAway] = useState(false);
+
   // A page load: the token is not kept anywhere a reload can find it, so a
   // session is restored from the refresh cookie, or there is none.
-  useEffect(() => {
-    const restoreSession = async () => {
-      const savedUser = readStoredUser();
+  const retrySession = useCallback(async () => {
+    const savedUser = readStoredUser();
 
-      // The demo workspace never had a server session to restore.
-      if (isDemoMode() && savedUser) {
-        setToken(DEMO_TOKEN);
+    // The demo workspace never had a server session to restore.
+    if (isDemoMode() && savedUser) {
+      setToken(DEMO_TOKEN);
+      setUser(savedUser);
+      return;
+    }
+
+    // Nobody signed in in this browser: no request to make.
+    if (!savedUser && !hadStoredToken()) {
+      clearSession();
+      setServerAway(false);
+      return;
+    }
+
+    // With a new token, the profile kept from last time is enough to go on with.
+    let restored = false;
+    try {
+      const freshToken = await refreshSession();
+      // On the cookie now: what an earlier version left in storage goes.
+      forgetStoredCredentials();
+      setToken(freshToken);
+      if (savedUser) {
         setUser(savedUser);
+        setServerAway(false);
+        restored = true;
+      }
+
+      const userData = await authService.getMe();
+      const withPermissions = { ...userData, permissions: await fetchPermissions() };
+      setUser(withPermissions);
+      setServerAway(false);
+      localStorage.setItem('user', JSON.stringify(withPermissions));
+    } catch (error) {
+      if (!isSessionOver(error)) {
+        // The server is being restarted, or the network is down: nobody is
+        // signed out for that. Asked again until it answers.
+        setServerAway(!restored);
         return;
       }
-
-      // Nobody signed in in this browser: no request to make.
-      if (!savedUser && !hadStoredToken()) {
-        clearSession();
-        return;
-      }
-
-      try {
-        const freshToken = await refreshSession();
-        // On the cookie now: what an earlier version left in storage goes.
-        forgetStoredCredentials();
-        setToken(freshToken);
-        if (savedUser) setUser(savedUser);
-
-        const userData = await authService.getMe();
-        const withPermissions = { ...userData, permissions: await fetchPermissions() };
-        setUser(withPermissions);
-        localStorage.setItem('user', JSON.stringify(withPermissions));
-      } catch (error) {
-        // The cookie expired, was revoked by a password change, or the
-        // account was closed: signed out, and the sign-in page says so.
-        console.warn('Session could not be restored:', error);
-        clearSession();
-        setToken(null);
-        setUser(null);
-      }
-    };
-
-    restoreSession().finally(() => setIsLoading(false));
+      // The cookie expired, was revoked by a password change, or the
+      // account was closed: signed out, and the sign-in page says so.
+      console.warn('Session could not be restored:', error);
+      clearSession();
+      setToken(null);
+      setUser(null);
+      setServerAway(false);
+    }
   }, []);
+
+  useEffect(() => {
+    retrySession().finally(() => setIsLoading(false));
+  }, [retrySession]);
+
+  useEffect(() => {
+    if (!serverAway) return undefined;
+    const timer = window.setInterval(retrySession, SERVER_RETRY_MS);
+    window.addEventListener('online', retrySession);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', retrySession);
+    };
+  }, [serverAway, retrySession]);
 
   // Нэвтрэх функц
   const login = useCallback(async (credentials: LoginCredentials) => {
@@ -168,6 +203,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // so does anything remembered for a previous sign-in.
       startSession(response.token);
       setToken(response.token);
+      setServerAway(false);
 
       // After the token is set, so the request for it is authenticated.
       const signedIn = { ...response.user, permissions: await fetchPermissions() };
@@ -299,6 +335,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     token,
     isAuthenticated: !!token && !!user,
     isLoading,
+    serverAway,
+    retrySession,
     login,
     loginDemo,
     logout,

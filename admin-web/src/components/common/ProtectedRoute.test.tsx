@@ -7,6 +7,8 @@ import ProtectedRoute from './ProtectedRoute';
 const authState = vi.hoisted(() => ({
   isAuthenticated: false,
   isLoading: false,
+  serverAway: false,
+  retrySession: vi.fn(async () => undefined),
   user: null as null | { roles: string[] },
   permissions: [] as string[],
   knowsPermissions: false,
@@ -39,6 +41,7 @@ describe('ProtectedRoute', () => {
   beforeEach(() => {
     authState.isAuthenticated = false;
     authState.isLoading = false;
+    authState.serverAway = false;
     authState.user = null;
     authState.permissions = [];
     authState.knowsPermissions = false;
@@ -55,6 +58,16 @@ describe('ProtectedRoute', () => {
     renderRoute();
 
     expect(screen.getByText('Login page')).toBeTruthy();
+  });
+
+  it('waits for a server that does not answer instead of asking for a password', () => {
+    authState.serverAway = true;
+
+    renderRoute();
+
+    expect(screen.queryByText('Login page')).toBeNull();
+    screen.getByRole('button', { name: 'Try again now' }).click();
+    expect(authState.retrySession).toHaveBeenCalledTimes(1);
   });
 
   it('redirects authenticated users without required roles to dashboard', () => {

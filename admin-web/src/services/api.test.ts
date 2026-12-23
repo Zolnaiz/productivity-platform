@@ -175,6 +175,8 @@ describe('401 handling', () => {
     Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
     localStorage.clear();
     delete (api.defaults as { adapter?: unknown }).adapter;
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('lets a rejected sign-in reach the caller instead of treating it as an expired session', async () => {
@@ -190,11 +192,39 @@ describe('401 handling', () => {
 
   it('still clears auth and returns to login when a real session expires', async () => {
     setAccessToken('stale-token');
+    vi.spyOn(axios, 'post').mockRejectedValue({ response: { status: 401, data: { errorCode: 'AUTH_SESSION_EXPIRED' } } });
     (api.defaults as { adapter?: unknown }).adapter = () => unauthorized('/operations/projects');
 
     await expect(post('/operations/projects', {})).rejects.toBeTruthy();
     expect(getAccessToken()).toBeNull();
     expect(navigatedTo).toBe('/login');
+  });
+
+  it.each([
+    ['a gateway answers for a server being restarted', { response: { status: 502 } }],
+    ['too many people ask at once', { response: { status: 429 } }],
+    ['the connection drops', new Error('Network Error')],
+  ])('keeps the person signed in when %s', async (_when, failure) => {
+    // Every hour each open page renews its token. One 502 at that moment used to throw the person out to the sign-in
+    // page, with whatever they were typing.
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 500 });
+    setAccessToken('stale-token');
+    localStorage.setItem('user', '{"id":"u1"}');
+    const asked = vi.spyOn(axios, 'post').mockRejectedValue(failure);
+    (api.defaults as { adapter?: unknown }).adapter = () => unauthorized('/operations/projects');
+
+    await expect(post('/operations/projects', {})).rejects.toBe(failure);
+
+    expect(asked).toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem('user')).toBe('{"id":"u1"}');
+    expect(navigatedTo).toBeNull();
+  });
+
+  it('goes on when the server answers the second time', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 500 });
+    vi.spyOn(axios, 'post').mockRejectedValueOnce({ response: { status: 502 } }).mockResolvedValueOnce({ data: { access_token: 'fresh' } });
+
+    await expect(refreshSession()).resolves.toBe('fresh');
   });
 });
 
