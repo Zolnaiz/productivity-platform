@@ -20,7 +20,7 @@ import StandardPhoto from '../components/fives/StandardPhoto';
 import { peopleService } from '../services/people.service';
 import { Department } from '../types/people.types';
 import { useAuth } from '../contexts/AuthContext';
-import { localDay } from '../utils/localDay';
+import { dayOfStamp, localDay } from '../utils/localDay';
 
 /**
  * One area, for somebody standing in front of its label.
@@ -395,7 +395,7 @@ const ZonePage: React.FC = () => {
           <div className="flex justify-between gap-4">
             <dt className="text-gray-500">{t('zone.lastAudit')}</dt>
             <dd className="tabular-nums text-gray-800 dark:text-gray-200">
-              {zone.lastAuditAt || t('zone.never')}
+              {dayOfStamp(zone.lastAuditAt) || t('zone.never')}
               {zone.lastAuditScore !== undefined && ` · ${zone.lastAuditScore}%`}
             </dd>
           </div>

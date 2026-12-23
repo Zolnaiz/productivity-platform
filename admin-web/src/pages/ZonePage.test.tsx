@@ -200,6 +200,16 @@ describe('the page a zone label opens', () => {
     expect(screen.getByText(/82%/)).toBeTruthy();
   });
 
+  it('gives the last audit as a day, not the moment the server stamped', async () => {
+    serviceMocks.getPlan.mockResolvedValue(
+      plan({ zones: [zone({ lastAuditAt: '2026-12-23T04:07:19.219Z', lastAuditScore: 66 })] }),
+    );
+
+    renderZone();
+
+    expect(await screen.findByText('2026-12-23 · 66%')).toBeTruthy();
+  });
+
   it('says so when the label has outlived its area', async () => {
     // Areas get merged, renamed and retired; an empty page would read as the
     // application being broken.
