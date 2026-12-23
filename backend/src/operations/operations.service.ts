@@ -91,7 +91,7 @@ export class OperationsService {
       tasks, projects, fiveSLayouts, guidelines, notifications, scope: this.scope, fiveS: this.fiveS, users, workload, approvals,
     });
     this.audits = new AuditRecords({
-      auditTemplates, auditRuns, fiveSLayouts, layoutVersions, scope: this.scope, fiveS: this.fiveS,
+      auditTemplates, auditRuns, fiveSLayouts, layoutVersions, tasks, scope: this.scope, fiveS: this.fiveS,
       raiseTask: (payload, user) => this.taskRecords.createTask(payload, user),
     });
   }
@@ -441,6 +441,10 @@ export class OperationsService {
 
   findAuditRuns(user: CurrentUser, zoneId?: string) {
     return this.audits.findAuditRuns(user, zoneId);
+  }
+
+  findAreaStanding(user: CurrentUser) {
+    return this.audits.findAreaStanding(user);
   }
 
   createAuditRun(payload: Partial<AuditRun>, user: CurrentUser) {

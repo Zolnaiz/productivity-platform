@@ -226,6 +226,13 @@ export class OperationsController {
     return this.operationsService.findFiveSRooms(req.user);
   }
 
+  /** How every area has been scoring and the fix still open on it, for the areas page (area-standing.ts). */
+  @Get('five-s-areas')
+  @RequirePermission('audits:read')
+  findAreaStanding(@Request() req) {
+    return this.operationsService.findAreaStanding(req.user);
+  }
+
   @Post('five-s-layouts')
   @RequirePermission('zones:create')
   createFiveSLayout(@Body() body: CreateFiveSLayoutDto, @Request() req) {

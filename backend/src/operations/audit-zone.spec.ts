@@ -243,6 +243,46 @@ describe('reading a zone audit history', () => {
   });
 });
 
+/** What a card of the areas page is drawn from: the last checks, and the fix to open when there is one. */
+describe('how every area stands', () => {
+  const run = (id: string, zoneId: string, score: number) => ({ id, zoneId, score, createdAt: new Date('2026-12-20T04:00:00Z') });
+  const runA = '7f0c0d5e-0c1b-4a55-9b1e-1d6c5a1f0a01';
+  const runB = '7f0c0d5e-0c1b-4a55-9b1e-1d6c5a1f0a02';
+
+  it('reads the checks without their answers, and finds the area of each open fix through its run', async () => {
+    const { service, repositories } = createService();
+    repositories.auditRuns.find
+      .mockResolvedValueOnce([run(runA, 'zone-a', 66), run(runB, 'zone-b', 92)])
+      .mockResolvedValueOnce([{ id: runA, zoneId: 'zone-a' }]);
+    repositories.tasks.find.mockResolvedValue([
+      { id: 'fix-new', sourceId: runA },
+      // A due check, not a fix: its source is the area and not a run.
+      { id: 'due-task', sourceId: 'due-zone-b' },
+    ]);
+
+    const areas = await service.findAreaStanding({ ...user, role: 'manager' });
+
+    expect(areas.map(({ zoneId, checks, fixId }) => [zoneId, checks[0].score, fixId])).toEqual([
+      ['zone-a', 66, 'fix-new'],
+      ['zone-b', 92, undefined],
+    ]);
+    const [checks, ofFixes] = repositories.auditRuns.find.mock.calls.map(([query]) => query);
+    expect(checks.select).toEqual({ id: true, zoneId: true, score: true, createdAt: true });
+    expect(ofFixes.where.id.value).toEqual([runA]);
+  });
+
+  it("points an employee only to a fix of their own, and asks for no runs when there is none", async () => {
+    const { service, repositories } = createService();
+    repositories.auditRuns.find.mockResolvedValue([]);
+    repositories.tasks.find.mockResolvedValue([]);
+
+    await service.findAreaStanding({ ...user, role: 'user' });
+
+    expect(repositories.tasks.find.mock.calls[0][0].where).toMatchObject({ organizationId: 'org-1', assigneeId: 'user-1' });
+    expect(repositories.auditRuns.find).toHaveBeenCalledTimes(1);
+  });
+});
+
 /**
  * A score is a measurement, and a measurement nobody acts on is a number.
  *

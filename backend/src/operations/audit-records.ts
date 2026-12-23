@@ -5,8 +5,10 @@
  * corrective work goes through TaskRecords.createTask (handed in as `raiseTask`) so it is deduped and announced like
  * any other task.
  */
-import { Repository } from 'typeorm';
+import { isUUID } from 'class-validator';
+import { In, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
+import { CHECKS_SINCE_DAYS, standingOf } from './area-standing';
 import { scoreFromAnswers } from './audit-score';
 import { AuditRun } from './entities/audit-run.entity';
 import { AuditTemplate } from './entities/audit-template.entity';
@@ -40,6 +42,7 @@ export interface AuditRecordsDeps {
   auditRuns: Repository<AuditRun>;
   fiveSLayouts: Repository<FiveSLayout>;
   layoutVersions: Repository<FiveSLayoutVersion>;
+  tasks: Repository<WorkTask>;
   scope: OrganizationScope;
   fiveS: FiveSRecords;
   /** TaskRecords.createTask: raises (or finds the open) corrective task. */
@@ -82,6 +85,55 @@ export class AuditRecords {
       where: zoneId ? { ...where, zoneId } : where,
       order: { createdAt: 'DESC' },
     });
+  }
+
+  /** The last checks of every area and the fix still open on it (area-standing.ts); no answers, so the list stays light. */
+  async findAreaStanding(user: CurrentUser) {
+    const { auditRuns, scope } = this.deps;
+    const since = new Date();
+    since.setDate(since.getDate() - CHECKS_SINCE_DAYS);
+    const [checks, fixes] = await Promise.all([
+      auditRuns.find({
+        where: { ...scope.organizationWhere(user), zoneId: Not(IsNull()), status: Not('draft'), createdAt: MoreThan(since) },
+        select: { id: true, zoneId: true, score: true, createdAt: true },
+        order: { createdAt: 'DESC' },
+      }),
+      this.openFixes(user),
+    ]);
+    return standingOf(checks, fixes);
+  }
+
+  /**
+   * The fixes still open, by the area whose check raised them; the newest where an area has several. An employee is
+   * given only their own, the same as in the task list (TaskRecords.findTasks): a link to anybody else's would open
+   * nothing.
+   */
+  private async openFixes(user: CurrentUser) {
+    const { auditRuns, tasks, scope } = this.deps;
+    const where = scope.organizationWhere(user);
+    const open = await tasks.find({
+      where: {
+        ...where,
+        sourceType: TaskSource.AUDIT_RUN,
+        status: Not(TaskStatus.DONE),
+        ...(user?.role === 'user' ? { assigneeId: user.id } : {}),
+      },
+      order: { createdAt: 'DESC' },
+    });
+    // The scheduler's «a check is due» tasks share the source type under an id of their own (due-<area>); those ask
+    // for a check and are not a fix, and such an id is not one the runs' key column could be asked for.
+    const byRun = new Map(open.filter((task) => isUUID(task.sourceId)).map((task) => [task.sourceId!, task]));
+    const runs = byRun.size
+      ? await auditRuns.find({ where: { ...where, id: In([...byRun.keys()]), zoneId: Not(IsNull()) }, select: { id: true, zoneId: true } })
+      : [];
+    const areaOf = new Map(runs.map((run) => [run.id, run.zoneId!]));
+
+    const fixes = new Map<string, WorkTask>();
+    for (const [runId, task] of byRun) {
+      const zoneId = areaOf.get(runId);
+      if (zoneId && !fixes.has(zoneId)) fixes.set(zoneId, task);
+    }
+    return fixes;
   }
 
   async createAuditRun(payload: Partial<AuditRun>, user: CurrentUser) {
