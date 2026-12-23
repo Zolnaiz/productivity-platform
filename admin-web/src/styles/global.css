@@ -3,6 +3,15 @@
 @tailwind utilities;
 
 @layer base {
+  /*
+    One column that may shrink, until a breakpoint asks for more. A grid with only `md:grid-cols-2` has an `auto`
+    column on a phone, as wide as its longest word: tasks, analytics and four more pages scrolled sideways at 390 px.
+    Any `grid-cols-*` on the element comes later in the stylesheet and wins.
+  */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   :root {
     --color-primary: 59 130 246;
     --color-secondary: 139 92 246;

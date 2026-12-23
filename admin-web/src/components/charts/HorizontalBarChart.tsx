@@ -123,7 +123,10 @@ const HorizontalBarChart: React.FC<HorizontalBarChartProps> = ({
               />
               <Tooltip
                 cursor={{ fill: theme.ink.grid, fillOpacity: 0.35 }}
+                // A long name wraps. On one line it was wider than a phone and the whole page scrolled sideways.
+                wrapperStyle={{ maxWidth: '50%' }}
                 contentStyle={{
+                  whiteSpace: 'normal',
                   backgroundColor: theme.ink.tooltipBg,
                   border: `1px solid ${theme.ink.tooltipBorder}`,
                   borderRadius: '0.5rem',
