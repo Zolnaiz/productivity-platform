@@ -1,0 +1,7 @@
+{
+  // Tests compile each file on its own (no cross-file type check), which makes
+  // jest several times faster. Types are still checked: `npm run typecheck`
+  // runs tsc over the sources and the specs (tsconfig.typecheck.json), in CI too.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "isolatedModules": true }
+}

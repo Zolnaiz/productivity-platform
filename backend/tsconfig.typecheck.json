@@ -1,0 +1,7 @@
+{
+  // The type check that jest no longer does: every source file and spec.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true, "incremental": false },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

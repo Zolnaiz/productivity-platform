@@ -31,6 +31,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Jest compiles each file on its own (tsconfig.jest.json) for speed, so the
+      # type check of sources and specs runs here instead.
+      - name: Type check
+        run: npm run typecheck
+
       # With coverage, kept for the coverage job below, which merges it with the use-case tests' (STATUS P2-17).
       - name: Test
         run: npm test -- --runInBand --coverage --coverageReporters=json
