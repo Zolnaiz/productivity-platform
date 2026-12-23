@@ -2599,6 +2599,7 @@ const mn: Translations<typeof en> = {
     deliverableApproved: 'Таны баримт батлагдлаа: {{title}}',
     deliverableReturned: 'Таны баримтыг буцаалаа: {{title}}',
     stepReady: 'Өмнөх алхам дууслаа, эхэлж болно: {{title}}',
+    taskComment: 'Шинэ сэтгэгдэл: {{title}}',
     directiveSent: 'Шинэ чиглэл ирлээ: {{title}}',
     directiveAccepted: 'Чиглэлийг хүлээн авлаа: {{title}}',
     directiveDone: 'Чиглэл биеллээ: {{title}}',

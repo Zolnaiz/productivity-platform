@@ -66,10 +66,10 @@ export const myCalendar = (sources: CalendarSources, from: string, to: string, t
   const wording = (t: CalendarTask) => (t.titleKey ? { titleKey: t.titleKey, titleParams: t.titleParams ?? null } : {});
   const order: Record<CalendarKind, number> = { leave: -1, task: 0, assigned: 1, directive: 2, goal: 3, daily: 4, pin: 5 };
   return [
-    ...sources.tasks.filter((t) => inRange(day(t.dueDate))).map((t) => ({ ...item('task', t.id, t.title, day(t.dueDate)!, t.status === 'done', '/tasks'), ...wording(t) })),
+    ...sources.tasks.filter((t) => inRange(day(t.dueDate))).map((t) => ({ ...item('task', t.id, t.title, day(t.dueDate)!, t.status === 'done', `/tasks/${t.id}`), ...wording(t) })),
     ...(sources.assigned ?? [])
       .filter((t) => !!t.assigneeId && inRange(day(t.dueDate)))
-      .map((t) => ({ ...item('assigned', t.id, t.title, day(t.dueDate)!, t.status === 'done', '/tasks'), assigneeId: t.assigneeId!, ...wording(t) })),
+      .map((t) => ({ ...item('assigned', t.id, t.title, day(t.dueDate)!, t.status === 'done', `/tasks/${t.id}`), assigneeId: t.assigneeId!, ...wording(t) })),
     ...sources.directives.filter((d) => inRange(day(d.dueDate))).map((d) => item('directive', d.id, d.title, day(d.dueDate)!, d.status === 'done', '/dashboard')),
     ...sources.goals.filter((g) => inRange(day(g.dueDate))).map((g) => item('goal', g.id, g.skill, day(g.dueDate)!, g.status === 'done', '/development')),
     ...(sources.dailyGoals ?? [])

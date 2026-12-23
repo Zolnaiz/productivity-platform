@@ -29,7 +29,7 @@ describe('my calendar', () => {
       ['2026-11-28', 'pin', 'Call supplier'],
       ['2026-11-30', 'goal', 'Welding'],
     ]);
-    expect(items[0]).toMatchObject({ late: true, done: false, path: '/tasks' });
+    expect(items[0]).toMatchObject({ late: true, done: false, path: '/tasks/t1' });
     expect(items[1]).toMatchObject({ late: false, done: true });
   });
 
@@ -67,7 +67,7 @@ describe('my calendar', () => {
       ['2026-11-28', 'task', 'My own'],
       ['2026-11-28', 'assigned', 'Check the press'],
     ]);
-    expect(items[0]).toMatchObject({ done: true, late: false, path: '/tasks', assigneeId: 'bat' });
+    expect(items[0]).toMatchObject({ done: true, late: false, path: '/tasks/a2', assigneeId: 'bat' });
   });
 
   it('adds my goals for the day, done or not, never late', () => {

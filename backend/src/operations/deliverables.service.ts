@@ -191,7 +191,7 @@ export class DeliverablesService {
         titleKey,
         titleParams: { title: task.title },
         body,
-        link: '/tasks',
+        link: `/tasks/${task.id}`,
         sourceType: 'work_task_review',
         sourceId: `${task.id}:${titleKey}:${Date.now()}`,
       });

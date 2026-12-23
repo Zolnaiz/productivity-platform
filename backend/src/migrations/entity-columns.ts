@@ -27,6 +27,7 @@ export const readAll = (dir: string, match: RegExp): string[] => {
 export const liveTables = [
   'projects',
   'work_tasks',
+  'task_comments',
   'work_logs',
   'time_entries',
   'audit_templates',

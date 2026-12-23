@@ -226,7 +226,7 @@ export class TaskRecords {
         body: task.dueDate ? `Due ${task.dueDate}` : '',
         bodyKey: task.dueDate ? 'raised.dueOn' : undefined,
         bodyParams: task.dueDate ? { date: String(task.dueDate).slice(0, 10) } : undefined,
-        link: '/tasks',
+        link: `/tasks/${task.id}`,
         sourceType: 'work_task',
         sourceId: task.id,
       });
@@ -366,7 +366,7 @@ export class TaskRecords {
           titleKey: 'raised.stepReady',
           titleParams: { title: ready.title },
           body: '',
-          link: '/tasks',
+          link: `/tasks/${ready.id}`,
           sourceType: 'work_task_ready',
           sourceId: `${ready.id}:${done.id}`,
         });

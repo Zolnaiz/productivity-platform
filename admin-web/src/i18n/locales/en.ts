@@ -2611,6 +2611,7 @@ const en = {
     deliverableApproved: 'Your documents were approved: {{title}}',
     deliverableReturned: 'Your documents were returned: {{title}}',
     stepReady: 'You can start: {{title}}',
+    taskComment: 'New comment: {{title}}',
     directiveSent: 'New directive: {{title}}',
     directiveAccepted: 'Directive accepted: {{title}}',
     directiveDone: 'Directive done: {{title}}',
