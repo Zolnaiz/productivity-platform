@@ -540,7 +540,7 @@ def analysis_bce():
         '+ keep(write): бичилтийг дараалалд', '+ flush(): дарааллаар, нэг түлхүүрээр',
         '+ signedIn(user): эзэнд нь илгээх'], w=3.6)
     c1 = stereo_box(5.2, 6.35, 'control', 'AuditRecords', [
-        '+ createAuditRun(payload, user)', '- scoreAnswers(): серверт оноо', '- applyAuditScoreToZone()',
+        '+ createAuditRun(payload, user)', '- scoreFromAnswers(): серверт оноо', '- applyAuditScoreToZone()',
         '- correctiveWorkFor(): < 85% → ажил'], w=3.6)
     c2 = stereo_box(5.2, 4.55, 'control', 'OperationsService', [
         '+ createTask / updateTask(If-Match)', '+ signOffFix(id): гүйцэтгэгч биш', '+ improvementVerification()'],
