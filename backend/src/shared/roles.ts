@@ -94,6 +94,9 @@ const viewer = [
 const user = [
   ...viewer,
   'tasks:update',
+  // Their own list: writing down what they are about to do. Giving work to
+  // somebody else stays with `tasks:create`.
+  'tasks:create-own',
   'worklogs:read',
   'worklogs:create',
   'time:read',

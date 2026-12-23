@@ -1,4 +1,4 @@
-import { Column, Entity, Index } from 'typeorm';
+import { Column, Entity, Index, IsNull, Not, Or } from 'typeorm';
 import { BaseEntity } from '../../shared/entities/base.entity';
 import { numericColumn } from '../../shared/entities/numeric-column';
 
@@ -17,7 +17,16 @@ export enum TaskSource {
   IMPROVEMENT = 'five_s_improvement',
   IDEA = 'idea',
   GEMBA = 'gemba_walk',
+  /**
+   * Added by the person to their own list. Nobody gave it out and nobody
+   * checks it, so it earns no points (givenWork below): otherwise anybody could
+   * raise their own figures by typing.
+   */
+  SELF = 'self',
 }
+
+/** A `where` on sourceType for what points and personal KPIs count: work given or raised, not one's own list. */
+export const givenWork = () => Or(IsNull(), Not(TaskSource.SELF));
 
 export enum TaskStatus {
   BACKLOG = 'backlog',

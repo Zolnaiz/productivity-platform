@@ -112,6 +112,28 @@ export class TaskRecords {
     });
   }
 
+  /**
+   * Puts a line on the person's own list (TaskSource.SELF).
+   *
+   * No due date: K1 and K2 measure work somebody was given, and a promise made
+   * only to oneself would let anybody raise their own on-time rate.
+   */
+  createOwnTask(title: string, user: CurrentUser) {
+    if (!user?.id) throw apiError(ErrorCode.AccessDenied);
+    return this.createTask({ title: title.trim(), assigneeId: user.id, reporterId: user.id, sourceType: TaskSource.SELF }, user);
+  }
+
+  /** Takes a line off the person's own list; anything they did not add themselves reads as not found. */
+  async removeOwnTask(id: string, user: CurrentUser) {
+    const { tasks, scope } = this.deps;
+    const task = await scope.findOneScoped(tasks, id, user, 'Task');
+    if (task.sourceType !== TaskSource.SELF || !user?.id || task.assigneeId !== user.id) {
+      throw apiError(ErrorCode.ResourceNotFound, 'Task');
+    }
+    await tasks.softRemove(task);
+    return { id, deleted: true };
+  }
+
   async createTask(payload: Partial<WorkTask>, user: CurrentUser) {
     const { tasks, scope, approvals, workload } = this.deps;
     const organizationId = scope.resolveOrganizationId(user, payload.organizationId);

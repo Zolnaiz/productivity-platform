@@ -9,15 +9,23 @@
  * (admin-web components/widgets/dashboardLayout.ts) lays it out, and dashboard-layout.spec.ts states the rules.
  */
 
-/** Every widget the home page knows, in the order a new person sees them. */
+/**
+ * Every widget the home page knows, in the order a new person sees them: what
+ * needs an answer first (a manager's figures and decisions), then one's own
+ * work and day, then the card. The last three were the home page before the
+ * lists above them took over their work; a person who misses one shows it.
+ */
 export const WIDGETS = [
-  'quickActions',
   'weekReminder',
   'susReminder',
   'setup',
-  'myDay',
-  'roleHome',
   'figures',
+  'decisions',
+  'teamLoad',
+  'myDay',
+  'dayLog',
+  'roleHome',
+  'quickActions',
   'actionCenter',
   'recent',
 ] as const;
@@ -35,15 +43,28 @@ export interface WidgetPlace {
   size: WidgetSize;
 }
 
+/** How a widget starts before the person arranges it; shown at full width unless named here. */
+const STARTS: Partial<Record<WidgetId, { size?: WidgetSize; hidden?: boolean }>> = {
+  decisions: { size: 2 },
+  teamLoad: { size: 1 },
+  myDay: { size: 2 },
+  dayLog: { size: 1 },
+  quickActions: { hidden: true },
+  actionCenter: { hidden: true },
+  recent: { hidden: true },
+};
+
+const startOf = (id: WidgetId): WidgetPlace => ({ id, hidden: STARTS[id]?.hidden ?? false, size: STARTS[id]?.size ?? FULL_WIDTH });
+
 const sizeOf = (value: unknown): WidgetSize => (WIDGET_SIZES.includes(value as WidgetSize) ? (value as WidgetSize) : FULL_WIDTH);
 
-/** The layout of somebody who never arranged it: every widget, in the page's order, shown, full width. */
-export const defaultLayout = (): WidgetPlace[] => WIDGETS.map((id) => ({ id, hidden: false, size: FULL_WIDTH }));
+/** The layout of somebody who never arranged it: every widget, in the page's order, as it starts. */
+export const defaultLayout = (): WidgetPlace[] => WIDGETS.map(startOf);
 
 /**
  * The layout as stored, from whatever was sent: known widgets only, each once (the first place wins), `hidden` a
- * boolean, `size` 1-3 (else full width); widgets the person has not placed - including ones added to the page later - follow in the page's order,
- * shown. So the result always holds every widget exactly once.
+ * boolean, `size` 1-3 (else full width); widgets the person has not placed - including ones added to the page later -
+ * follow in the page's order, as they start. So the result always holds every widget exactly once.
  */
 export const cleanLayout = (input: unknown): WidgetPlace[] => {
   const rows = Array.isArray(input) ? input : [];
@@ -54,6 +75,6 @@ export const cleanLayout = (input: unknown): WidgetPlace[] => {
     const fields = typeof row === 'object' ? (row as { hidden?: unknown; size?: unknown }) : {};
     placed.push({ id, hidden: fields.hidden === true, size: sizeOf(fields.size) });
   }
-  const rest = WIDGETS.filter((id) => !placed.some((place) => place.id === id)).map((id) => ({ id, hidden: false, size: FULL_WIDTH }));
+  const rest = WIDGETS.filter((id) => !placed.some((place) => place.id === id)).map(startOf);
   return [...placed, ...rest];
 };

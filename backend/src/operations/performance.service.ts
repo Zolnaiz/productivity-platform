@@ -22,7 +22,7 @@ import { AuditRun } from './entities/audit-run.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Department } from './entities/department.entity';
 import { Feedback360, Kpi, PerformanceReview } from './entities/performance.entity';
-import { TaskStatus, WorkTask } from './entities/task.entity';
+import { givenWork, TaskStatus, WorkTask } from './entities/task.entity';
 import { NotificationsService } from './notifications.service';
 import {
   achievement,
@@ -98,7 +98,9 @@ export class PerformanceService {
         return Math.round((onTime.length / dated.length) * 1000) / 10;
       }
       case 'tasks_done':
-        return this.tasks.count({ where: { organizationId: kpi.organizationId, assigneeId: kpi.userId, status: TaskStatus.DONE, completedAt: window } });
+        return this.tasks.count({
+          where: { organizationId: kpi.organizationId, assigneeId: kpi.userId, status: TaskStatus.DONE, completedAt: window, sourceType: givenWork() },
+        });
       case 'project_progress': {
         if (!kpi.sourceRef) return null;
         const steps = await this.tasks.find({ where: { organizationId: kpi.organizationId, projectId: kpi.sourceRef }, select: ['status'] });

@@ -260,6 +260,14 @@ export class OperationsService {
     return this.taskRecords.createTask(payload, user);
   }
 
+  createOwnTask(title: string, user: CurrentUser) {
+    return this.taskRecords.createOwnTask(title, user);
+  }
+
+  removeOwnTask(id: string, user: CurrentUser) {
+    return this.taskRecords.removeOwnTask(id, user);
+  }
+
   updateTask(id: string, payload: Partial<WorkTask>, user: CurrentUser, expected: Record<string, unknown> | null = null) {
     return this.taskRecords.updateTask(id, payload, user, expected);
   }
@@ -317,36 +325,60 @@ export class OperationsService {
   }
 
   async createDailyWorkLog(payload: Partial<WorkLog>, user: CurrentUser) {
-    const organizationId = this.scope.resolveOrganizationId(user, payload.organizationId);
-    const links = await this.resolveWorkLinks(payload, user, organizationId);
-    const logDate = payload.logDate || todayIn();
+    const [record] = await this.saveDailyLogs([payload], payload.organizationId, user);
+    return record;
+  }
+
+  /**
+   * A whole day written up at once (My Day on the web): one log per finished
+   * task, so its hours stay linked to it, and one for everything else. All of
+   * them are saved together: a day half recorded would be written up again and
+   * its hours counted twice.
+   */
+  createDayLog(day: { logDate?: string; organizationId?: string; entries: Array<Partial<WorkLog>> }, user: CurrentUser) {
+    return this.saveDailyLogs(
+      day.entries.map((entry) => ({ ...entry, logDate: day.logDate })),
+      day.organizationId,
+      user,
+    );
+  }
+
+  /** Each narrative with the time entry it measures, in one transaction; links are checked before anything is written. */
+  private async saveDailyLogs(payloads: Array<Partial<WorkLog>>, askedOrganizationId: string | undefined, user: CurrentUser) {
+    const organizationId = this.scope.resolveOrganizationId(user, askedOrganizationId);
+    const links: Array<Pick<Partial<WorkLog>, 'projectId' | 'taskId'>> = [];
+    for (const payload of payloads) links.push(await this.resolveWorkLinks(payload, user, organizationId));
 
     return this.workLogs.manager.transaction(async (manager) => {
       const workLogs = manager.getRepository(WorkLog);
       const timeEntries = manager.getRepository(TimeEntry);
-      const log = await workLogs.save(
-        workLogs.create({
-          ...payload,
-          ...links,
-          organizationId,
-          userId: user?.id,
-          logDate,
-        }),
-      );
-      const timeEntry = await timeEntries.save(
-        timeEntries.create({
-          organizationId,
-          userId: user?.id,
-          projectId: log.projectId,
-          taskId: log.taskId,
-          workDate: logDate,
-          hours: log.hours,
-          note: log.summary,
-          workLogId: log.id,
-        }),
-      );
-
-      return { workLog: log, timeEntry };
+      const saved: Array<{ workLog: WorkLog; timeEntry: TimeEntry }> = [];
+      for (const [index, payload] of payloads.entries()) {
+        const logDate = payload.logDate || todayIn();
+        const workLog = await workLogs.save(
+          workLogs.create({
+            ...payload,
+            ...links[index],
+            organizationId,
+            userId: user?.id,
+            logDate,
+          }),
+        );
+        const timeEntry = await timeEntries.save(
+          timeEntries.create({
+            organizationId,
+            userId: user?.id,
+            projectId: workLog.projectId,
+            taskId: workLog.taskId,
+            workDate: logDate,
+            hours: workLog.hours,
+            note: workLog.summary,
+            workLogId: workLog.id,
+          }),
+        );
+        saved.push({ workLog, timeEntry });
+      }
+      return saved;
     });
   }
 

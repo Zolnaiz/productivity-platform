@@ -3,7 +3,24 @@
  * what a person's day is recorded in.
  */
 import { PartialType } from '@nestjs/swagger';
-import { IsBoolean, IsDateString, IsEnum, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
 import { ExpenseCategory, ExpenseStatus } from '../entities/expense.entity';
 import { ProjectStatus } from '../entities/project.entity';
 import { TaskSource, TaskStatus } from '../entities/task.entity';
@@ -120,6 +137,14 @@ export class CreateTaskDto extends OrganizationScopedDto {
 
 export class UpdateTaskDto extends PartialType(CreateTaskDto) {}
 
+/** What somebody puts on their own list: the words only. Whose it is and where it came from are the server's. */
+export class CreateOwnTaskDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  title: string;
+}
+
 export class CreateWorkLogDto extends OrganizationScopedDto {
   @IsOptional()
   @IsUUID()
@@ -149,6 +174,38 @@ export class CreateWorkLogDto extends OrganizationScopedDto {
   @IsNumber()
   @Min(0)
   hours?: number;
+}
+
+/** One line of a day: a finished task with its hours, or everything else done that day. */
+export class DayLogEntryDto {
+  @IsOptional()
+  @IsUUID()
+  taskId?: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(4000)
+  summary: string;
+
+  @IsNumber()
+  @Min(0)
+  @Max(24)
+  hours: number;
+}
+
+/** A whole day written up at once, so half of it is never saved. */
+export class CreateDayLogDto extends OrganizationScopedDto {
+  @EmptyIsAbsent()
+  @IsOptional()
+  @IsDateString({ strict: true })
+  logDate?: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => DayLogEntryDto)
+  entries: DayLogEntryDto[];
 }
 
 export class CreateTimeEntryDto extends OrganizationScopedDto {

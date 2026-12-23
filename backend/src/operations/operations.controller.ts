@@ -20,6 +20,8 @@ import {
   CreateDailyGoalDto,
   CreateExpenseDto,
   CreateProjectDto,
+  CreateDayLogDto,
+  CreateOwnTaskDto,
   CreateTaskDto,
   CreateTimeEntryDto,
   CreateWorkLogDto,
@@ -120,6 +122,20 @@ export class OperationsController {
     return this.operationsService.createTask(body, req.user);
   }
 
+  /** Work somebody puts on their own list; giving it to anybody else is `POST /tasks`. */
+  @Post('tasks/mine')
+  @RequirePermission('tasks:create-own')
+  createOwnTask(@Body() body: CreateOwnTaskDto, @Request() req) {
+    return this.operationsService.createOwnTask(body.title, req.user);
+  }
+
+  /** Takes back a line from one's own list. Only what the person added themselves: given work is not theirs to drop. */
+  @Delete('tasks/mine/:id')
+  @RequirePermission('tasks:create-own')
+  removeOwnTask(@Param('id') id: string, @Request() req) {
+    return this.operationsService.removeOwnTask(id, req.user);
+  }
+
   @Patch('tasks/:id')
   @RequirePermission('tasks:update')
   updateTask(@Param('id') id: string, @Body() body: UpdateTaskDto, @Request() req) {
@@ -151,6 +167,13 @@ export class OperationsController {
   @RequirePermission('worklogs:create')
   createDailyWorkLog(@Body() body: CreateWorkLogDto, @Request() req) {
     return this.operationsService.createDailyWorkLog(body, req.user);
+  }
+
+  /** A whole day at once - the finished tasks with their hours, and the rest - saved together or not at all. */
+  @Post('work-logs/day')
+  @RequirePermission('worklogs:create')
+  createDayLog(@Body() body: CreateDayLogDto, @Request() req) {
+    return this.operationsService.createDayLog(body, req.user);
   }
 
   @Get('time-entries')

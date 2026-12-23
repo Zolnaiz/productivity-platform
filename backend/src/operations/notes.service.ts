@@ -13,6 +13,7 @@ import { CreateNoteDto, UpdateNoteDto } from './dto/notes.dto';
 import { NotificationsService } from './notifications.service';
 import { OperationsService } from './operations.service';
 import { PersonalNote } from './entities/personal-note.entity';
+import { TaskSource } from './entities/task.entity';
 import { organizationTimeZone, todayIn } from './task-completion';
 
 type CurrentUser = { id?: string; organizationId?: string };
@@ -76,7 +77,14 @@ export class NotesService {
     if (note.taskId) throw apiError(ErrorCode.RequestState);
     const operations = this.moduleRef!.get(OperationsService, { strict: false });
     const task = await operations.createTask(
-      { title: note.title.slice(0, 200), description: note.content, assigneeId: user.id, dueDate: note.remindOn ?? undefined },
+      {
+        title: note.title.slice(0, 200),
+        description: note.content,
+        assigneeId: user.id,
+        dueDate: note.remindOn ?? undefined,
+        // Their own list, as when typed on My Day: theirs to take back, and worth no points.
+        sourceType: TaskSource.SELF,
+      },
       user,
     );
     note.taskId = task.id;

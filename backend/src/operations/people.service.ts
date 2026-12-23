@@ -21,7 +21,7 @@ import { Idea, IdeaStatus } from './entities/idea.entity';
 import { OrgTeam, PersonProfile } from './entities/people.entity';
 import { LeaveService } from './leave.service';
 import { Project } from './entities/project.entity';
-import { TaskStatus, WorkTask } from './entities/task.entity';
+import { givenWork, TaskStatus, WorkTask } from './entities/task.entity';
 import { WeeklyCheckin } from './entities/weekly-checkin.entity';
 import { clockFrom } from './organization-clock';
 import {
@@ -128,7 +128,7 @@ export class PeopleService {
         this.departments.find({ where: { organizationId }, select: ['id', 'name', 'managerId'] }),
         this.teams.find({ where: { organizationId }, select: ['id', 'name', 'departmentId'] }),
         this.tasks.find({
-          where: { organizationId, status: TaskStatus.DONE, assigneeId: Not(IsNull()) },
+          where: { organizationId, status: TaskStatus.DONE, assigneeId: Not(IsNull()), sourceType: givenWork() },
           select: ['assigneeId', 'dueDate', 'completedAt'],
         }),
         this.tasks.find({ where: { organizationId, reviewStatus: 'approved' }, select: ['assigneeId'] }),

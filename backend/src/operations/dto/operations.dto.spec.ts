@@ -5,6 +5,7 @@ import {
   CreateAuditRunDto,
   CreateAuditTemplateDto,
   CreateDailyGoalDto,
+  CreateDayLogDto,
   CreateExpenseDto,
   CreateProjectDto,
   CreateTaskDto,
@@ -351,5 +352,14 @@ describe('Operations DTO validation', () => {
     const errors = await validate(dto);
 
     expect(errors.some((error) => error.property === 'answers')).toBe(true);
+  });
+
+  it('checks every line of a day, and wants at least one', async () => {
+    const day = (entries: unknown[]) => validate(plainToInstance(CreateDayLogDto, { logDate: '2026-12-23', entries }));
+
+    expect(await day([{ summary: 'Changed the belt', hours: 3 }])).toEqual([]);
+    expect((await day([])).map((error) => error.property)).toEqual(['entries']);
+    expect(await day([{ summary: 'Changed the belt', hours: 25 }])).toHaveLength(1);
+    expect(await day([{ summary: '', hours: 1 }])).toHaveLength(1);
   });
 });

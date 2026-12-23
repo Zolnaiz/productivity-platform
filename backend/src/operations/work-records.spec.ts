@@ -234,4 +234,40 @@ describe('paired daily work', () => {
     await expect(service.createDailyWorkLog(payload, worker)).rejects.toBe(failure);
     await expect(transaction.mock.results[0].value).rejects.toBe(failure);
   });
+
+  it('writes a whole day up in one transaction, each line with its own link and hours', async () => {
+    const { service, transaction, workLogs, timeEntries } = setup();
+
+    const day = await service.createDayLog(
+      {
+        logDate: '2026-12-23',
+        entries: [
+          { taskId: 'task-1', summary: 'Changed the belt', hours: 3 },
+          { summary: 'Helped at the dock', hours: 5 },
+        ],
+      },
+      worker,
+    );
+
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(day).toHaveLength(2);
+    expect(workLogs.save.mock.calls.map(([log]) => [log.taskId, log.projectId, log.hours, log.logDate, log.userId])).toEqual([
+      ['task-1', 'project-1', 3, '2026-12-23', worker.id],
+      [undefined, undefined, 5, '2026-12-23', worker.id],
+    ]);
+    expect(timeEntries.save.mock.calls.map(([entry]) => [entry.workDate, entry.hours])).toEqual([
+      ['2026-12-23', 3],
+      ['2026-12-23', 5],
+    ]);
+  });
+
+  it('writes nothing of a day that names somebody else’s task', async () => {
+    const { service, tasks, transaction } = setup();
+    tasks.findOne.mockResolvedValueOnce(null);
+
+    await expect(
+      service.createDayLog({ entries: [{ taskId: 'task-9', summary: 'Not mine', hours: 1 }] }, worker),
+    ).rejects.toMatchObject({ response: { errorCode: ErrorCode.ResourceNotFound } });
+    expect(transaction).not.toHaveBeenCalled();
+  });
 });
