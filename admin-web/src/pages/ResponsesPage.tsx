@@ -254,7 +254,10 @@ const ResponsesPage: React.FC = () => {
         </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[420px_1fr]">
+      {/* minmax(0, …) lets each column be narrower than the queue table, which
+          scrolls inside its card; a bare 1fr grew to the table's width and
+          pushed the page sideways on a phone. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
         <Card
           title={t("responses.submitResponse")}
           subtitle={selectedTemplate?.description || t("responses.chooseTemplate")}
