@@ -335,7 +335,8 @@ describe('the page a zone label opens', () => {
     await screen.findByText('A03 · Storage');
 
     fireEvent.click(screen.getByRole('button', { name: 'Walk the checklist' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Record the check' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Record the check' }));
 
     await waitFor(() =>
       expect(serviceMocks.createAuditRun).toHaveBeenCalledWith(

@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { operationsService } from '../../services/operations.service';
 import { AuditRun, AuditTemplate } from '../../types/operations.types';
 import { FiveSLayoutPlan, FiveSZone } from '../../types/fiveS.types';
-import { AuditAnswers, answersForRun, scoreAnswers } from './auditAnswers';
+import { AuditAnswers, answersForRun, scoreAnswers, unansweredQuestions } from './auditAnswers';
+import ChecklistQuestions, { goToQuestion } from './ChecklistQuestions';
 import { tierForRole, tiersForRole } from './tierRules';
 import StandardPhoto from './StandardPhoto';
 
@@ -47,6 +48,8 @@ const ZoneAuditWalk: React.FC<ZoneAuditWalkProps> = ({ plan, zone, role, onRecor
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Set by pressing Record too early, and cleared by a different checklist.
+  const [missing, setMissing] = useState<string[]>([]);
 
   // The layers this person may record, and the one they are most likely doing.
   const layers = useMemo(() => tiersForRole(plan.auditTiers, role), [plan.auditTiers, role]);
@@ -93,11 +96,13 @@ const ZoneAuditWalk: React.FC<ZoneAuditWalkProps> = ({ plan, zone, role, onRecor
     if (wanted && templates.some((item) => item.id === wanted)) {
       setTemplateId(wanted);
       setAnswers({});
+      setMissing([]);
     }
   }, [tier, layers, templates]);
 
   const template = templates.find((item) => item.id === templateId);
   const score = useMemo(() => scoreAnswers(template, answers), [answers, template]);
+  const left = unansweredQuestions(template, answers).filter((question) => missing.includes(question.id)).length;
 
   const answer = (questionId: string, value: string) =>
     setAnswers((current) => ({ ...current, [questionId]: value }));
@@ -105,6 +110,13 @@ const ZoneAuditWalk: React.FC<ZoneAuditWalkProps> = ({ plan, zone, role, onRecor
   const record = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!template) return;
+
+    const unanswered = unansweredQuestions(template, answers).map((question) => question.id);
+    setMissing(unanswered);
+    if (unanswered.length) {
+      goToQuestion(unanswered[0]);
+      return;
+    }
 
     setSaving(true);
     setFailed(false);
@@ -181,6 +193,7 @@ const ZoneAuditWalk: React.FC<ZoneAuditWalkProps> = ({ plan, zone, role, onRecor
               // A different checklist asks different questions; keeping the
               // old answers would score one walk against another's paper.
               setAnswers({});
+              setMissing([]);
             }}
           >
             {templates.map((item) => (
@@ -209,69 +222,7 @@ const ZoneAuditWalk: React.FC<ZoneAuditWalkProps> = ({ plan, zone, role, onRecor
         </label>
       )}
 
-      <ol className="space-y-4">
-        {template.questions.map((question, index) => (
-          <li key={question.id}>
-            <p className="text-sm text-gray-800 dark:text-gray-200">
-              {index + 1}. {question.text}
-            </p>
-
-            {/* Each set of answers named by its question: a row of bare
-                numbers says nothing to somebody hearing it read out. */}
-            {question.type === 'score' && (
-              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={question.text}>
-                {Array.from({ length: (question.maxScore || 5) + 1 }, (_, value) => value).map(
-                  (value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-pressed={answers[question.id] === String(value)}
-                      className={`h-11 w-11 rounded-lg border text-sm tabular-nums ${
-                        answers[question.id] === String(value)
-                          ? 'border-blue-600 bg-blue-600 text-white'
-                          : 'border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-200'
-                      }`}
-                      onClick={() => answer(question.id, String(value))}
-                    >
-                      {value}
-                    </button>
-                  ),
-                )}
-              </div>
-            )}
-
-            {question.type === 'yes_no' && (
-              <div className="mt-2 flex gap-2" role="group" aria-label={question.text}>
-                {(['yes', 'no'] as const).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={answers[question.id] === value}
-                    className={`flex-1 rounded-lg border py-3 text-sm ${
-                      answers[question.id] === value
-                        ? 'border-blue-600 bg-blue-600 text-white'
-                        : 'border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-200'
-                    }`}
-                    onClick={() => answer(question.id, value)}
-                  >
-                    {t(value === 'yes' ? 'zone.auditYes' : 'zone.auditNo')}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {question.type === 'text' && (
-              <textarea
-                className="mt-2 w-full rounded-lg border border-gray-300 px-3 py-2 text-base dark:border-gray-600 dark:bg-gray-900"
-                rows={2}
-                aria-label={question.text}
-                value={answers[question.id] || ''}
-                onChange={(event) => answer(question.id, event.target.value)}
-              />
-            )}
-          </li>
-        ))}
-      </ol>
+      <ChecklistQuestions questions={template.questions} answers={answers} onAnswer={answer} missing={missing} />
 
       {/*
         The score as it stands, so somebody can see what they are about to
@@ -280,6 +231,12 @@ const ZoneAuditWalk: React.FC<ZoneAuditWalkProps> = ({ plan, zone, role, onRecor
       <p className="text-sm text-gray-600 dark:text-gray-300">
         {t('zone.auditScoreSoFar')} <span className="font-medium tabular-nums">{score}%</span>
       </p>
+
+      {left > 0 && (
+        <p role="alert" className="text-sm font-medium text-amber-800 dark:text-amber-300">
+          {t('zone.auditUnanswered', { count: left })}
+        </p>
+      )}
 
       <div className="flex gap-2">
         <button

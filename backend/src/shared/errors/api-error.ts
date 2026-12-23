@@ -68,6 +68,8 @@ export const ErrorCode = {
   IdempotencyKeyReused: 'IDEMPOTENCY_KEY_REUSED',
   AiNotConfigured: 'AI_NOT_CONFIGURED',
   AiFailed: 'AI_FAILED',
+  AuditUnanswered: 'AUDIT_UNANSWERED',
+  ChecklistNotScored: 'CHECKLIST_NOT_SCORED',
   TooManyRequests: 'TOO_MANY_REQUESTS',
   InternalError: 'INTERNAL_ERROR',
 } as const;
@@ -273,6 +275,14 @@ const definitions: Record<ErrorCode, ErrorDefinition> = {
   [ErrorCode.AiFailed]: {
     exception: BadGatewayException,
     message: 'The AI service could not write a draft',
+  },
+  [ErrorCode.AuditUnanswered]: {
+    exception: BadRequestException,
+    message: 'Answer every question before finishing the audit',
+  },
+  [ErrorCode.ChecklistNotScored]: {
+    exception: BadRequestException,
+    message: 'A checklist needs at least one question answered with a score or a yes or no',
   },
   [ErrorCode.TooManyRequests]: {
     exception: TooManyRequestsException,

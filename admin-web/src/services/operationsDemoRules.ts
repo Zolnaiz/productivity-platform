@@ -91,9 +91,12 @@ export const raiseDemoFollowUp = (run: Partial<AuditRun> | undefined) => {
     return null;
   }
 
-  // One task per finding, the same rule the server's dedupe enforces.
+  // One open task per finding, and per area however often it fails: the server's rule.
+  const walksHere = readDemo<AuditRun>('auditRuns')
+    .filter((item) => item.id === run.id || (run.zoneId && item.zoneId === run.zoneId))
+    .map((item) => item.id);
   const existing = readDemo<WorkTask>('tasks').find(
-    (task) => task.sourceType === 'audit_run' && task.sourceId === run.id && task.status !== 'done',
+    (task) => task.sourceType === 'audit_run' && task.status !== 'done' && walksHere.includes(task.sourceId ?? ''),
   );
 
   if (existing) {

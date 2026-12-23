@@ -5,9 +5,9 @@
  * corrective work goes through TaskRecords.createTask (handed in as `raiseTask`) so it is deduped and announced like
  * any other task.
  */
-import { Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
-import { scoreFromAnswers } from './audit-score';
+import { measuresAnything, scoreFromAnswers, unanswered } from './audit-score';
 import { AuditRun } from './entities/audit-run.entity';
 import { AuditTemplate } from './entities/audit-template.entity';
 import { FiveSLayoutVersion } from './entities/five-s-layout-version.entity';
@@ -39,6 +39,7 @@ const CORRECTIVE_DUE_DAYS = 7;
 export interface AuditRecordsDeps {
   auditTemplates: Repository<AuditTemplate>;
   auditRuns: Repository<AuditRun>;
+  tasks: Repository<WorkTask>;
   fiveSLayouts: Repository<FiveSLayout>;
   layoutVersions: Repository<FiveSLayoutVersion>;
   scope: OrganizationScope;
@@ -58,8 +59,11 @@ export class AuditRecords {
     });
   }
 
-  createAuditTemplate(payload: Partial<AuditTemplate>, user: CurrentUser) {
+  async createAuditTemplate(payload: Partial<AuditTemplate>, user: CurrentUser) {
     const { auditTemplates, scope } = this.deps;
+    // Walked with written answers alone, an area scored 0 % and got an urgent task, whatever was written.
+    if (!measuresAnything(payload.questions)) throw apiError(ErrorCode.ChecklistNotScored);
+
     const template = auditTemplates.create({
       ...payload,
       organizationId: scope.resolveOrganizationId(user, payload.organizationId),
@@ -97,6 +101,13 @@ export class AuditRecords {
       throw apiError(ErrorCode.ResourceNotFound, 'AuditTemplate');
     }
 
+    const answers = payload.answers || [];
+    // An unanswered question used to count as nought: a checklist sent by accident recorded 0 %, painted the area red
+    // and raised urgent work. A draft may be half done.
+    if (payload.status && payload.status !== 'draft' && unanswered(template.questions, answers).length) {
+      throw apiError(ErrorCode.AuditUnanswered);
+    }
+
     // The drawing this was walked against, decided before the run is written
     // rather than matched to one afterwards by somebody's memory.
     const version = await this.versionWalkedAgainst(payload, user);
@@ -104,13 +115,13 @@ export class AuditRecords {
     // The score that decides corrective work and goes into K3 is the server's,
     // worked out from the answers; one sent by the client stands only for a
     // checklist that has nothing to score.
-    const answers = payload.answers || [];
     const score = scoreFromAnswers(template.questions, answers) ?? payload.score;
 
     const run = auditRuns.create({
       ...payload,
       organizationId: scope.resolveOrganizationId(user, payload.organizationId),
-      auditorId: payload.auditorId || user?.id,
+      // Whoever is signed in walked it. An id sent along could have been anybody's.
+      auditorId: user?.id ?? payload.auditorId,
       answers,
       score,
       layoutVersionId: version?.id,
@@ -118,6 +129,9 @@ export class AuditRecords {
     });
 
     const saved = await auditRuns.save(run);
+    // A checklist from before ChecklistNotScored that measures nothing says nothing about the area.
+    if (template.questions?.length && !measuresAnything(template.questions)) return saved;
+
     await this.applyAuditScoreToZone(saved, user);
     await this.raiseCorrectiveWork(saved, user);
 
@@ -200,6 +214,11 @@ export class AuditRecords {
       return null;
     }
 
+    // One fix at a time for an area. Walked every day while it waits to be
+    // put right, it got the same task again every day.
+    const open = await this.openFixFor(run);
+    if (open) return open;
+
     const layout = run.zoneId
       ? await this.deps.fiveS.layoutHolding(user, (candidate) =>
           (candidate.zones ?? []).some((zone) => zone.id === run.zoneId),
@@ -240,6 +259,22 @@ export class AuditRecords {
       } as Partial<WorkTask>,
       user,
     );
+  }
+
+  /** The work still open for this run's area, raised by this walk or an earlier one. */
+  private async openFixFor(run: AuditRun): Promise<WorkTask | null> {
+    if (!run.zoneId) return null;
+    const { tasks, auditRuns } = this.deps;
+    const open = await tasks.find({
+      where: { organizationId: run.organizationId, sourceType: TaskSource.AUDIT_RUN, status: Not(TaskStatus.DONE) },
+    });
+    if (!open.length) return null;
+
+    const walks = await auditRuns.find({
+      where: { id: In(open.map((task) => task.sourceId)), zoneId: run.zoneId },
+      select: ['id'],
+    });
+    return open.find((task) => walks.some((walk) => walk.id === task.sourceId)) ?? null;
   }
 
   /**

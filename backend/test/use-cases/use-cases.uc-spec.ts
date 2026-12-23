@@ -350,8 +350,61 @@ describe('UC-08 5S аудит хийх (run a 5S audit) «include» create and n
     });
     expect(run.status).toBe(201);
     expect(Number(data(run).score)).toBe(20);
+    // The area is still waiting for the fix the walk before this one raised.
     const tasks = data<any[]>(await team.manager.get('/tasks'));
-    expect(tasks.some((task) => task.sourceType === 'audit_run' && task.sourceId === data(run).id)).toBe(true);
+    const open = tasks.filter((task) => task.sourceType === 'audit_run' && task.status !== 'done' && task.titleParams.place === 'A01 - Assembly');
+    expect(open).toHaveLength(1);
+  });
+
+  it('alternative: an area that fails again before it is fixed gets no second task', async () => {
+    // A plan of its own, so the areas other tests walk are left as they are.
+    const plan = data(await team.owner.post('/five-s-layouts', { name: 'Third floor', site: 'Plant' }));
+    const area = `zone-again-${Date.now()}`;
+    await team.owner.patch(`/five-s-layouts/${plan.id}`, layoutBody(plan, [{
+      id: area, code: 'D01', name: 'Dispatch', color: '#38bdf8', x: 40, y: 40, width: 190, height: 118,
+      contents: '', standard: '', labelText: '', stage: 'sort', auditFrequency: 'daily', ownerId: team.employeeId,
+    }]));
+    const walk = async (value: number) => data(await team.employee.post('/audit-runs', {
+      templateId, zoneId: area, status: 'submitted', answers: [{ questionId: 'q1', value }, { questionId: 'q2', value }],
+    }));
+    const runs = [await walk(1), await walk(2)];
+    const fixes = async () =>
+      data<any[]>(await team.manager.get('/tasks')).filter((task) => task.sourceType === 'audit_run' && runs.some((run) => run.id === task.sourceId));
+
+    const [fix, ...more] = await fixes();
+    expect(more).toEqual([]);
+    expect(fix.sourceId).toBe(runs[0].id);
+
+    // Once it is fixed, falling short again is a new finding.
+    expect((await team.employee.patch(`/tasks/${fix.id}`, { status: 'done' })).status).toBe(200);
+    runs.push(await walk(1));
+    expect((await fixes()).map((task) => task.sourceId).sort()).toEqual([runs[0].id, runs[2].id].sort());
+    expect((await team.owner.del(`/five-s-layouts/${plan.id}`)).status).toBe(200);
+  });
+
+  it('refused: a finished audit with a question nobody answered; as a draft it is kept', async () => {
+    const half = { templateId, zoneId, answers: [{ questionId: 'q1', value: 5 }] };
+    const refused = await team.employee.post('/audit-runs', { ...half, status: 'submitted' });
+    expect(refused.status).toBe(400);
+    expect(errorCode(refused)).toBe('AUDIT_UNANSWERED');
+    expect((await team.employee.post('/audit-runs', { ...half, status: 'draft' })).status).toBe(201);
+  });
+
+  it('refused: nobody audits under somebody else’s name', async () => {
+    const run = await team.employee.post('/audit-runs', {
+      templateId, zoneId, status: 'submitted', auditorId: team.ownerId,
+      answers: [{ questionId: 'q1', value: 5 }, { questionId: 'q2', value: 5 }],
+    });
+    expect(run.status).toBe(201);
+    expect(data(run).auditorId).toBe(team.employeeId);
+  });
+
+  it('refused: a checklist with nothing to score', async () => {
+    const response = await team.owner.post('/audit-templates', {
+      title: 'Notes only', category: '5s', questions: [{ id: 'q1', text: 'What did you see?', type: 'text' }],
+    });
+    expect(response.status).toBe(400);
+    expect(errorCode(response)).toBe('CHECKLIST_NOT_SCORED');
   });
 
   it('refused: an audit against a template that does not exist', async () => {
@@ -451,11 +504,14 @@ describe('UC-14 Багийн бүтээмжийг дүгнэх (review team prod
   });
 
   it('main (PDCA check): an audit-raised fix is verified by the next audit of its area', async () => {
+    // An area has one open fix at a time: what earlier tests left open is finished first.
+    const fixes = async () => data<any[]>(await team.manager.get('/tasks')).filter((task) => task.sourceType === 'audit_run' && task.status !== 'done');
+    for (const left of await fixes()) await team.manager.patch(`/tasks/${left.id}`, { status: 'done' });
     const failing = data(await team.employee.post('/audit-runs', {
       templateId, zoneId, status: 'submitted',
       answers: [{ questionId: 'q1', value: 1 }, { questionId: 'q2', value: 1 }],
     }));
-    const fix = data<any[]>(await team.manager.get('/tasks')).find((task) => task.sourceType === 'audit_run' && task.sourceId === failing.id);
+    const fix = (await fixes()).find((task) => task.sourceId === failing.id);
     expect(fix).toBeTruthy();
     await team.manager.patch(`/tasks/${fix.id}`, { status: 'done' });
     await team.employee.post('/audit-runs', { templateId, zoneId, status: 'submitted', answers: [{ questionId: 'q1', value: 5 }, { questionId: 'q2', value: 5 }] });

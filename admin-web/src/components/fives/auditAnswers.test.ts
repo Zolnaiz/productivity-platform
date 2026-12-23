@@ -1,6 +1,6 @@
 /** Unit test for auditAnswers.ts: what a walk of a checklist is worth. */
 import { describe, expect, it } from 'vitest';
-import { answersForRun, scoreAnswers } from './auditAnswers';
+import { answersForRun, scoreAnswers, unansweredQuestions } from './auditAnswers';
 
 const template = (questions: Array<Record<string, unknown>>) =>
   ({ questions } as Parameters<typeof scoreAnswers>[0]);
@@ -65,15 +65,30 @@ describe('what a walk of a checklist is worth', () => {
     ]);
   });
 
-  it('records an unanswered question rather than leaving a hole in the run', () => {
+  it('sends nothing for a question nobody answered, so it is not taken for a nought', () => {
     const checklist = template([
       { id: 'q1', text: 'Sort', type: 'score' },
       { id: 'q2', text: 'Labelled?', type: 'yes_no' },
+      { id: 'q3', text: 'Swept?', type: 'yes_no' },
+      { id: 'q4', text: 'Anything else?', type: 'text' },
     ]);
 
-    expect(answersForRun(checklist, {})).toEqual([
+    expect(answersForRun(checklist, { q1: '0', q3: 'no' })).toEqual([
       { questionId: 'q1', value: 0 },
-      { questionId: 'q2', value: false },
+      { questionId: 'q3', value: false },
+      { questionId: 'q4', value: '' },
     ]);
+  });
+
+  it('names what is still to be answered: a nought and a no are answers, and a note is never owed', () => {
+    const checklist = template([
+      { id: 'q1', text: 'Sort', type: 'score' },
+      { id: 'q2', text: 'Labelled?', type: 'yes_no' },
+      { id: 'q3', text: 'Swept?', type: 'yes_no' },
+      { id: 'q4', text: 'Anything else?', type: 'text' },
+    ]);
+
+    expect(unansweredQuestions(checklist, { q1: '0', q2: 'no' }).map((question) => question.id)).toEqual(['q3']);
+    expect(unansweredQuestions(undefined, {})).toEqual([]);
   });
 });
