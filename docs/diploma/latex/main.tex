@@ -10,12 +10,19 @@ english,
 onehalfspacing,
 nolistspacing,
 headsepline,
+toctotoc,
+liststotoc,
 ]{MUST-Thesis}
 
 \usepackage[utf8]{inputenc}
 \usepackage[T2A]{fontenc}
+% Times New Roman-тай ижил үсгийн хэлбэр (кирилл үсэгтэй)
+\usepackage{tempora}
 \usepackage[mongolian]{babel}
 \usepackage{titlesec}
+% Агуулгад зөвхөн бүлэг, дэд бүлэг (1, 1.1) гарна; доод түвшний гарчиг дугааргүй
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{1}
 \usepackage[table]{xcolor}
 \usepackage{amsmath,amssymb}
 \usepackage{rotating}
@@ -131,8 +138,8 @@ columns=flexible,
 \listoffigures
 \listoftables
 
-\include{Chapters/introduction}
 \mainmatter
+\include{Chapters/introduction}
 
 \pagestyle{thesis}
 \myformat
