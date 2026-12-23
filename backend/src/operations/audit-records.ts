@@ -105,7 +105,7 @@ export class AuditRecords {
     // An unanswered question used to count as nought: a checklist sent by accident recorded 0 %, painted the area red
     // and raised urgent work. A draft may be half done.
     if (payload.status && payload.status !== 'draft' && unanswered(template.questions, answers).length) {
-      throw apiError(ErrorCode.AuditUnanswered);
+      throw apiError(ErrorCode.QuestionsUnanswered);
     }
 
     // The drawing this was walked against, decided before the run is written

@@ -330,7 +330,6 @@ const en = {
     system: 'Follow system',
   },
   common: {
-    scoreOutOf: 'Score: {{score}}/{{max}}',
     notSaved: 'Not saved',
     close: 'Close',
     cancel: 'Cancel',
@@ -2395,7 +2394,7 @@ const en = {
     REPORT_MONTH_NOT_ENDED: 'A month can be closed only after it has ended.',
     AI_NOT_CONFIGURED: 'AI drafting is not set up on this server. Write the summary yourself, or ask the administrator to add the AI key.',
     AI_FAILED: 'The AI could not write a draft just now. Try again in a minute, or write the summary yourself.',
-    AUDIT_UNANSWERED: 'Answer every question before finishing the audit.',
+    QUESTIONS_UNANSWERED: 'Answer every question before sending.',
     CHECKLIST_NOT_SCORED: 'A checklist needs at least one question answered with a score or yes/no.',
     TOO_MANY_REQUESTS: 'Too many requests. Wait a minute and try again.',
     REGISTER_CHANGED: 'Somebody else saved the register meanwhile. Reload it and make the change again.',

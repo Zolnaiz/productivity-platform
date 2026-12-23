@@ -386,7 +386,7 @@ describe('UC-08 5S аудит хийх (run a 5S audit) «include» create and n
     const half = { templateId, zoneId, answers: [{ questionId: 'q1', value: 5 }] };
     const refused = await team.employee.post('/audit-runs', { ...half, status: 'submitted' });
     expect(refused.status).toBe(400);
-    expect(errorCode(refused)).toBe('AUDIT_UNANSWERED');
+    expect(errorCode(refused)).toBe('QUESTIONS_UNANSWERED');
     expect((await team.employee.post('/audit-runs', { ...half, status: 'draft' })).status).toBe(201);
   });
 
@@ -773,6 +773,39 @@ describe('UC-20 Аудитын шалгах хуудас боловсруула�
 
   it('refused: an employee cannot create a checklist', async () => {
     expect((await team.employee.post('/audit-templates', { title: 'Mine', category: '5s' })).status).toBe(403);
+  });
+});
+
+describe('Үнэлгээ бөглөх (answer an assessment)', () => {
+  const questions = [
+    { id: 'q1', text: 'Is work planned a week ahead?', type: 'yes_no' },
+    { id: 'q2', text: 'How clear are priorities?', type: 'score', maxScore: 4 },
+    { id: 'q3', text: 'What gets in the way?', type: 'text' },
+  ];
+  const publish = async (by: typeof team.owner) => data(await by.post('/assessment-templates', { title: 'Working week', type: 'survey', status: 'published', questions })).id;
+
+  it('main: the server works out the score and signs it with the name of whoever answered', async () => {
+    const response = await team.employee.post('/assessment-responses', {
+      templateId: await publish(team.owner), status: 'reviewed', score: 100, respondent: 'Owner Test', respondentId: team.ownerId,
+      answers: [{ questionId: 'q1', value: false }, { questionId: 'q2', value: 1 }, { questionId: 'q3', value: 'Late orders' }],
+    });
+    expect(response.status).toBe(201);
+    // 0 + 1 of 1 + 4, theirs, and nobody has reviewed it yet - whatever the request said.
+    expect(data(response)).toMatchObject({ score: 20, respondent: 'Employee Test', respondentId: team.employeeId, status: 'submitted' });
+
+    const raised = await team.manager.patch(`/assessment-responses/${data(response).id}`, { status: 'reviewed', score: 95, respondent: 'Somebody Else' });
+    expect(raised.status).toBe(200);
+    expect(data(raised)).toMatchObject({ status: 'reviewed', score: 20, respondent: 'Employee Test' });
+  });
+
+  it('refused: a question left out, and a questionnaire of another organization', async () => {
+    const half = { status: 'submitted', answers: [{ questionId: 'q1', value: true }] };
+    const refused = await team.employee.post('/assessment-responses', { ...half, templateId: await publish(team.owner) });
+    expect(refused.status).toBe(400);
+    expect(errorCode(refused)).toBe('QUESTIONS_UNANSWERED');
+
+    const elsewhere = await buildTeam(app);
+    expect((await team.employee.post('/assessment-responses', { ...half, templateId: await publish(elsewhere.owner) })).status).toBe(404);
   });
 });
 

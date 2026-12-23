@@ -1584,7 +1584,8 @@ describe('OperationsService organization scoping', () => {
     });
 
     it('files a new template and answer under the caller, whatever organization the payload names', async () => {
-      const { service } = createService();
+      const { service, repositories } = createService();
+      repositories.assessmentTemplates.findOne.mockResolvedValue({ id: 'a1', questions: [] });
       const user = { id: 'u1', organizationId: 'org-1' };
 
       const template = await service.createAssessmentTemplate({ title: 'Onboarding', organizationId: 'org-2' } as any, user);
@@ -1598,6 +1599,7 @@ describe('OperationsService organization scoping', () => {
     it('files answers as the signed-in person’s, whoever the payload names, and never re-labels them', async () => {
       const { service, repositories } = createService();
       const user = { id: 'u1', organizationId: 'org-1' };
+      repositories.assessmentTemplates.findOne.mockResolvedValue({ id: 'a1', questions: [] });
 
       const response = await service.createAssessmentResponse({ templateId: 'a1', respondentId: 'u9' } as any, user);
       expect(response).toMatchObject({ respondentId: 'u1' });
@@ -1607,6 +1609,18 @@ describe('OperationsService organization scoping', () => {
       await expect(
         service.updateAssessmentResponse('r1', { respondentId: 'u9', status: 'reviewed' } as any, user),
       ).resolves.toMatchObject({ respondentId: 'u1', status: 'reviewed' });
+    });
+
+    it('lets only the person who answered change their answers, and works the score out again', async () => {
+      const { service, repositories } = createService();
+      repositories.assessmentTemplates.findOne.mockResolvedValue({ id: 'a1', questions: [{ id: 'q1', text: '?', type: 'score', maxScore: 5 }] });
+      repositories.assessmentResponses.findOne.mockImplementation(async () => ({
+        id: 'r1', organizationId: 'org-1', templateId: 'a1', respondentId: 'u1', score: 40, answers: [{ questionId: 'q1', value: 2 }],
+      }));
+      const edit = { answers: [{ questionId: 'q1', value: 5 }] } as any;
+
+      await expect(service.updateAssessmentResponse('r1', edit, { id: 'u2', organizationId: 'org-1' })).resolves.toMatchObject({ score: 40 });
+      await expect(service.updateAssessmentResponse('r1', edit, { id: 'u1', organizationId: 'org-1' })).resolves.toMatchObject({ score: 100 });
     });
 
     it('edits a template or answer only inside the caller’s organization, and never moves it out', async () => {

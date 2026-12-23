@@ -7,7 +7,7 @@ import { operationsService } from '../../services/operations.service';
 import { AuditRun, AuditTemplate } from '../../types/operations.types';
 import { FiveSLayoutPlan, FiveSZone } from '../../types/fiveS.types';
 import { AuditAnswers, answersForRun, scoreAnswers, unansweredQuestions } from './auditAnswers';
-import ChecklistQuestions, { goToQuestion } from './ChecklistQuestions';
+import ChecklistQuestions, { goToQuestion } from '../common/ChecklistQuestions';
 import { tierForRole, tiersForRole } from './tierRules';
 import StandardPhoto from './StandardPhoto';
 

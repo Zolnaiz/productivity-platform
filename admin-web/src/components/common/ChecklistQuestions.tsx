@@ -1,6 +1,6 @@
 /**
- * The questions of a 5S checklist with answers to tap: scores and yes/no as buttons, notes as text. Used where a
- * checklist is walked, at the area and at a desk.
+ * The questions of a checklist with answers to tap: scores and yes/no as buttons, notes as text. Used where a 5S
+ * checklist is walked, at the area and at a desk, and where an assessment is answered.
  *
  * Nothing is chosen to begin with. A slider standing at 0 or a list standing at "No" looks answered, and an untouched
  * form went in as an audit of 0 %.
@@ -8,7 +8,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AuditTemplate } from '../../types/operations.types';
-import { AuditAnswers, DEFAULT_MAX_SCORE } from './auditAnswers';
+import { AuditAnswers, DEFAULT_MAX_SCORE } from '../fives/auditAnswers';
 
 type Question = AuditTemplate['questions'][number];
 

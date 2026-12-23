@@ -10,7 +10,8 @@ import EmptyState from "../components/common/EmptyState";
 import Input from "../components/common/Input";
 import Select from "../components/common/Select";
 import Table from "../components/common/Table";
-import Textarea from "../components/common/Textarea";
+import ChecklistQuestions, { goToQuestion } from "../components/common/ChecklistQuestions";
+import { AuditAnswers, answersForRun, scoreAnswers, unansweredQuestions } from "../components/fives/auditAnswers";
 import { assessmentService } from "../services/assessment.service";
 import { operationsService } from "../services/operations.service";
 import {
@@ -19,9 +20,7 @@ import {
 } from "../types/assessment.types";
 import { useSaveFailure } from '../hooks/useSaveFailure';
 import { useAuth } from '../contexts/AuthContext';
-import { daysFromToday, localDay } from '../utils/localDay';
-
-type AnswerDraft = Record<string, string>;
+import { daysFromToday, stampDayTime } from '../utils/localDay';
 
 const statusClasses = {
   in_progress:
@@ -35,14 +34,15 @@ const statusClasses = {
 const ResponsesPage: React.FC = () => {
   const { t } = useTranslation();
   const saveFailed = useSaveFailure();
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const mayReview = hasPermission("audits:update");
+  const mayRaiseWork = hasPermission("tasks:create");
   const [responses, setResponses] = useState<AssessmentResponse[]>([]);
   const [templates, setTemplates] = useState<AssessmentTemplate[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
-  const [answers, setAnswers] = useState<AnswerDraft>({});
-  // Whoever is filling it in, until they say otherwise. The form used to start with an invented "Employee User"
-  // in "Operations", and an answer sent without changing them was filed under a person who does not exist.
-  const [respondent, setRespondent] = useState(user?.name ?? "");
+  const [answers, setAnswers] = useState<AuditAnswers>({});
+  // Set by sending too early, and cleared by a different questionnaire.
+  const [missing, setMissing] = useState<string[]>([]);
   const [department, setDepartment] = useState("");
   const [filter, setFilter] = useState("all");
   const [message, setMessage] = useState("");
@@ -96,51 +96,32 @@ const ResponsesPage: React.FC = () => {
       )
     : 0;
 
-  const draftScore = useMemo(() => {
-    if (!selectedTemplate) return 0;
-
-    let earned = 0;
-    let possible = 0;
-
-    selectedTemplate.questions.forEach((question) => {
-      if (question.type === "score") {
-        possible += question.maxScore || 5;
-        earned += Number(answers[question.id] || 0);
-      }
-
-      if (question.type === "yes_no") {
-        possible += 1;
-        earned += answers[question.id] === "yes" ? 1 : 0;
-      }
-    });
-
-    return possible ? Math.round((earned / possible) * 100) : 100;
-  }, [answers, selectedTemplate]);
+  // Written answers alone measure nothing: there is no score to show for them.
+  const isMeasured = Boolean(selectedTemplate?.questions.some((question) => question.type !== "text"));
+  const draftScore = isMeasured ? scoreAnswers(selectedTemplate, answers) : 100;
+  const left = unansweredQuestions(selectedTemplate, answers).filter((question) => missing.includes(question.id)).length;
 
   const submitResponse = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedTemplate) return;
 
+    const unanswered = unansweredQuestions(selectedTemplate, answers).map((question) => question.id);
+    setMissing(unanswered);
+    if (unanswered.length) {
+      goToQuestion(unanswered[0]);
+      return;
+    }
+
     let response: AssessmentResponse;
     try {
       response = await assessmentService.createResponse({
-      templateId: selectedTemplate.id,
-      respondent: respondent.trim() || t("responses.anonymousRespondent"),
-      department:
-        department.trim() || selectedTemplate.industry || t("responses.noDepartment"),
-      status: "submitted",
-      score: draftScore,
-      // The local time it was submitted; the UTC one was eight hours off.
-      submittedAt: `${localDay()} ${new Date().toTimeString().slice(0, 5)}`,
-      answers: selectedTemplate.questions.map((question) => ({
-        questionId: question.id,
-        value:
-          question.type === "score"
-            ? Number(answers[question.id] || 0)
-            : question.type === "yes_no"
-              ? answers[question.id] === "yes"
-              : answers[question.id] || "",
-      })),
+        templateId: selectedTemplate.id,
+        respondent: user?.name || t("responses.anonymousRespondent"),
+        department: department.trim() || selectedTemplate.industry || t("responses.noDepartment"),
+        status: "submitted",
+        score: draftScore,
+        submittedAt: new Date().toISOString(),
+        answers: answersForRun(selectedTemplate, answers),
       });
     } catch (error) {
       saveFailed(error);
@@ -149,7 +130,7 @@ const ResponsesPage: React.FC = () => {
 
     setResponses((current) => [response, ...current]);
     setAnswers({});
-    setMessage(t("responses.submittedWithScore", { score: draftScore }));
+    setMessage(t("responses.submittedWithScore", { score: response.score }));
   };
 
   const reviewResponse = async (
@@ -266,6 +247,7 @@ const ResponsesPage: React.FC = () => {
               onChange={(event) => {
                 setSelectedTemplateId(event.target.value);
                 setAnswers({});
+                setMissing([]);
               }}
             >
               {templates.map((template) => (
@@ -276,12 +258,11 @@ const ResponsesPage: React.FC = () => {
             </Select>
 
             <div className="grid gap-3 md:grid-cols-2">
-              <Input
-                label={t("responses.respondent")}
-                placeholder={t("responses.respondent")}
-                value={respondent}
-                onChange={(event) => setRespondent(event.target.value)}
-              />
+              {/* The server signs the answers with this account, so it is said here and not asked. */}
+              <div>
+                <div className="text-sm font-medium text-gray-700 dark:text-gray-300">{t("responses.respondent")}</div>
+                <div className="mt-3 text-sm text-gray-900 dark:text-white">{user?.name}</div>
+              </div>
               <Input
                 label={t("responses.department")}
                 placeholder={t("responses.department")}
@@ -290,78 +271,29 @@ const ResponsesPage: React.FC = () => {
               />
             </div>
 
-            <div className="rounded-lg border border-blue-100 bg-blue-50 p-3 dark:border-blue-900 dark:bg-blue-950/30">
-              <div className="text-xs font-medium text-blue-700 dark:text-blue-300">
-                {t("responses.currentScore")}
-              </div>
-              <div className="mt-1 text-2xl font-semibold text-blue-700 dark:text-blue-300">
-                {draftScore}%
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              {selectedTemplate?.questions.map((question) => (
-                <div
-                  key={question.id}
-                  className="rounded-lg border border-gray-200 p-3 dark:border-gray-700"
-                >
-                  <div className="text-sm font-medium text-gray-900 dark:text-white">
-                    {question.text}
-                  </div>
-                  {question.type === "score" && (
-                    <div className="mt-3">
-                      <input
-                        className="w-full"
-                        max={question.maxScore || 5}
-                        min="0"
-                        type="range"
-                        aria-label={question.text}
-                        value={answers[question.id] || 0}
-                        onChange={(event) =>
-                          setAnswers((current) => ({
-                            ...current,
-                            [question.id]: event.target.value,
-                          }))
-                        }
-                      />
-                      <div className="mt-1 text-xs text-gray-500">
-                        {t("common.scoreOutOf", { score: answers[question.id] || 0, max: question.maxScore || 5 })}
-                      </div>
-                    </div>
-                  )}
-                  {question.type === "yes_no" && (
-                    <Select
-                      className="mt-3"
-                      aria-label={question.text}
-                      value={answers[question.id] || "no"}
-                      onChange={(event) =>
-                        setAnswers((current) => ({
-                          ...current,
-                          [question.id]: event.target.value,
-                        }))
-                      }
-                    >
-                      <option value="no">{t("common.no")}</option>
-                      <option value="yes">{t("common.yes")}</option>
-                    </Select>
-                  )}
-                  {question.type === "text" && (
-                    <Textarea
-                      className="mt-3"
-                      aria-label={question.text}
-                      rows={2}
-                      value={answers[question.id] || ""}
-                      onChange={(event) =>
-                        setAnswers((current) => ({
-                          ...current,
-                          [question.id]: event.target.value,
-                        }))
-                      }
-                    />
-                  )}
+            {isMeasured && (
+              <div className="rounded-lg border border-blue-100 bg-blue-50 p-3 dark:border-blue-900 dark:bg-blue-950/30">
+                <div className="text-xs font-medium text-blue-700 dark:text-blue-300">
+                  {t("responses.currentScore")}
                 </div>
-              ))}
-            </div>
+                <div className="mt-1 text-2xl font-semibold text-blue-700 dark:text-blue-300">
+                  {draftScore}%
+                </div>
+              </div>
+            )}
+
+            <ChecklistQuestions
+              questions={selectedTemplate?.questions ?? []}
+              answers={answers}
+              onAnswer={(questionId, value) => setAnswers((current) => ({ ...current, [questionId]: value }))}
+              missing={missing}
+            />
+
+            {left > 0 && (
+              <p role="alert" className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                {t("zone.auditUnanswered", { count: left })}
+              </p>
+            )}
 
             <Button fullWidth disabled={!selectedTemplate || loading} type="submit">
               {t("responses.submitResponse")}
@@ -383,7 +315,7 @@ const ResponsesPage: React.FC = () => {
                 render: (response) => (
                   <>
                     <div className="font-medium text-gray-900 dark:text-white">{response.respondent}</div>
-                    <div className="text-xs text-gray-500">{response.submittedAt}</div>
+                    <div className="text-xs text-gray-500">{stampDayTime(response.submittedAt)}</div>
                   </>
                 ),
               },
@@ -420,7 +352,7 @@ const ResponsesPage: React.FC = () => {
                 header: t("responses.actions"),
                 render: (response) => (
                   <div className="flex flex-wrap gap-2">
-                    {response.status !== "reviewed" && (
+                    {mayReview && response.status !== "reviewed" && (
                       <button
                         className="text-xs font-medium text-blue-600"
                         onClick={() => reviewResponse(response, "reviewed")}
@@ -429,7 +361,7 @@ const ResponsesPage: React.FC = () => {
                         {t("responses.markReviewed")}
                       </button>
                     )}
-                    {response.score < 85 && (
+                    {mayRaiseWork && response.score < 85 && (
                       <button
                         className="text-xs font-medium text-green-700"
                         onClick={() => createActionTask(response)}
@@ -438,7 +370,7 @@ const ResponsesPage: React.FC = () => {
                         {t("responses.createTask")}
                       </button>
                     )}
-                    {response.status !== "rejected" && (
+                    {mayReview && response.status !== "rejected" && (
                       <button
                         className="text-xs font-medium text-red-600"
                         onClick={() => reviewResponse(response, "rejected")}

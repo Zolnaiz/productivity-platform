@@ -9,7 +9,7 @@ import { AuditRun, AuditTemplate } from '../types/operations.types';
 import { AuditTier, FiveSZone } from '../types/fiveS.types';
 import { readAuditTiers } from '../components/fives/tierRules';
 import { AuditAnswers, answersForRun, scoreAnswers, unansweredQuestions } from '../components/fives/auditAnswers';
-import ChecklistQuestions, { goToQuestion } from '../components/fives/ChecklistQuestions';
+import ChecklistQuestions, { goToQuestion } from '../components/common/ChecklistQuestions';
 import { useSaveFailure } from '../hooks/useSaveFailure';
 import FiveSTemplateLibrary from '../components/fives/FiveSTemplateLibrary';
 import { useAuth } from '../contexts/AuthContext';

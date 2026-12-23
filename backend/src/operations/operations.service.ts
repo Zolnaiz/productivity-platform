@@ -15,7 +15,7 @@ import { TimeEntry } from './entities/time-entry.entity';
 import { AuditTemplate } from './entities/audit-template.entity';
 import { AuditRun } from './entities/audit-run.entity';
 import { AssessmentTemplate } from './entities/assessment-template.entity';
-import { AssessmentResponse } from './entities/assessment-response.entity';
+import { AssessmentResponse, AssessmentResponseStatus } from './entities/assessment-response.entity';
 import { ExpenseItem, ExpenseStatus } from './entities/expense.entity';
 import { DailyGoal } from './entities/daily-goal.entity';
 import { FiveSLayout } from './entities/five-s-layout.entity';
@@ -33,6 +33,7 @@ import { FiveSRecords } from './five-s-records';
 import { PlanChanges } from './layout-merge';
 import { TaskRecords } from './task-records';
 import { AuditRecords } from './audit-records';
+import { scoreFromAnswers, unanswered } from './audit-score';
 import { OrganizationScope } from './organization-scope';
 import { NotificationsService } from './notifications.service';
 import { noteAuditBefore } from '../audit/audit-context';
@@ -51,6 +52,10 @@ const withoutAuthor = <T extends object, K extends keyof T>(payload: T, field: K
   const { [field]: _author, ...rest } = payload;
   return rest;
 };
+
+/** What the answers earn. A questionnaire of written answers alone has nothing to fall short on. */
+const assessmentScore = (template: AssessmentTemplate, answers: AssessmentResponse['answers']) =>
+  scoreFromAnswers(template.questions, answers) ?? 100;
 
 /** What an expense claims: a change to any of these reopens a decided claim. */
 const EXPENSE_CLAIM_FIELDS = ['title', 'amount', 'category', 'expenseDate', 'projectId'] as const;
@@ -462,24 +467,53 @@ export class OperationsService {
     });
   }
 
-  createAssessmentResponse(payload: Partial<AssessmentResponse>, user: CurrentUser) {
+  async createAssessmentResponse(payload: Partial<AssessmentResponse>, user: CurrentUser) {
+    const organizationId = this.scope.resolveOrganizationId(user, payload.organizationId);
+    const template = await this.assessmentTemplates.findOne({
+      where: { id: payload.templateId, ...(organizationId ? { organizationId } : {}) },
+    });
+    if (!template) throw apiError(ErrorCode.ResourceNotFound, 'Assessment template');
+
+    const answers = payload.answers || [];
+    // Begun or sent, never reviewed: that is for somebody else to say.
+    const status = payload.status === AssessmentResponseStatus.IN_PROGRESS ? payload.status : AssessmentResponseStatus.SUBMITTED;
+    if (status === AssessmentResponseStatus.SUBMITTED && unanswered(template.questions, answers).length) {
+      throw apiError(ErrorCode.QuestionsUnanswered);
+    }
+
     const response = this.assessmentResponses.create({
       ...payload,
-      organizationId: this.scope.resolveOrganizationId(user, payload.organizationId),
+      organizationId,
       // The answers are the signed-in person's: a respondent named in the
       // body would let anybody answer in somebody else's name, and the
-      // monthly report counts a person's answers by this id.
+      // monthly report counts a person's answers by this id. The name shown
+      // beside them was still the one sent.
       respondentId: user?.id ?? payload.respondentId,
-      answers: payload.answers || [],
+      respondent: (await this.nameOf(user?.id)) ?? payload.respondent,
+      answers,
+      status,
+      score: assessmentScore(template, answers),
       submittedAt: payload.submittedAt || new Date(),
     });
     return this.assessmentResponses.save(response);
   }
 
+  /** Reviewing one, mostly. Whose answers they are, what they were and what they are worth is not a reviewer's to change. */
   async updateAssessmentResponse(id: string, payload: Partial<AssessmentResponse>, user: CurrentUser) {
     const response = await this.scope.findOneScoped(this.assessmentResponses, id, user, 'Assessment response');
-    this.scope.assignWithoutOrganizationChange(response, withoutAuthor(payload, 'respondentId'));
+    const { score: _score, respondent: _respondent, answers, ...edit } = withoutAuthor(payload, 'respondentId');
+    this.scope.assignWithoutOrganizationChange(response, edit);
+    if (answers && response.respondentId === user?.id) {
+      const template = await this.assessmentTemplates.findOne({ where: { id: response.templateId } });
+      response.answers = answers;
+      if (template) response.score = assessmentScore(template, answers);
+    }
     return this.assessmentResponses.save(response);
+  }
+
+  private async nameOf(userId?: string) {
+    const person = userId ? await this.users?.findOne({ where: { id: userId } }) : null;
+    return person ? `${person.firstName} ${person.lastName}`.trim() : undefined;
   }
 
   findExpenses(user: CurrentUser) {
