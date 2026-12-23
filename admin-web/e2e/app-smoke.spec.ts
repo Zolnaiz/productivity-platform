@@ -67,8 +67,9 @@ test('the plan is not a white slab at night', async ({ page }) => {
   const paper = page.locator('svg[aria-label="5S floor plan"] rect[data-canvas-background]').first();
   await expect(paper).toHaveAttribute('fill', '#ffffff');
 
-  // The theme control is a radio group; the middle option is dark. Chosen by
-  // position rather than by its label, which is translated.
+  // The theme is in the account menu, found by what it controls: its label is
+  // translated and carries the person's name.
+  await page.locator('[aria-controls="account-menu"]').click();
   await page.getByRole('radio', { name: /dark|бараан/i }).click();
 
   await expect(paper).not.toHaveAttribute('fill', '#ffffff');
