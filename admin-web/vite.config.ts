@@ -56,6 +56,12 @@ export default defineConfig(({ mode, command }) => {
       // each took over 6 seconds, and a different one failed on each run. That
       // said nothing about the code. 15 seconds still stops a test that hangs.
       testTimeout: 15_000,
+      // One worker per two logical cores. With one per core less one (the
+      // default, 11 on a 12-thread laptop), the jsdom workers starved each other:
+      // the floor-plan editor's tests passed alone in a minute but timed out in
+      // the full run, every run. At half: 1452 tests pass, and the run takes
+      // 435 s instead of 657 s.
+      maxWorkers: '50%',
       // Measured, not enforced (STATUS P2-17): `npm run test:coverage` and CI print how much of the source the tests
       // run; scripts/coverage-summary.mjs turns the json summary into CI's job summary.
       coverage: {
