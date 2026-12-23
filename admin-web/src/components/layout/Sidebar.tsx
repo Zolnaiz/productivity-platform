@@ -6,7 +6,7 @@ import { Link, useLocation } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../contexts/AuthContext";
-import { notificationService } from "../../services/notification.service";
+import { useUnreadCount } from "../../hooks/useUnreadCount";
 import { currentPage, visibleSections } from "./navigation";
 import ThemeToggle from "./ThemeToggle";
 
@@ -20,20 +20,7 @@ const Sidebar: React.FC = () => {
    * replaced. Failing to load it shows nothing rather than a zero: a count
    * that is wrong is worse than a count that is absent.
    */
-  const [unread, setUnread] = React.useState(0);
-
-  React.useEffect(() => {
-    let active = true;
-
-    notificationService
-      .unreadCount()
-      .then((result) => active && setUnread(result.unread))
-      .catch(() => undefined);
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  const unread = useUnreadCount();
   const { t } = useTranslation();
   const { user } = useAuth();
   const { pathname } = useLocation();

@@ -37,6 +37,26 @@ describe('notificationService', () => {
   });
 
   describe('signed in to a server', () => {
+    it('tells whoever shows a count once something is read, and says nothing when the server refused', async () => {
+      const service = await load();
+      const changed = vi.fn();
+      const stop = service.onRead(changed);
+
+      mocks.patch.mockRejectedValueOnce(new Error('refused'));
+      await expect(service.markRead('n1')).rejects.toThrow('refused');
+      expect(changed).not.toHaveBeenCalled();
+
+      mocks.patch.mockResolvedValue({ id: 'n1', read: true });
+      await service.markRead('n1');
+      expect(changed).toHaveBeenCalledTimes(1);
+      await service.markAllRead();
+      expect(changed).toHaveBeenCalledTimes(2);
+
+      stop();
+      await service.markRead('n2');
+      expect(changed).toHaveBeenCalledTimes(2);
+    });
+
     it('reads and marks the inbox through the server', async () => {
       const service = await load();
       mocks.get.mockResolvedValueOnce([{ id: 'n1' }]).mockResolvedValueOnce({ unread: 3 });
