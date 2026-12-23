@@ -278,6 +278,50 @@ describe('a task under review, in demo mode', () => {
   });
 });
 
+describe('one’s own list and the day written up at once', () => {
+  beforeEach(() => {
+    Object.values(apiMocks).forEach((mock) => mock.mockReset());
+    localStorage.clear();
+  });
+
+  it('sends only a title for one’s own task, and the whole day in one request', async () => {
+    await signInWithToken();
+    const { operationsService } = await import('./operations.service');
+    apiMocks.post.mockResolvedValue({});
+    apiMocks.del.mockResolvedValue({});
+
+    await operationsService.createOwnTask('  Order gloves ');
+    await operationsService.removeOwnTask('t9');
+    const entries = [{ taskId: 't1', summary: 'Change the belt', hours: 3 }, { summary: 'Other work', hours: 1.5 }];
+    await operationsService.createDayLog('2026-12-23', entries);
+
+    expect(apiMocks.post.mock.calls).toEqual([
+      ['/tasks/mine', { title: 'Order gloves' }],
+      ['/work-logs/day', { logDate: '2026-12-23', entries }],
+    ]);
+    expect(apiMocks.del).toHaveBeenCalledWith('/tasks/mine/t9');
+  });
+
+  it('keeps both in the demo, a log with its clock entry and its task’s project', async () => {
+    localStorage.setItem('demoSession', 'true');
+    const { operationsService } = await import('./operations.service');
+
+    const own = await operationsService.createOwnTask('Order gloves');
+    expect(own).toMatchObject({ assigneeId: 'u1', sourceType: 'self', status: 'todo' });
+
+    const given = await operationsService.createTask({ title: 'Change the belt', projectId: 'p1' });
+    const [first, second] = await operationsService.createDayLog('2026-12-23', [
+      { taskId: given.id, summary: 'Change the belt', hours: 3 },
+      { summary: 'Other work', hours: 1.5 },
+    ]);
+    expect(first.workLog).toMatchObject({ userId: 'u1', projectId: 'p1', logDate: '2026-12-23', hours: 3 });
+    expect(second.timeEntry).toMatchObject({ workLogId: second.workLog.id, workDate: '2026-12-23', hours: 1.5 });
+
+    await operationsService.removeOwnTask(own.id);
+    expect((await operationsService.getTasks()).some((task) => task.id === own.id)).toBe(false);
+  });
+});
+
 describe('finishing a task closes its red tag, in demo mode', () => {
   const load = async () => (await import('./operations.service')).operationsService;
   const layoutKey = 'productivity-demo-5s-layouts';

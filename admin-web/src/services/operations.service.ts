@@ -6,6 +6,7 @@
 import { del, get, isDemoMode, patch, post, shouldUseDemoFallback } from './api';
 import {
   AuditTemplate,
+  DayLogEntry,
   ImprovementVerification,
   AuditRun,
   ClosedMonth,
@@ -71,6 +72,20 @@ const fallback = async <T>(request: () => Promise<ApiEnvelope<T>>, demoData: () 
   }
 };
 
+/** The demo's copy of the server's daily log: the note and its hours, linked so they are counted once. */
+const saveDemoDailyLog = (data: Partial<WorkLog>) => {
+  const workLog = createDemo<WorkLog>('workLogs', data);
+  const timeEntry = createDemo<TimeEntry>('timeEntries', {
+    userId: workLog.userId,
+    projectId: workLog.projectId,
+    taskId: workLog.taskId,
+    workDate: workLog.logDate,
+    hours: workLog.hours,
+    note: workLog.summary,
+    workLogId: workLog.id,
+  });
+  return { workLog, timeEntry };
+};
 
 export const operationsService = {
   getSummary: () => fallback<OperationsSummary>(() => get('/operations/summary'), buildSummary),
@@ -149,6 +164,16 @@ export const operationsService = {
 
     return Promise.resolve(updated);
   },
+  /** A line on one's own list (POST /tasks/mine): anybody who does work may add one, with no due date. */
+  createOwnTask: (title: string) =>
+    isDemoMode()
+      ? Promise.resolve(
+          createDemo<WorkTask>('tasks', { title: title.trim(), assigneeId: 'u1', reporterId: 'u1', sourceType: 'self', status: 'todo', priority: 'medium' }),
+        )
+      : post<WorkTask>('/tasks/mine', { title: title.trim() }),
+  /** Takes a line one added oneself back off the list; work given by somebody else is refused. */
+  removeOwnTask: (id: string) =>
+    isDemoMode() ? Promise.resolve(deleteDemo<WorkTask>('tasks', id)) : del<{ id: string; deleted: boolean }>(`/tasks/mine/${id}`),
   deleteTask: (id: string) =>
     isDemoMode() ? Promise.resolve(deleteDemo<WorkTask>('tasks', id)) : del<{ id: string; deleted: boolean }>(`/tasks/${id}`),
   getWorkLogs: () => fallback<WorkLog[]>(() => get('/work-logs'), () => readDemo<WorkLog>('workLogs')),
@@ -156,27 +181,24 @@ export const operationsService = {
     isDemoMode()
       ? Promise.resolve(createDemo<WorkLog>('workLogs', data))
       : post<WorkLog>('/work-logs', withoutClientScopedFields(data)),
-  createDailyWorkLog: (data: Partial<WorkLog>) => {
-    if (isDemoMode()) {
-      const workLog = createDemo<WorkLog>('workLogs', data);
-      const timeEntry = createDemo<TimeEntry>('timeEntries', {
-        userId: workLog.userId,
-        projectId: workLog.projectId,
-        taskId: workLog.taskId,
-        workDate: workLog.logDate,
-        hours: workLog.hours,
-        note: workLog.summary,
-        workLogId: workLog.id,
-      });
-
-      return Promise.resolve({ workLog, timeEntry });
-    }
-
-    return post<{ workLog: WorkLog; timeEntry: TimeEntry }>(
-      '/work-logs/daily',
-      withoutClientScopedFields(data),
-    );
-  },
+  createDailyWorkLog: (data: Partial<WorkLog>) =>
+    isDemoMode()
+      ? Promise.resolve(saveDemoDailyLog(data))
+      : post<{ workLog: WorkLog; timeEntry: TimeEntry }>('/work-logs/daily', withoutClientScopedFields(data)),
+  /** A whole day written up at once (POST /work-logs/day): every entry is saved, or none is. */
+  createDayLog: (logDate: string, entries: DayLogEntry[]) =>
+    isDemoMode()
+      ? Promise.resolve(
+          entries.map((entry) =>
+            saveDemoDailyLog({
+              ...entry,
+              logDate,
+              projectId: readDemo<WorkTask>('tasks').find((task) => task.id === entry.taskId)?.projectId,
+              userId: 'u1',
+            }),
+          ),
+        )
+      : post<Array<{ workLog: WorkLog; timeEntry: TimeEntry }>>('/work-logs/day', { logDate, entries }),
   getTimeEntries: () => fallback<TimeEntry[]>(() => get('/time-entries'), () => readDemo<TimeEntry>('timeEntries')),
   createTimeEntry: (data: Partial<TimeEntry>) =>
     isDemoMode()

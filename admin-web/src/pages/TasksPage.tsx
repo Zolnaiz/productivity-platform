@@ -9,7 +9,7 @@ import TaskDetails, { TASK_COLUMNS } from '../components/tasks/TaskDetails';
 import { LoadWarning } from '../components/workload/workload';
 import { Check, Columns3, List, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { raisedTitle } from '../components/common/raisedText';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
@@ -86,9 +86,22 @@ const TasksPage: React.FC = () => {
   const [projects, setProjects] = useState<Project[]>([]);
   // Somebody who is given work opens on theirs; somebody who gives it out,
   // on everybody's.
-  const [filter, setFilter] = useState<Filter>(canAssign || !user?.id ? 'all' : 'mine');
+  const [searchParams, setSearchParams] = useSearchParams();
+  // What a figure on the home page counts (ManagerFigures): the late work, or the work with nobody on it.
+  const show = searchParams.get('show');
+  const [filter, setFilter] = useState<Filter>(
+    canAssign && show === 'unassigned' ? 'unassigned' : canAssign || !user?.id ? 'all' : 'mine',
+  );
   const [view, setView] = useState<View>(readView);
-  const [openId, setOpenId] = useState<string | null>(null);
+  // /tasks/:taskId opens that task; closing it goes back to the board's own address.
+  const { taskId } = useParams();
+  const navigate = useNavigate();
+  const [openId, setOpenId] = useState<string | null>(taskId ?? null);
+  useEffect(() => setOpenId(taskId ?? null), [taskId]);
+  const closeTask = () => {
+    setOpenId(null);
+    if (taskId) navigate('/tasks');
+  };
   const [dragOver, setDragOver] = useState<WorkTask['status'] | null>(null);
   const [quickTitle, setQuickTitle] = useState('');
   /*
@@ -96,7 +109,6 @@ const TasksPage: React.FC = () => {
     "Tasks" link - which has none - shows every project again, and a link
     to one project's work can be shared.
   */
-  const [searchParams, setSearchParams] = useSearchParams();
   const projectFilter = searchParams.get('project') ?? '';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -196,13 +208,14 @@ const TasksPage: React.FC = () => {
     () =>
       tasks
         .filter((task) => !projectFilter || task.projectId === projectFilter)
+        .filter((task) => show !== 'late' || isLate(task))
         .filter((task) => {
           if (filter === 'all') return true;
           if (filter === 'unassigned') return !task.assigneeId;
           if (filter === 'mine') return task.assigneeId === user?.id;
           return task.assigneeId === filter;
         }),
-    [filter, projectFilter, tasks, user?.id],
+    [filter, projectFilter, show, tasks, today, user?.id],
   );
 
   const grouped = useMemo(
@@ -448,6 +461,15 @@ const TasksPage: React.FC = () => {
         </div>
       )}
 
+      {show === 'late' && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-800 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-200">
+          <span>{t('tasks.lateOnly')}</span>
+          <button type="button" className="font-medium underline" onClick={() => setSearchParams({})}>
+            {t('tasks.everything')}
+          </button>
+        </div>
+      )}
+
       {notice && (
         <div role="status" className="flex items-start justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100">
           <span>{notice}</span>
@@ -658,7 +680,7 @@ const TasksPage: React.FC = () => {
       )}
 
       {/* Everything about one task in one place (components/tasks/TaskDetails). */}
-      <Modal isOpen={Boolean(openTask)} onClose={() => setOpenId(null)} title={openTask ? raisedTitle(openTask, t) : ''}>
+      <Modal isOpen={Boolean(openTask)} onClose={closeTask} title={openTask ? raisedTitle(openTask, t) : ''}>
         {openTask && (
           <TaskDetails
             task={openTask}
@@ -689,7 +711,7 @@ const TasksPage: React.FC = () => {
               )
             }
             onDelete={() => {
-              setOpenId(null);
+              closeTask();
               setPendingDelete(openTask);
             }}
           />

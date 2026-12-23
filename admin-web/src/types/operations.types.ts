@@ -19,8 +19,11 @@ export interface Project {
   requiresApproval?: boolean;
 }
 
-/** What produced a task that was not typed by hand. */
-export type TaskSource = 'five_s_red_tag' | 'audit_run' | 'five_s_improvement' | 'idea';
+/**
+ * What produced a task that nobody was given by hand. `self` is a line somebody put on their own list: it has no
+ * due date and moves neither the on-time measure nor points (backend operations/entities/task.entity.ts).
+ */
+export type TaskSource = 'five_s_red_tag' | 'audit_run' | 'five_s_improvement' | 'idea' | 'gemba_walk' | 'self';
 
 /**
  * What the server raised, as a key and its parts.
@@ -84,6 +87,13 @@ export interface WorkLog {
   summary: string;
   blockers?: string;
   nextSteps?: string;
+  hours: number;
+}
+
+/** One line of a day written up at once: a task's hours, or (without a task) everything else that was done. */
+export interface DayLogEntry {
+  taskId?: string;
+  summary: string;
   hours: number;
 }
 

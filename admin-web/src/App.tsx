@@ -104,6 +104,7 @@ function App() {
                 <Route path="pay" element={<PayPage />} />
                 <Route path="hr-analytics" element={<HrAnalyticsPage />} />
                 <Route path="tasks" element={<TasksPage />} />
+                <Route path="tasks/:taskId" element={<TasksPage />} />
                 <Route path="progress" element={<ProgressBoardPage />} />
                 <Route path="plan" element={<MonthPlanPage />} />
                 <Route path="kanban" element={<Navigate to="/tasks" replace />} />

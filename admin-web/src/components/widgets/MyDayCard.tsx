@@ -1,149 +1,227 @@
-import React, { useEffect, useState } from 'react';
+/**
+ * "Хийх зүйл" on the home page: my work in the order it needs me (myDay.ts), each line finished where it stands, and
+ * a box at the top that puts a line on my own list. A 5S check that is due has a "Check" button instead of a tick,
+ * because walking the area is what finishes it. A title opens the task (/tasks/:id).
+ *
+ * The records come from useHomeDay, shared with the day's log beside it: a task ticked off here is offered there.
+ */
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Check } from 'lucide-react';
-import Card from '../common/Card';
-import { raisedTitle } from '../common/raisedText';
+import { Check, ClipboardCheck, Plus, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSaveFailure } from '../../hooks/useSaveFailure';
 import { operationsService } from '../../services/operations.service';
-import { localDay } from '../progress/progressBoard';
 import { WorkTask } from '../../types/operations.types';
-import { dayOfStamp } from '../../utils/localDay';
+import { localDay } from '../../utils/localDay';
+import { buttonClass } from '../common/buttonStyles';
+import Panel from '../common/Panel';
+import { raisedTitle } from '../common/raisedText';
+import { zonePath } from '../fives/zoneLink';
+import { areaName, DayGroupKey, DayLine, dueInWords, groupMyDay } from './myDay';
+import type { ChangeHome, HomeDay } from './useHomeDay';
 
-/** How far ahead "coming up" looks: the working week. */
-const UPCOMING_DAYS = 7;
+/** Lines shown under a heading before "show the rest". */
+const SHOWN = 6;
 
-const addDays = (day: string, days: number) => {
-  const [year, month, date] = day.split('-').map(Number);
-  return localDay(new Date(year, month - 1, date + days));
+const headingTone: Record<DayGroupKey, string> = {
+  late: 'text-red-700 dark:text-red-300',
+  today: 'text-gray-700 dark:text-gray-300',
+  upcoming: 'text-gray-700 dark:text-gray-300',
+  underWay: 'text-gray-700 dark:text-gray-300',
+  noDate: 'text-gray-700 dark:text-gray-300',
 };
 
-/**
- * The first thing somebody sees: their own work, in the order it needs them.
- *
- * Late, due today, coming up this week, under way - the sections Asana's My
- * Tasks and Things use, because they answer "what do I do now" before "what
- * is there". Each line can be ticked off where it stands: finishing a task
- * was a trip to the task board and a status list inside the card.
- *
- * Backlog is nobody's promise yet, so it is never late.
- */
-const MyDayCard: React.FC = () => {
+interface MyDayCardProps {
+  day: HomeDay;
+  change: ChangeHome;
+}
+
+const MyDayCard: React.FC<MyDayCardProps> = ({ day, change }) => {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const notSaved = useSaveFailure();
-  const [tasks, setTasks] = useState<WorkTask[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [title, setTitle] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState<Set<DayGroupKey>>(new Set());
 
-  useEffect(() => {
-    let active = true;
+  if (!user?.id || !day.tasks) return null;
 
-    operationsService
-      .getTasks()
-      .then((data) => {
-        if (active) setTasks(data ?? []);
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (active) setLoaded(true);
-      });
+  const today = localDay();
+  const groups = groupMyDay(day.tasks, day.plans ?? [], user.id, today);
+  const projectName = (id?: string) => day.projects?.find((project) => project.id === id)?.name;
 
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  if (!loaded || !user?.id) return null;
-
-  // Ticked off on screen at once; put back if the server says no.
-  const finish = async (task: WorkTask) => {
-    setTasks((current) => current.map((each) => (each.id === task.id ? { ...each, status: 'done' } : each)));
+  const add = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const wanted = title.trim();
+    if (wanted.length < 2 || adding) return;
+    setAdding(true);
     try {
-      await operationsService.updateTask(task.id, { status: 'done' });
+      const task = await operationsService.createOwnTask(wanted);
+      change('tasks', (tasks) => [task, ...tasks]);
+      setTitle('');
     } catch (error) {
-      setTasks((current) => current.map((each) => (each.id === task.id ? task : each)));
+      // What was typed stays in the box, to be sent again.
+      notSaved(error);
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const put = (task: WorkTask) => change('tasks', (tasks) => tasks.map((each) => (each.id === task.id ? task : each)));
+
+  // Ticked off on screen at once - and into the day's log - then put back if the server says no.
+  const finish = async (task: WorkTask) => {
+    const finished: WorkTask = { ...task, status: 'done', completedAt: new Date().toISOString() };
+    put(finished);
+    try {
+      put({ ...finished, ...(await operationsService.updateTask(task.id, { status: 'done' })) });
+    } catch (error) {
+      put(task);
       notSaved(error);
     }
   };
 
-  const today = localDay(new Date());
-  const horizon = addDays(today, UPCOMING_DAYS);
-  const mine = tasks.filter((task) => task.assigneeId === user.id && task.status !== 'done' && task.status !== 'backlog');
-  const finishedToday = tasks.filter(
-    // Only a finish the server dated today: work finished before the date
-    // was kept would otherwise count as today's.
-    (task) => task.assigneeId === user.id && task.status === 'done' && dayOfStamp(task.completedAt) === today,
-  );
-  const due = (task: WorkTask) => task.dueDate?.slice(0, 10);
-  const late = mine.filter((task) => due(task) && (due(task) as string) < today);
-  const dueToday = mine.filter((task) => due(task) === today);
-  const upcoming = mine.filter((task) => {
-    const day = due(task);
-    return day && day > today && day <= horizon;
-  });
-  const underWay = mine.filter(
-    (task) => task.status === 'in_progress' && !late.includes(task) && !dueToday.includes(task) && !upcoming.includes(task),
-  );
+  const remove = async (task: WorkTask) => {
+    change('tasks', (tasks) => tasks.filter((each) => each.id !== task.id));
+    try {
+      await operationsService.removeOwnTask(task.id);
+    } catch (error) {
+      change('tasks', (tasks) => [task, ...tasks]);
+      notSaved(error);
+    }
+  };
 
-  const groups = [
-    { key: 'late', title: t('myDay.late'), items: late, tone: 'text-red-700 dark:text-red-300' },
-    { key: 'today', title: t('myDay.dueToday'), items: dueToday, tone: 'text-amber-700 dark:text-amber-300' },
-    { key: 'upcoming', title: t('myDay.upcoming'), items: upcoming, tone: 'text-gray-700 dark:text-gray-300' },
-    { key: 'underWay', title: t('myDay.underWay'), items: underWay, tone: 'text-blue-700 dark:text-blue-300' },
-  ].filter((group) => group.items.length);
+  /** Under the title: the project, else where the work came from. */
+  const about = (task: WorkTask) => projectName(task.projectId) ?? (task.sourceType ? t(`tasks.source.${task.sourceType}`) : '');
+
+  const row = (line: DayLine) => {
+    const late = Boolean(line.due) && line.due < today;
+    const due = dueInWords(line.due, today, t);
+    const text = 'line-clamp-2 break-words text-base font-medium text-gray-900 group-hover:underline dark:text-white';
+    const small = 'block truncate text-sm text-gray-600 dark:text-gray-400';
+    // The title keeps this much room; on a phone what stands beside it moves under it.
+    const title = 'group min-w-0 flex-1 basis-[180px]';
+    const beside = 'flex items-center gap-2 pl-[52px] sm:pl-0';
+    const when = due && (
+      <span className={`whitespace-nowrap text-sm font-semibold ${late ? 'text-red-700 dark:text-red-300' : 'text-gray-600 dark:text-gray-400'}`}>
+        {due}
+      </span>
+    );
+
+    if (line.kind === 'check') {
+      const { planId, zone } = line.area;
+      const to = zonePath(planId, zone.id);
+      return (
+        <li key={line.key} className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-gray-100 py-2 pl-2.5 pr-5 dark:border-gray-700">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center text-blue-700 dark:text-blue-300">
+            <ClipboardCheck className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <Link to={to} className={title}>
+            <span className={text}>{areaName(line.area)}</span>
+            <span className={small}>{t(`myDay.check.${zone.auditFrequency}`)}</span>
+          </Link>
+          <div className={beside}>
+            {when}
+            <Link to={to} className={buttonClass({ variant: 'outline', size: 'touch' })} aria-label={t('myDay.checkArea', { area: areaName(line.area) })}>
+              {t('myDay.checkNow')}
+            </Link>
+          </div>
+        </li>
+      );
+    }
+
+    const name = raisedTitle(line.task, t);
+    return (
+      <li key={line.key} className="flex flex-wrap items-center gap-x-2 border-t border-gray-100 py-2 pl-2.5 pr-5 dark:border-gray-700">
+        <button
+          type="button"
+          onClick={() => void finish(line.task)}
+          aria-label={t('myDay.markDone', { title: name })}
+          className="group/tick flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        >
+          <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-gray-400 text-transparent transition-colors group-hover/tick:border-green-600 group-hover/tick:text-green-600 dark:border-gray-500">
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+        </button>
+        <Link to={`/tasks/${line.task.id}`} className={title}>
+          <span className={text}>{name}</span>
+          {about(line.task) && <span className={small}>{about(line.task)}</span>}
+        </Link>
+        {when && <div className={beside}>{when}</div>}
+        {line.task.sourceType === 'self' && (
+          <button
+            type="button"
+            onClick={() => void remove(line.task)}
+            aria-label={t('myDay.remove', { title: name })}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white"
+          >
+            <X className="h-[18px] w-[18px]" aria-hidden="true" />
+          </button>
+        )}
+      </li>
+    );
+  };
 
   return (
-    <Card
+    <Panel
+      id="my-day"
       title={t('myDay.title')}
-      subtitle={
-        finishedToday.length
-          ? t('myDay.finishedToday', { count: finishedToday.length })
-          : t('myDay.subtitle')
+      data-testid="my-day"
+      action={
+        <Link to="/tasks" className="text-[15px] font-medium text-blue-700 hover:underline dark:text-blue-300">
+          {t('myDay.allWork')}
+        </Link>
       }
     >
-      {groups.length ? (
-        <div className="grid gap-5 md:grid-cols-2" data-testid="my-day">
-          {groups.map((group) => (
-            <section key={group.key} data-testid={`my-day-${group.key}`} aria-label={group.title}>
-              <h3 className={`text-sm font-semibold ${group.tone}`}>
-                {group.title} ({group.items.length})
-              </h3>
-              <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
-                {group.items.slice(0, 6).map((task) => (
-                  <li key={task.id} className="flex items-center gap-3 py-1.5 text-sm">
-                    <button
-                      type="button"
-                      onClick={() => void finish(task)}
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-gray-300 text-transparent transition-colors hover:border-green-600 hover:text-green-600 dark:border-gray-600"
-                      aria-label={t('myDay.markDone', { title: raisedTitle(task, t) })}
-                    >
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <span className="min-w-0 flex-1 truncate text-gray-800 dark:text-gray-200">{raisedTitle(task, t)}</span>
-                    {task.dueDate && (
-                      <span className="shrink-0 tabular-nums text-gray-500 dark:text-gray-400">{due(task)}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {group.items.length > 6 && (
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  {t('myDay.more', { count: group.items.length - 6 })}
-                </p>
-              )}
-            </section>
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-gray-600 dark:text-gray-400" data-testid="my-day-clear">
+      {hasPermission('tasks:create-own') && (
+        <form onSubmit={add} className="px-5 pb-1.5" data-testid="add-own-task">
+          <label className="flex min-h-[46px] items-center gap-2.5 rounded-lg border border-gray-300 px-3.5 text-gray-600 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/30 dark:border-gray-600 dark:text-gray-400">
+            <Plus className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+            <input
+              type="text"
+              value={title}
+              maxLength={200}
+              onChange={(event) => setTitle(event.target.value)}
+              aria-label={t('myDay.addLabel')}
+              placeholder={t('myDay.addPlaceholder')}
+              className="min-w-0 flex-1 border-0 bg-transparent py-2 text-[15px] text-gray-900 placeholder:text-gray-500 focus:outline-none dark:text-white dark:placeholder:text-gray-400"
+            />
+            {title.trim().length >= 2 && (
+              <button type="submit" disabled={adding} className="shrink-0 py-2 text-[15px] font-semibold text-blue-700 hover:underline disabled:opacity-50 dark:text-blue-300">
+                {t('myDay.add')}
+              </button>
+            )}
+          </label>
+        </form>
+      )}
+      {groups.map((group) => {
+        const shown = open.has(group.key) ? group.lines : group.lines.slice(0, SHOWN);
+        return (
+          <section key={group.key} data-testid={`my-day-${group.key}`} aria-label={t(`myDay.group.${group.key}`)}>
+            <h3 className={`px-5 pb-1.5 pt-4 text-sm font-semibold ${headingTone[group.key]}`}>
+              {t(`myDay.group.${group.key}`)} {group.lines.length}
+            </h3>
+            <ul>{shown.map(row)}</ul>
+            {shown.length < group.lines.length && (
+              <button
+                type="button"
+                onClick={() => setOpen((current) => new Set(current).add(group.key))}
+                className="min-h-[44px] w-full border-t border-gray-100 px-5 text-left text-[15px] font-medium text-blue-700 hover:underline dark:border-gray-700 dark:text-blue-300"
+              >
+                {t('common.showRest', { count: group.lines.length - shown.length })}
+              </button>
+            )}
+          </section>
+        );
+      })}
+      {!groups.length && (
+        <p className="px-5 pt-3 text-[15px] text-gray-600 dark:text-gray-400" data-testid="my-day-clear">
           {t('myDay.clear')}
         </p>
       )}
-      <Link to="/tasks" className="mt-4 inline-block text-sm font-medium text-blue-700 hover:underline dark:text-blue-300">
-        {t('myDay.openTasks')}
-      </Link>
-    </Card>
+      <div className="h-2.5" />
+    </Panel>
   );
 };
 

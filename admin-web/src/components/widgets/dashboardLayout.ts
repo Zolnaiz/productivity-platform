@@ -4,15 +4,21 @@
  * and change it while the person arranges it. dashboardLayout.test.ts states the rules.
  */
 
-/** Every widget on the home page, in the order a new person sees them. Kept equal to the server's WIDGETS. */
+/**
+ * Every widget on the home page, in the order a new person sees them: a manager's figures and decisions, then one's
+ * own work and day, then the card. Kept equal to the server's WIDGETS, and STARTS below to its STARTS.
+ */
 export const WIDGETS = [
-  'quickActions',
   'weekReminder',
   'susReminder',
   'setup',
-  'myDay',
-  'roleHome',
   'figures',
+  'decisions',
+  'teamLoad',
+  'myDay',
+  'dayLog',
+  'roleHome',
+  'quickActions',
   'actionCenter',
   'recent',
 ] as const;
@@ -31,18 +37,32 @@ export interface WidgetPlace {
   size?: WidgetSize;
 }
 
+/** How a widget starts before the person arranges it; shown at full width unless named here. */
+const STARTS: Partial<Record<WidgetId, { size?: WidgetSize; hidden?: boolean }>> = {
+  decisions: { size: 2 },
+  teamLoad: { size: 1 },
+  myDay: { size: 2 },
+  dayLog: { size: 1 },
+  // The home page before the lists above took over their work; a person who misses one shows it again.
+  quickActions: { hidden: true },
+  actionCenter: { hidden: true },
+  recent: { hidden: true },
+};
+
+const startOf = (id: WidgetId): WidgetPlace => ({ id, hidden: STARTS[id]?.hidden ?? false, size: STARTS[id]?.size ?? FULL_WIDTH });
+
 const sizeOf = (value: unknown): WidgetSize => (WIDGET_SIZES.includes(value as WidgetSize) ? (value as WidgetSize) : FULL_WIDTH);
 
-export const defaultLayout = (): WidgetPlace[] => WIDGETS.map((id) => ({ id, hidden: false, size: FULL_WIDTH }));
+export const defaultLayout = (): WidgetPlace[] => WIDGETS.map(startOf);
 
-/** Every known widget once: the saved places first, the rest after in the page's order (as the server does). */
+/** Every known widget once: the saved places first, the rest after in the page's order, as they start (as the server does). */
 export const completeLayout = (saved: Array<{ id: string; hidden?: boolean; size?: number }> | null | undefined): WidgetPlace[] => {
   const placed: WidgetPlace[] = [];
   for (const row of saved ?? []) {
     const id = row?.id as WidgetId;
     if (WIDGETS.includes(id) && !placed.some((place) => place.id === id)) placed.push({ id, hidden: row.hidden === true, size: sizeOf(row.size) });
   }
-  const rest = WIDGETS.filter((id) => !placed.some((place) => place.id === id)).map((id) => ({ id, hidden: false, size: FULL_WIDTH }));
+  const rest = WIDGETS.filter((id) => !placed.some((place) => place.id === id)).map(startOf);
   return [...placed, ...rest];
 };
 

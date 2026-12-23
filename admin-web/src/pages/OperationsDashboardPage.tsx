@@ -1,9 +1,22 @@
+/**
+ * /dashboard - "Миний өдөр": the first page after signing in. Everybody has their own work and their day's log on it;
+ * whoever runs other people's work has the figures, the decisions waiting for them and the team's load above that.
+ *
+ * The page asks for the records once (useHomeDay) and hands them to its widgets, so a task ticked off in one is
+ * offered in the next. Which widgets show, in what order and how wide is each person's own (dashboardLayout.ts).
+ */
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { Activity, Lightbulb, Plus, QrCode } from 'lucide-react';
+import { buttonClass } from '../components/common/buttonStyles';
 import Card from '../components/common/Card';
-import KpiCard from '../components/widgets/KpiCard';
 import MyDayCard from '../components/widgets/MyDayCard';
+import DayLogCard from '../components/widgets/DayLogCard';
+import WeekCard from '../components/widgets/WeekCard';
+import ManagerFigures from '../components/widgets/ManagerFigures';
+import DecisionList from '../components/widgets/DecisionList';
+import TeamLoadCard from '../components/widgets/TeamLoadCard';
 import QuickActions from '../components/widgets/QuickActions';
 import SetupChecklist from '../components/setup/SetupChecklist';
 import WeekReminder from '../components/widgets/WeekReminder';
@@ -11,6 +24,7 @@ import SusReminder from '../components/widgets/SusReminder';
 import RoleHome from '../components/people/RoleHome';
 import DashboardCustomizer from '../components/widgets/DashboardCustomizer';
 import { completeLayout, SPAN_CLASS, visibleWidgets, widthOf, WidgetId, WidgetPlace } from '../components/widgets/dashboardLayout';
+import { useHomeDay } from '../components/widgets/useHomeDay';
 import { dashboardLayoutService } from '../services/dashboardLayout.service';
 import { runsOthersWork } from '../components/layout/navigation';
 import { useAuth } from '../contexts/AuthContext';
@@ -30,6 +44,9 @@ const projectStatusKey = (status: string) =>
 /** Morning, afternoon or evening, by the clock of whoever is reading. */
 const greetingKey = (hour: number) => (hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening');
 
+/** What only a manager's page can have. */
+const MANAGER_WIDGETS: WidgetId[] = ['figures', 'decisions', 'teamLoad', 'recent'];
+
 const OperationsDashboardPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { user, hasPermission } = useAuth();
@@ -39,44 +56,14 @@ const OperationsDashboardPage: React.FC = () => {
   const manager = runsOthersWork(user?.roles || []);
   const now = new Date();
   const firstName = (user?.name || '').split(' ')[0];
+  const { day, state, change, assign } = useHomeDay(manager);
   const [summary, setSummary] = useState<OperationsSummary | null>(null);
   const [actions, setActions] = useState<ActionItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   // The person's own order of widgets (M10); the page's default until theirs arrives, and when it cannot be read.
   const [layout, setLayout] = useState<WidgetPlace[]>(() => completeLayout(null));
   const [arranging, setArranging] = useState(false);
 
   const userId = user?.id;
-  const canReview = hasPermission('deliverables:review');
-  useEffect(() => {
-    let active = true;
-
-    const loadDashboard = async () => {
-      try {
-        const [summaryData, actionItems] = await Promise.all([
-          operationsService.getSummary(),
-          actionService.getActionItems({ id: userId, canReview }),
-        ]);
-
-        if (!active) return;
-        setSummary(summaryData);
-        setActions(actionItems);
-      } catch {
-        if (active) setError(t('dashboard.loadFailed'));
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    loadDashboard();
-
-    return () => {
-      active = false;
-    };
-    // t is stable; reloading on a language change is not wanted.
-  }, [userId, canReview]);
-
   useEffect(() => {
     let active = true;
     dashboardLayoutService
@@ -88,40 +75,45 @@ const OperationsDashboardPage: React.FC = () => {
     };
   }, [userId]);
 
+  // Which widgets this person can have is decided here, by role; the layout only orders and hides them.
+  const isAdmin = (user?.roles || []).some((role) => role === 'admin' || role === 'super_admin');
+  const available = (id: WidgetId) => (MANAGER_WIDGETS.includes(id) ? manager : id === 'setup' ? isAdmin : true);
+  const shown = visibleWidgets(layout, available);
+
+  // These two start hidden and stand on records of their own, so those are asked for only when somebody shows them.
+  const showsRecent = shown.includes('recent');
+  const showsActions = shown.includes('actionCenter');
+  const canReview = hasPermission('deliverables:review');
+  useEffect(() => {
+    let active = true;
+    if (showsRecent) operationsService.getSummary().then((data) => active && setSummary(data)).catch(() => undefined);
+    if (showsActions) actionService.getActionItems({ id: userId, canReview }).then((items) => active && setActions(items)).catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [showsRecent, showsActions, userId, canReview]);
+
   const highPriorityActions = actions.filter((item) => item.priority === 'high');
 
-  // Each widget the home page can draw (M10). Which ones this person can have is decided here, by role; the
-  // layout only orders and hides them. Loading and errors are not widgets: they always show.
-  const isAdmin = (user?.roles || []).some((role) => role === 'admin' || role === 'super_admin');
-  const available = (id: WidgetId) => (id === 'figures' || id === 'recent' ? manager : id === 'setup' ? isAdmin : true);
+  // Each widget the home page can draw (M10). Loading and errors are not widgets: they always show.
   const widgets: Record<WidgetId, React.ReactNode> = {
-    quickActions: <QuickActions />,
     weekReminder: <WeekReminder />,
     susReminder: <SusReminder />,
     // Until the organization is set up, that is the first thing an administrator does.
     setup: <SetupChecklist hideWhenDone />,
-    myDay: <MyDayCard />,
-    // What depends on the role (M14): my card; directives for a manager; the big picture for the boss.
-    roleHome: <RoleHome />,
-    figures: (
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5" data-testid="organization-figures">
-        <KpiCard title={t('dashboard.projects')} value={summary?.totals.projects || 0} description={t('dashboard.trackedProjects')} />
-        <KpiCard title={t('dashboard.tasks')} value={summary?.totals.tasks || 0} description={t('dashboard.totalWorkItems')} />
-        <KpiCard
-          title={t('dashboard.completion')}
-          value={`${summary?.kpis.taskCompletionRate || 0}%`}
-          description={t('dashboard.taskCompletionRate')}
-          trend={t('dashboard.monthlyKpi')}
-          trendType="up"
-        />
-        <KpiCard title={t('dashboard.hours')} value={summary?.totals.totalHours || 0} description={t('dashboard.trackedHours')} />
-        <KpiCard
-          title={t('dashboard.auditScore')}
-          value={`${summary?.kpis.averageAuditScore || 0}%`}
-          description={t('dashboard.auditRunsCount', { count: summary?.totals.auditRuns || 0 })}
-        />
+    figures: <ManagerFigures day={day} />,
+    decisions: <DecisionList day={day} change={change} assign={assign} />,
+    teamLoad: <TeamLoadCard day={day} assign={assign} />,
+    myDay: <MyDayCard day={day} change={change} />,
+    dayLog: (
+      <div className="space-y-5 empty:hidden">
+        <DayLogCard day={day} change={change} />
+        <WeekCard day={day} />
       </div>
     ),
+    // What depends on the role (M14): my card; directives for a manager; the big picture for the boss.
+    roleHome: <RoleHome />,
+    quickActions: <QuickActions />,
     actionCenter: (
       <Card
         title={`${t('dashboard.actionCenter')} (${actions.length})`}
@@ -218,47 +210,73 @@ const OperationsDashboardPage: React.FC = () => {
 
   const saveLayout = async (next: WidgetPlace[]) => setLayout(await dashboardLayoutService.save(next));
 
+  // My unit, and for a manager how many people are in it; everybody's when they belong to no unit.
+  const unit = day.cards?.find((card) => card.userId === userId)?.department;
+  const headcount = day.cards?.filter((card) => !unit || card.department?.id === unit.id).length;
+  const about = [
+    unit?.name,
+    manager && headcount ? t('dashboard.people', { count: headcount }) : undefined,
+  ].filter(Boolean).join(', ');
+
+  const buttons = manager
+    ? [
+        { to: '/tasks?new=1', icon: Plus, label: t('dashboard.giveWork'), variant: 'outline' as const },
+        { to: '/huddle', icon: Activity, label: t('dashboard.openHuddle'), variant: 'primary' as const },
+      ]
+    : [
+        { to: '/ideas', icon: Lightbulb, label: t('dashboard.writeIdea'), variant: 'outline' as const },
+        { to: '/fives', icon: QrCode, label: t('dashboard.checkArea'), variant: 'primary' as const },
+      ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">
+          <h1 className="text-[28px] font-bold leading-tight text-gray-900 dark:text-white">
             {firstName
               ? t(`dashboard.greeting.${greetingKey(now.getHours())}`, { name: firstName })
               : t('dashboard.title')}
           </h1>
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+          <p className="mt-1.5 text-[15px] text-gray-600 dark:text-gray-400">
             {/* Worded here rather than by the browser, which has no Mongolian
                 month or day names and printed the date in English. */}
             {t('dashboard.date', {
-              weekday: t(`dashboard.weekday.${now.getDay()}`),
-              year: now.getFullYear(),
+              weekday: i18n.language === 'mn' ? t(`dashboard.weekday.${now.getDay()}`).toLowerCase() : t(`dashboard.weekday.${now.getDay()}`),
               month: i18n.language === 'mn' ? now.getMonth() + 1 : now.toLocaleDateString('en-GB', { month: 'long' }),
               day: now.getDate(),
             })}
+            {about && ` · ${about}`}
           </p>
         </div>
-        <button
-          type="button"
-          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800"
-          aria-expanded={arranging}
-          onClick={() => setArranging((open) => !open)}
-        >
-          {t('dashboard.arrange.open')}
-        </button>
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            className={buttonClass({ variant: 'ghost', size: 'touch', className: 'max-sm:order-last' })}
+            aria-expanded={arranging}
+            onClick={() => setArranging((open) => !open)}
+          >
+            {t('dashboard.arrange.open')}
+          </button>
+          {buttons.map(({ to, icon: Icon, label, variant }) => (
+            <Link key={to} to={to} className={buttonClass({ variant, size: 'touch', className: 'gap-2' })}>
+              <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+              {label}
+            </Link>
+          ))}
+        </div>
       </div>
 
       {arranging && (
         <DashboardCustomizer layout={layout} available={available} onSave={saveLayout} onClose={() => setArranging(false)} />
       )}
 
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
-          {error}
+      {state === 'failed' && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+          {t('dashboard.loadFailed')}
         </div>
       )}
 
-      {loading && (
+      {state === 'loading' && (
         <Card loading>
           <div />
         </Card>
@@ -266,8 +284,8 @@ const OperationsDashboardPage: React.FC = () => {
 
       {/* Stacked on a phone; from a large screen up each widget takes the share of three columns the person chose.
           A widget with nothing to show today leaves no empty cell (empty:hidden). */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3" data-testid="dashboard-grid">
-        {visibleWidgets(layout, available).map((id) => (
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-3" data-testid="dashboard-grid">
+        {shown.map((id) => (
           <div key={id} className={`min-w-0 empty:hidden ${SPAN_CLASS[widthOf(layout, id)]}`}>
             {widgets[id]}
           </div>

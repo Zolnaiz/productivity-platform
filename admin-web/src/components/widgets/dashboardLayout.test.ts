@@ -10,13 +10,21 @@ describe('dashboard layout', () => {
     expect(completeLayout(null)).toEqual(defaultLayout());
   });
 
+  it('starts with the lists beside each other and the widgets they replaced hidden', () => {
+    const start = defaultLayout();
+    expect([widthOf(start, 'decisions'), widthOf(start, 'teamLoad'), widthOf(start, 'myDay'), widthOf(start, 'dayLog')]).toEqual([2, 1, 2, 1]);
+    expect(start.filter((place) => place.hidden).map((place) => place.id)).toEqual(['quickActions', 'actionCenter', 'recent']);
+    // A person who arranged the page before a widget existed gets it as it starts.
+    expect(completeLayout([{ id: 'myDay' }]).find((place) => place.id === 'dayLog')).toEqual({ id: 'dayLog', hidden: false, size: 1 });
+  });
+
   it('draws only shown widgets this person can have, in their order', () => {
-    const layout = toggleWidget(completeLayout([{ id: 'actionCenter' }, { id: 'figures' }]), 'quickActions');
+    const layout = toggleWidget(completeLayout([{ id: 'actionCenter' }, { id: 'figures' }]), 'roleHome');
     const notManager = (id: string) => id !== 'figures' && id !== 'recent';
     const drawn = visibleWidgets(layout, notManager);
     expect(drawn[0]).toBe('actionCenter');
     expect(drawn).not.toContain('figures');
-    expect(drawn).not.toContain('quickActions');
+    expect(drawn).not.toContain('roleHome');
   });
 
   it('keeps a width of one to three columns, reads anything else as full width, and changes one widget only', () => {

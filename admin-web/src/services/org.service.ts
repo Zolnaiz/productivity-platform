@@ -379,6 +379,9 @@ const changeDirective = (id: string, patch: Partial<Directive>) =>
 
 const send = async <T>(request: Promise<{ data: T | { data: T } }>): Promise<T> => unwrapApiResponse((await request).data);
 
+/** The card list being fetched right now, if any. */
+let cardsInFlight: Promise<PersonCard[]> | null = null;
+
 export const orgService = {
   map: (): Promise<OrgMap> => (isDemoMode() ? demoMap() : send(api.get('/org/map'))),
   /** Where a person has worked; the demo workspace keeps no history. */
@@ -387,8 +390,14 @@ export const orgService = {
       ? Promise.resolve({ userId, periods: { position: [], department: [], team: [] }, changes: 0 })
       : send(api.get(`/people/${userId}/history`)),
 
-  cards: (): Promise<PersonCard[]> =>
-    isDemoMode() ? demoMap().then((map) => map.cards) : send(api.get('/people/cards')),
+  /** Two parts of one screen asking at once share the one request, as peopleService.getMembers does. */
+  cards: (): Promise<PersonCard[]> => {
+    if (isDemoMode()) return demoMap().then((map) => map.cards);
+    cardsInFlight ??= send<PersonCard[]>(api.get('/people/cards')).finally(() => {
+      cardsInFlight = null;
+    });
+    return cardsInFlight;
+  },
 
   updateProfile: (userId: string, change: ProfileChange): Promise<PersonCard> =>
     isDemoMode()

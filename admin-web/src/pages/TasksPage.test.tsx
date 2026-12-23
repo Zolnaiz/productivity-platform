@@ -1,15 +1,25 @@
 /** Unit test for TasksPage.tsx: giving work to somebody. */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import TasksPage from './TasksPage';
 
 const renderPage = (path = '/tasks') =>
   render(
     <MemoryRouter initialEntries={[path]}>
-      <TasksPage />
+      <Routes>
+        <Route path="/tasks" element={<TasksPage />} />
+        <Route path="/tasks/:taskId" element={<TasksPage />} />
+      </Routes>
+      <Address />
     </MemoryRouter>,
   );
+
+/** Where the page has taken the browser. */
+const Address = () => {
+  const { pathname, search } = useLocation();
+  return <output data-testid="address">{pathname + search}</output>;
+};
 
 const mocks = vi.hoisted(() => ({
   getTasks: vi.fn(),
@@ -134,6 +144,34 @@ describe('giving work to somebody', () => {
 
     expect(await screen.findByText(/waiting for review/)).toBeTruthy();
     await waitFor(() => expect(who.value).toBe(before));
+  });
+
+  it('opens the task its address names, and closing it goes back to the board', async () => {
+    renderPage('/tasks/t2');
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('Sweep the dock');
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('/tasks'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows what a figure of the home page counted: the late work, or the work with nobody on it', async () => {
+    mocks.getTasks.mockResolvedValue([
+      { id: 't1', title: 'Label the racking', status: 'todo', priority: 'high', assigneeId: 'u1', dueDate: '2020-01-01' },
+      { id: 't2', title: 'Sweep the dock', status: 'todo', priority: 'low' },
+    ]);
+    const { unmount } = renderPage('/tasks?show=late');
+    await waitFor(() => expect(screen.getAllByTestId('task-card')).toHaveLength(1));
+    expect(screen.getByTestId('task-card').textContent).toContain('Label the racking');
+    fireEvent.click(screen.getByRole('button', { name: 'Show all work' }));
+    await waitFor(() => expect(screen.getAllByTestId('task-card')).toHaveLength(2));
+    unmount();
+
+    renderPage('/tasks?show=unassigned');
+    await waitFor(() => expect(screen.getAllByTestId('task-card')).toHaveLength(1));
+    expect(screen.getByTestId('task-card').textContent).toContain('Sweep the dock');
   });
 
   it('narrows the board to one person', async () => {

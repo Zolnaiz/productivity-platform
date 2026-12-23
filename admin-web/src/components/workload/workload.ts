@@ -31,6 +31,8 @@ export interface PersonWorkload {
   hours: number;
   percent: number;
   level: LoadLevel;
+  /** The weekly hours it was measured against; the demo workspace leaves it out, and it is WEEKLY_CAPACITY_HOURS. */
+  capacity?: number;
 }
 
 export interface AssignmentPreview extends PersonWorkload {
