@@ -104,7 +104,8 @@ class _NewTaskFormState extends State<_NewTaskForm> {
       firstDate: DateTime(now.year - 1),
       lastDate: DateTime(now.year + 3),
     );
-    if (picked != null) setState(() => _due = picked);
+    // The sheet may have been closed while the date picker was open.
+    if (picked != null && mounted) setState(() => _due = picked);
   }
 
   Future<void> _save(PhaseOneStrings strings) async {

@@ -72,20 +72,29 @@ class _TasksScreenState extends State<TasksScreen> {
         // In the order they need the person: late, today, this week,
         // later, with no date, and what is finished last.
         final groups = groupTasks(provider.tasks, DateTime.now());
+        // One flat row list (a group heading, then its tasks) built lazily, so a
+        // long history of finished tasks costs only the cards on screen.
+        final rows = <Object>[
+          for (final group in groups) ...[group, ...group.tasks],
+        ];
         return RefreshIndicator(
             onRefresh: _load,
-            child: ListView(padding: const EdgeInsets.all(16), children: [
-              for (final group in groups) ...[
-                Padding(
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: rows.length,
+              itemBuilder: (context, index) {
+                final row = rows[index];
+                if (row is Task) return _TaskCard(task: row, strings: strings);
+                final group = row as TaskGroup;
+                return Padding(
                   padding: const EdgeInsets.only(top: 8, bottom: 8),
                   child: Text('${strings.text('group.${group.key}')} (${group.tasks.length})',
                       key: Key('task-group-${group.key}'),
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           color: group.key == 'late' ? Theme.of(context).colorScheme.error : null)),
-                ),
-                for (final task in group.tasks) _TaskCard(task: task, strings: strings),
-              ],
-            ]));
+                );
+              },
+            ));
       }),
     );
   }
