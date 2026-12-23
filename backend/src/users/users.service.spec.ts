@@ -21,6 +21,7 @@ describe('UsersService', () => {
     findOne: jest.Mock;
     save: jest.Mock;
     update: jest.Mock;
+    create: jest.Mock;
     createQueryBuilder: jest.Mock;
     find: jest.Mock;
   };
@@ -43,6 +44,7 @@ describe('UsersService', () => {
       findOne: jest.fn(),
       save: jest.fn(),
       update: jest.fn(),
+      create: jest.fn((value) => value),
       createQueryBuilder: jest.fn(() => query),
     };
     service = new UsersService(repository as any);
@@ -380,7 +382,41 @@ describe('UsersService', () => {
       repository.findOne.mockResolvedValue({ ...user });
 
       await expect(service.create({ ...user, email: 'USER@example.com' } as never)).rejects.toBeInstanceOf(ConflictException);
-      expect(repository.findOne).toHaveBeenCalledWith({ where: { email: 'user@example.com' } });
+      expect(repository.findOne).toHaveBeenCalledWith({ where: { email: 'user@example.com' }, withDeleted: true });
+    });
+  });
+
+  describe('an address a removed account still holds', () => {
+    const removed = { ...user, id: 'old-1', organizationId: 'org-1', isActive: false, deletedAt: new Date(), tokenVersion: 3 };
+    const again = { email: 'user@example.com', password: 'Password123', firstName: 'Bat', lastName: 'Dorj', role: UserRole.MANAGER };
+
+    beforeEach(() => {
+      repository.findOne.mockResolvedValue({ ...removed });
+      repository.save.mockImplementation(async (value) => value);
+    });
+
+    it('brings the same person back when their own organization takes them on again', async () => {
+      const back = await service.create(again as never, 'org-1');
+
+      expect(back).toMatchObject({ id: 'old-1', isActive: true, deletedAt: null, role: UserRole.MANAGER, tokenVersion: 4 });
+      expect(back.password).not.toBe(again.password);
+    });
+
+    it('makes a new account in another organization, which learns nothing of the old one', async () => {
+      const made = await service.create(again as never, 'org-2');
+
+      expect(repository.update).toHaveBeenCalledWith('old-1', { email: 'removed-old-1@removed.invalid' });
+      expect(made).toMatchObject({ organizationId: 'org-2', email: 'user@example.com' });
+      expect(made).not.toHaveProperty('id');
+    });
+
+    it('lets a member change their address to it', async () => {
+      repository.findOne.mockImplementation(async ({ where }: any) => (where.id ? { ...user, email: 'before@example.com' } : { ...removed }));
+
+      const result = await service.updateProfile(user.id, { email: 'user@example.com' });
+
+      expect(result.email).toBe('user@example.com');
+      expect(repository.update).toHaveBeenCalledWith('old-1', expect.anything());
     });
   });
 

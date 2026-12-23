@@ -39,26 +39,48 @@ export class UsersService {
   ) {}
 
   async create(createUserDto: CreateUserDto, organizationId?: string) {
-    // Check if user already exists
-    const existingUser = await this.usersRepository.findOne({
-      where: { email: normalizeEmail(createUserDto.email) },
-    });
+    const holder = await this.addressHolder(createUserDto.email);
 
-    if (existingUser) {
+    if (holder && !holder.deletedAt) {
       throw new ConflictException('User with this email already exists');
     }
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
+    const password = await bcrypt.hash(createUserDto.password, 10);
+    const belongsTo = organizationId || createUserDto.organizationId;
 
-    // Create user
-    const user = this.usersRepository.create({
-      ...createUserDto,
-      password: hashedPassword,
-      organizationId: organizationId || createUserDto.organizationId,
-    });
+    // Removed from this organization and invited back: the same person, so the same account, and the tasks, logs and
+    // audits from before are theirs again. Sessions and reset links from then are not.
+    if (holder && holder.organizationId === belongsTo) {
+      Object.assign(holder, {
+        ...createUserDto,
+        password,
+        isActive: true,
+        deletedAt: null,
+        tokenVersion: (holder.tokenVersion ?? 0) + 1,
+        resetPasswordToken: null,
+        resetPasswordExpires: null,
+      });
+      return this.usersRepository.save(holder);
+    }
 
-    return this.usersRepository.save(user);
+    if (holder) await this.releaseAddress(holder);
+
+    return this.usersRepository.save(this.usersRepository.create({ ...createUserDto, password, organizationId: belongsTo }));
+  }
+
+  /**
+   * The account an address belongs to, removed ones included.
+   *
+   * Removing somebody keeps their row for the work that names them, and the address with it. The database counts that
+   * address as taken, so a lookup that leaves removed accounts out said it was free and the save then failed.
+   */
+  private addressHolder(email: string) {
+    return this.usersRepository.findOne({ where: { email: normalizeEmail(email) }, withDeleted: true });
+  }
+
+  /** Takes the address off an account removed elsewhere, so its owner can use it here. The rest of the row stays. */
+  private releaseAddress(removed: User) {
+    return this.usersRepository.update(removed.id, { email: `removed-${removed.id}@removed.invalid` });
   }
 
   async directory(organizationId?: string) {
@@ -193,9 +215,10 @@ export class UsersService {
   private async applyEdit(user: User, updateUserDto: UpdateUserDto, actorId?: string) {
     const positionBefore = user.position ?? null;
     if (updateUserDto.email && updateUserDto.email !== user.email) {
-      const existingUser = await this.findByEmail(updateUserDto.email);
-      if (existingUser && existingUser.id !== user.id) {
-        throw new ConflictException('Email already in use');
+      const holder = await this.addressHolder(updateUserDto.email);
+      if (holder && holder.id !== user.id) {
+        if (!holder.deletedAt) throw new ConflictException('Email already in use');
+        await this.releaseAddress(holder);
       }
     }
 

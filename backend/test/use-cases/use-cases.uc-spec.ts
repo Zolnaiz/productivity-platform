@@ -615,6 +615,30 @@ describe('UC-17 Хэрэглэгч урьж, эрх олгох (invite users and
   it('refused: an employee cannot invite anybody', async () => {
     expect((await team.employee.post('/auth/invitations', { email: 'x@uc.test', role: 'user' })).status).toBe(403);
   });
+
+  it('alternative: somebody who was removed is invited again and comes back as themselves', async () => {
+    // Removing keeps the row, address and all, so accepting the new invitation used to end in a server error.
+    const email = `back.${Date.now()}@uc.test`;
+    const join = async (by: typeof team.owner, firstName: string) => {
+      const { token } = data(await by.post('/auth/invitations', { email, role: 'user' }));
+      return team.anonymous.post(`/auth/invitations/token/${token}/accept`, { firstName, lastName: 'Again', password: 'Password123' });
+    };
+    const idOf = async () => data(await team.anonymous.post('/auth/login', { email, password: 'Password123' })).user.id;
+    expect((await join(team.owner, 'First')).status).toBe(201);
+    const id = await idOf();
+    expect((await team.owner.del(`/users/${id}`)).status).toBe(200);
+    expect((await team.anonymous.post('/auth/login', { email, password: 'Password123' })).status).toBe(401);
+
+    expect((await join(team.owner, 'Second')).status).toBe(201);
+    // The same person: what they did before is still theirs.
+    expect(await idOf()).toBe(id);
+
+    // Removed here and taken on by another company, they start there with a new account.
+    expect((await team.owner.del(`/users/${id}`)).status).toBe(200);
+    const elsewhere = await buildTeam(app);
+    expect((await join(elsewhere.owner, 'Third')).status).toBe(201);
+    expect(await idOf()).not.toBe(id);
+  });
 });
 
 describe('UC-18 Хэлтэс, байгууллагын тохиргоо хийх (departments and organization settings)', () => {
