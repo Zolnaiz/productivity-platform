@@ -12,7 +12,8 @@ import { operationsService } from '../services/operations.service';
 import { peopleService } from '../services/people.service';
 import { AuditLogEntry, WorkspaceProfile } from '../types/admin.types';
 import { OperationsSummary } from '../types/operations.types';
-import { Department, TeamUser } from '../types/people.types';
+import { Department, memberRoles, TeamUser } from '../types/people.types';
+import { stampDayTime } from '../utils/localDay';
 
 const AdminDashboardPage: React.FC = () => {
   const { t } = useTranslation();
@@ -29,7 +30,8 @@ const AdminDashboardPage: React.FC = () => {
       operationsService.getSummary(),
       peopleService.getMembers(),
       peopleService.getDepartments(),
-      adminService.getAuditLog(),
+      // The log is the workspace owner's to read (navigation.ts); for anybody else the rest of the page still opens.
+      adminService.getAuditLog().catch(() => []),
     ]).then(([workspace, operations, teamUsers, teamDepartments, auditLogs]) => {
       setProfile(workspace);
       setSummary(operations);
@@ -79,14 +81,14 @@ const AdminDashboardPage: React.FC = () => {
 
             <Card title={t('adminDashboard.roleMix')}>
           <div className="space-y-3 text-sm">
-            {['owner', 'admin', 'manager', 'employee'].map((role) => (
-              <div key={role} className="flex items-center justify-between">
-                <span className="capitalize text-gray-600 dark:text-gray-400">{role}</span>
-                <span className="font-semibold text-gray-900 dark:text-white">
-                  {users.filter((user) => user.role === role).length}
-                </span>
-              </div>
-            ))}
+            {memberRoles.map((role) => ({ role, holders: users.filter((user) => user.role === role).length }))
+              .filter(({ holders }) => holders > 0)
+              .map(({ role, holders }) => (
+                <div key={role} className="flex items-center justify-between">
+                  <span className="text-gray-600 dark:text-gray-400">{t(`users.roles.${role}`)}</span>
+                  <span className="font-semibold text-gray-900 dark:text-white">{holders}</span>
+                </div>
+              ))}
           </div>
             </Card>
 
@@ -96,7 +98,7 @@ const AdminDashboardPage: React.FC = () => {
               logs.slice(0, 4).map((log) => (
                 <div key={log.id} className="rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
                   <div className="font-medium text-gray-900 dark:text-white">{log.action}</div>
-                  <div className="text-xs text-gray-500">{log.module} - {log.createdAt}</div>
+                  <div className="text-xs text-gray-500">{log.module} - {stampDayTime(log.createdAt)}</div>
                 </div>
               ))
             ) : (
