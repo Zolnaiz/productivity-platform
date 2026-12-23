@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Menu, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import LanguageToggle from './LanguageToggle';
+import { NavSection, sections, visibleSections } from './navigation';
 import ThemeToggle from './ThemeToggle';
 import { useAuth } from '../../contexts/AuthContext';
 import { assessmentService } from '../../services/assessment.service';
@@ -23,11 +24,7 @@ interface SearchItem {
   subtitle: string;
   path: string;
   type: string;
-  roles?: string[];
 }
-
-const adminRoles = ['admin', 'super_admin'];
-const ownerRoles = ['super_admin'];
 
 /**
  * The pages search can take somebody to.
@@ -37,7 +34,7 @@ const ownerRoles = ['super_admin'];
  * a list of English titles, so "тайлан" found nothing, and it did not know
  * about pages added since it was written.
  */
-const pageEntries: Array<{ key: string; subtitleKey?: string; path: string; roles?: string[] }> = [
+const pageEntries: Array<{ key: string; subtitleKey?: string; path: string }> = [
   { key: 'dashboard', subtitleKey: 'dashboard.subtitle', path: '/dashboard' },
   { key: 'progressBoard', subtitleKey: 'progressBoard.subtitle', path: '/progress' },
   { key: 'monthPlan', subtitleKey: 'monthPlan.subtitle', path: '/plan' },
@@ -59,16 +56,22 @@ const pageEntries: Array<{ key: string; subtitleKey?: string; path: string; role
   { key: 'analytics', subtitleKey: 'analytics.subtitle', path: '/analytics' },
   { key: 'expenses', subtitleKey: 'expenses.subtitle', path: '/expenses' },
   { key: 'notifications', subtitleKey: 'notifications.subtitle', path: '/notifications' },
-  { key: 'users', subtitleKey: 'users.subtitle', path: '/users', roles: adminRoles },
-  { key: 'departments', subtitleKey: 'departments.subtitle', path: '/departments', roles: adminRoles },
-  { key: 'adminHome', subtitleKey: 'search.adminSubtitle', path: '/admin', roles: adminRoles },
-  { key: 'organizations', subtitleKey: 'organizations.subtitle', path: '/organizations', roles: adminRoles },
-  { key: 'settings', subtitleKey: 'settings.subtitle', path: '/settings', roles: adminRoles },
-  { key: 'auditLog', subtitleKey: 'auditLog.subtitle', path: '/audit', roles: ownerRoles },
+  { key: 'users', subtitleKey: 'users.subtitle', path: '/users' },
+  { key: 'departments', subtitleKey: 'departments.subtitle', path: '/departments' },
+  { key: 'adminHome', subtitleKey: 'search.adminSubtitle', path: '/admin' },
+  { key: 'organizations', subtitleKey: 'organizations.subtitle', path: '/organizations' },
+  { key: 'settings', subtitleKey: 'settings.subtitle', path: '/settings' },
+  { key: 'auditLog', subtitleKey: 'auditLog.subtitle', path: '/audit' },
   { key: 'profile', subtitleKey: 'profile.subtitle', path: '/profile' },
   { key: 'goals', subtitleKey: 'goals.subtitle', path: '/goals' },
   { key: 'notes', subtitleKey: 'notes.subtitle', path: '/notes' },
 ];
+
+const pathsIn = (within: readonly NavSection[]) => new Set(within.flatMap((section) => section.pages.map((page) => page.path)));
+const menuPaths = pathsIn(sections);
+
+/** A page of the menu is offered to whoever has it in theirs (navigation.ts); a page outside it, to everybody. */
+const offered = (path: string, roles: readonly string[]) => !menuPaths.has(path) || pathsIn(visibleSections(roles)).has(path);
 
 /**
  * What people come to do, offered in search before anything is typed - the
@@ -90,14 +93,13 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   const visiblePageItems = useMemo<SearchItem[]>(
     () =>
       pageEntries
-        .filter((item) => !item.roles?.length || item.roles.some((role) => userRoles.includes(role as any)))
+        .filter(({ path }) => offered(path, userRoles))
         .map((item) => ({
           id: `page-${item.key}`,
           title: t(`nav.${item.key}`),
           subtitle: item.subtitleKey ? t(item.subtitleKey, { defaultValue: '' }) : '',
           path: item.path,
           type: t('search.typePage'),
-          roles: item.roles,
         })),
     [t, userRoles],
   );
@@ -141,26 +143,15 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
     let active = true;
 
     const loadSearchItems = async () => {
-      let projects: Awaited<ReturnType<typeof operationsService.getProjects>> = [];
-      let tasks: Awaited<ReturnType<typeof operationsService.getTasks>> = [];
-      let auditTemplates: Awaited<ReturnType<typeof operationsService.getAuditTemplates>> = [];
-      let responses: Awaited<ReturnType<typeof assessmentService.getResponses>> = [];
-      let expenses: Awaited<ReturnType<typeof financeService.getExpenses>> = [];
-
-      try {
-        [projects, tasks, auditTemplates, responses, expenses] = await Promise.all([
-          operationsService.getProjects(),
-          operationsService.getTasks(),
-          operationsService.getAuditTemplates(),
-          assessmentService.getResponses(),
-          financeService.getExpenses(),
-        ]);
-      } catch {
-        if (active) {
-          setItems(visiblePageItems);
-        }
-        return;
-      }
+      // Each list on its own: one that is not this person's to read, or that fails, must not take the others with it.
+      const found = <T,>(list: Promise<T[]>) => list.catch((): T[] => []);
+      const [projects, tasks, auditTemplates, responses, expenses] = await Promise.all([
+        found(operationsService.getProjects()),
+        found(operationsService.getTasks()),
+        found(operationsService.getAuditTemplates()),
+        found(assessmentService.getResponses()),
+        found(financeService.getExpenses()),
+      ]);
 
       if (!active) return;
 

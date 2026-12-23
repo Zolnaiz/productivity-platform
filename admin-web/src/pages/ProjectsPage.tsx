@@ -11,6 +11,7 @@ import ConfirmDialog from '../components/common/ConfirmDialog';
 import Input from '../components/common/Input';
 import Modal from '../components/common/Modal';
 import Select from '../components/common/Select';
+import { ifAllowed } from '../services/ifAllowed';
 import { operationsService } from '../services/operations.service';
 import { Project, TimeEntry, WorkLog, WorkTask } from '../types/operations.types';
 import { isProjectLate, summariseProject } from '../components/projects/projectProgress';
@@ -80,8 +81,8 @@ const ProjectsPage: React.FC = () => {
         const [data, taskData, entryData, logData] = await Promise.all([
           operationsService.getProjects(),
           operationsService.getTasks(),
-          operationsService.getTimeEntries(),
-          operationsService.getWorkLogs(),
+          ifAllowed(operationsService.getTimeEntries()),
+          ifAllowed(operationsService.getWorkLogs()),
         ]);
 
         if (!active) return;

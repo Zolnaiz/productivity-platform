@@ -69,6 +69,16 @@ describe('ProjectsPage', () => {
     serviceMocks.updateProject.mockResolvedValue(undefined);
   });
 
+  it('shows the projects to somebody who may not read the hours', async () => {
+    const refused = { response: { status: 403, data: { errorCode: 'ACCESS_DENIED' } } };
+    serviceMocks.getTimeEntries.mockRejectedValue(refused);
+    serviceMocks.getWorkLogs.mockRejectedValue(refused);
+
+    renderPage();
+
+    expect(await screen.findByText('Operations rollout')).toBeTruthy();
+  });
+
   it('reports progress from the tasks rather than from the slider', async () => {
     // The slider said 62%. Two tasks, one done, says half — and the dashboard
     // used to report the slider as though it had been measured.

@@ -3,6 +3,7 @@
  */
 import { assessmentService } from './assessment.service';
 import { financeService } from './finance.service';
+import { ifAllowed } from './ifAllowed';
 import { operationsService } from './operations.service';
 import { ActionItem } from '../types/action.types';
 import { localDay } from '../components/progress/progressBoard';
@@ -26,7 +27,7 @@ export const actionService = {
       operationsService.getTasks(),
       operationsService.getAuditRuns(),
       assessmentService.getResponses(),
-      financeService.getExpenses(),
+      ifAllowed(financeService.getExpenses()),
     ]);
     // Requests waiting for my decision (M1). Optional: the list stands without them.
     const requests = await requestsService.list().catch(() => ({ toMe: [] as Array<never> }));

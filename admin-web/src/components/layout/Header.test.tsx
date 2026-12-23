@@ -81,6 +81,34 @@ describe('Header search role visibility', () => {
   });
 });
 
+describe('Header search for somebody refused one of its lists', () => {
+  it('offers only the pages their menu does', async () => {
+    authState.user = { name: 'Viewer', roles: ['viewer'] };
+    renderHeader();
+
+    await userEvent.type(screen.getByRole('combobox'), 'expense');
+    const names = (await screen.findAllByRole('option')).map((option) => option.textContent ?? '');
+
+    expect(names.some((name) => name.startsWith('PageReports'))).toBe(true);
+    expect(names.some((name) => name.startsWith('PageExpenses'))).toBe(false);
+  });
+
+  it('still finds a task when expenses are not theirs to read', async () => {
+    const { operationsService } = await import('../../services/operations.service');
+    const { financeService } = await import('../../services/finance.service');
+    vi.mocked(operationsService.getTasks).mockResolvedValueOnce([
+      { id: 't1', title: 'Grease the conveyor', status: 'todo', priority: 'medium' },
+    ] as never);
+    vi.mocked(financeService.getExpenses).mockRejectedValueOnce({ response: { status: 403 } });
+    authState.user = { name: 'Viewer', roles: ['viewer'] };
+    renderHeader();
+
+    await userEvent.type(screen.getByRole('combobox'), 'conveyor');
+
+    expect(await screen.findByText('Grease the conveyor')).toBeTruthy();
+  });
+});
+
 describe('Header search in Mongolian', () => {
   it('finds a page by its Mongolian name', async () => {
     // The page list was English, so searching in the interface's own
