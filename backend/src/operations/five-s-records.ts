@@ -8,7 +8,8 @@ import { FiveSLayout } from './entities/five-s-layout.entity';
 import { FiveSGuideline } from './entities/five-s-guideline.entity';
 import { FiveSLayoutVersion } from './entities/five-s-layout-version.entity';
 import { defaultGuidelineContent } from './five-s-guideline-content';
-import { mergeFloorFacts } from './layout-merge';
+import { mergeFloorFacts, mergeZoneChanges, PlanChanges } from './layout-merge';
+import { changeOne } from '../shared/concurrency/change-one';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { todayIn } from './task-completion';
 import { OrganizationScope } from './organization-scope';
@@ -77,27 +78,25 @@ export class FiveSRecords {
    */
   async saveFiveSGuidelineRecords(records: Record<string, unknown>, user: CurrentUser, baseUpdatedAt?: string) {
     const where = this.scope.organizationWhere(user);
-    const existing = await this.guidelines.findOne({ where });
 
-    // Two people typing into the same register used to end with the last save
-    // winning all of it. A save made against an older register is refused, so
-    // the client can put its change on top of the newer one instead.
-    if (
-      existing?.updatedAt &&
-      baseUpdatedAt &&
-      new Date(baseUpdatedAt).getTime() !== new Date(existing.updatedAt).getTime()
-    ) {
-      throw apiError(ErrorCode.RegisterChanged);
-    }
+    const saved = await changeOne(this.guidelines, where, (register) => {
+      // Two people typing into the same register used to end with the last save
+      // winning all of it. A save made against an older register is refused, so
+      // the client can put its change on top of the newer one instead.
+      if (
+        register.updatedAt &&
+        baseUpdatedAt &&
+        new Date(baseUpdatedAt).getTime() !== new Date(register.updatedAt).getTime()
+      ) {
+        throw apiError(ErrorCode.RegisterChanged);
+      }
 
-    if (existing) {
-      existing.records = records ?? {};
+      register.records = records ?? {};
+    });
 
-      return this.guidelines.save(existing);
-    }
-
-    return this.guidelines.save(
-      this.guidelines.create({ ...where, content: {}, records: records ?? {} }),
+    return (
+      saved ??
+      this.guidelines.save(this.guidelines.create({ ...where, content: {}, records: records ?? {} }))
     );
   }
 
@@ -111,16 +110,14 @@ export class FiveSRecords {
    */
   async saveFiveSGuidelineContent(content: Record<string, unknown>, user: CurrentUser) {
     const where = this.scope.organizationWhere(user);
-    const existing = await this.guidelines.findOne({ where });
 
-    if (existing) {
-      existing.content = content ?? {};
+    const saved = await changeOne(this.guidelines, where, (register) => {
+      register.content = content ?? {};
+    });
 
-      return this.guidelines.save(existing);
-    }
-
-    return this.guidelines.save(
-      this.guidelines.create({ ...where, content: content ?? {}, records: {} }),
+    return (
+      saved ??
+      this.guidelines.save(this.guidelines.create({ ...where, content: content ?? {}, records: {} }))
     );
   }
 
@@ -178,20 +175,6 @@ export class FiveSRecords {
     user: CurrentUser,
   ) {
     const organizationId = this.scope.resolveOrganizationId(user);
-    const layout = await this.fiveSLayouts.findOne({
-      where: { id: planId, ...(organizationId ? { organizationId } : {}) },
-    });
-
-    if (!layout) {
-      throw apiError(ErrorCode.ResourceNotFound, 'five-s-layout');
-    }
-
-    const zone = (layout.zones ?? []).find((candidate) => candidate.id === zoneId);
-
-    if (!zone) {
-      throw apiError(ErrorCode.ResourceNotFound, 'zone');
-    }
-
     const redTag = {
       id: `redtag-${Date.now()}-${Math.round(Math.random() * 1e6)}`,
       title: payload.title.trim(),
@@ -203,25 +186,39 @@ export class FiveSRecords {
       createdAt: new Date().toISOString(),
     };
 
-    const redTags = [...((zone.redTags as Record<string, unknown>[]) ?? []), redTag];
+    const layout = await changeOne(
+      this.fiveSLayouts,
+      { id: planId, ...(organizationId ? { organizationId } : {}) },
+      (plan) => {
+        const zone = (plan.zones ?? []).find((candidate) => candidate.id === zoneId);
 
-    layout.zones = (layout.zones ?? []).map((candidate) =>
-      candidate.id === zoneId
-        ? {
-            ...candidate,
-            redTags,
-            // Kept in step here rather than left to the browser: a count that
-            // disagrees with the list is the kind of wrong number this
-            // application has been full of.
-            redTagCount: redTags.filter(
-              (tag) => !(tag as { closedAt?: string }).closedAt &&
-                ['open', 'review'].includes(String((tag as { status?: string }).status)),
-            ).length,
-          }
-        : candidate,
+        if (!zone) {
+          throw apiError(ErrorCode.ResourceNotFound, 'zone');
+        }
+
+        const redTags = [...((zone.redTags as Record<string, unknown>[]) ?? []), redTag];
+
+        plan.zones = plan.zones.map((candidate) =>
+          candidate.id === zoneId
+            ? {
+                ...candidate,
+                redTags,
+                // Kept in step here rather than left to the browser: a count that
+                // disagrees with the list is the kind of wrong number this
+                // application has been full of.
+                redTagCount: redTags.filter(
+                  (tag) => !(tag as { closedAt?: string }).closedAt &&
+                    ['open', 'review'].includes(String((tag as { status?: string }).status)),
+                ).length,
+              }
+            : candidate,
+        );
+      },
     );
 
-    await this.fiveSLayouts.save(layout);
+    if (!layout) {
+      throw apiError(ErrorCode.ResourceNotFound, 'five-s-layout');
+    }
 
     return redTag;
   }
@@ -236,25 +233,22 @@ export class FiveSRecords {
    */
   async markZoneCleaned(planId: string, zoneId: string, user: CurrentUser) {
     const organizationId = this.scope.resolveOrganizationId(user);
-    const layout = await this.fiveSLayouts.findOne({
-      where: { id: planId, ...(organizationId ? { organizationId } : {}) },
-    });
+    const lastCleanedAt = todayIn();
+    const layout = await changeOne(
+      this.fiveSLayouts,
+      { id: planId, ...(organizationId ? { organizationId } : {}) },
+      (plan) => {
+        if (!(plan.zones ?? []).some((zone) => zone.id === zoneId)) {
+          throw apiError(ErrorCode.ResourceNotFound, 'zone');
+        }
+
+        plan.zones = plan.zones.map((zone) => (zone.id === zoneId ? { ...zone, lastCleanedAt } : zone));
+      },
+    );
 
     if (!layout) {
       throw apiError(ErrorCode.ResourceNotFound, 'five-s-layout');
     }
-
-    if (!(layout.zones ?? []).some((zone) => zone.id === zoneId)) {
-      throw apiError(ErrorCode.ResourceNotFound, 'zone');
-    }
-
-    const lastCleanedAt = todayIn();
-
-    layout.zones = (layout.zones ?? []).map((zone) =>
-      zone.id === zoneId ? { ...zone, lastCleanedAt } : zone,
-    );
-
-    await this.fiveSLayouts.save(layout);
 
     return { zoneId, lastCleanedAt };
   }
@@ -328,14 +322,66 @@ export class FiveSRecords {
     return this.fiveSLayouts.save(defaultLayout);
   }
 
-  async upsertFiveSLayout(payload: Partial<FiveSLayout>, user: CurrentUser, id?: string, baseUpdatedAt?: string) {
+  /**
+   * Saves a plan from the editor or the area table.
+   *
+   * `changes` names what the client changed, and only that is written: the
+   * rest of what it sent is the plan as it read it, which somebody else may
+   * have changed since. A client that does not say is taken whole, with what
+   * the floor wrote since `baseUpdatedAt` kept.
+   */
+  async upsertFiveSLayout(
+    payload: Partial<FiveSLayout>, user: CurrentUser, id?: string, baseUpdatedAt?: string, changes?: PlanChanges,
+  ) {
     const organizationId = this.scope.resolveOrganizationId(user, payload.organizationId);
     const where = organizationId ? { organizationId } : {};
     const existing = await this.fiveSLayouts.findOne({ where: id ? { ...where, id } : where });
-    const layoutPayload = {
+
+    if (existing) {
+      /*
+        The plan as it stood before this save, kept once a day. An audit from
+        March scored the building as it was in March; without this the score
+        is attached to a drawing that no longer exists, and nobody can tell
+        whether an area improved or was simply redrawn.
+
+        Before the change rather than after, so the day's snapshot is what the
+        plan looked like when the day's audits were walked.
+      */
+      await this.keepLayoutVersion(existing, user);
+
+      const saved = await changeOne(this.fiveSLayouts, { id: existing.id }, (stored) => {
+        const sent = this.planFrom(payload, stored);
+        const zones = changes
+          ? mergeZoneChanges(stored.zones, sent.zones, changes)
+          : // What the floor wrote while the editor had the plan open stays.
+            mergeFloorFacts(stored.zones, sent.zones, baseUpdatedAt ? new Date(baseUpdatedAt) : undefined);
+        const drawing = changes
+          ? Object.fromEntries(Object.entries(sent).filter(([part]) => changes.parts.includes(part)))
+          : sent;
+
+        Object.assign(stored, drawing, { zones });
+      });
+
+      // Removed by somebody else since it was read above.
+      if (!saved) throw apiError(ErrorCode.ResourceNotFound, 'five-s-layout');
+
+      return saved;
+    }
+
+    return this.fiveSLayouts.save(
+      this.fiveSLayouts.create({
+        ...this.planFrom(payload),
+        organizationId,
+      }),
+    );
+  }
+
+  /** The drawing a client sent, with what it left out taken from the plan as stored. */
+  private planFrom(payload: Partial<FiveSLayout>, stored?: FiveSLayout) {
+    return {
       name: payload.name || '5S area map',
       site: payload.site || 'Workspace',
-      floor: payload.floor ?? existing?.floor ?? '',
+      floor: payload.floor ?? stored?.floor ?? '',
       scale: payload.scale || '1 square = 1 meter',
       backgroundImage: payload.backgroundImage || '',
       backgroundOpacity: payload.backgroundOpacity ?? 0.55,
@@ -350,44 +396,17 @@ export class FiveSRecords {
       walls: payload.walls || [],
       openings: payload.openings || [],
       roomLabels: payload.roomLabels || [],
-      metresPerUnit: payload.metresPerUnit ?? existing?.metresPerUnit,
+      metresPerUnit: payload.metresPerUnit ?? stored?.metresPerUnit,
       /*
         The audit layers. A client that does not send them keeps what is
         stored rather than clearing it — an older browser saving a plan must
         not silently return an organization to the default rhythm.
       */
-      auditTiers: payload.auditTiers ?? existing?.auditTiers ?? [],
+      auditTiers: payload.auditTiers ?? stored?.auditTiers ?? [],
       // Same rule as the layers: a client that does not send them keeps what
       // is stored rather than clearing somebody's diagrams.
-      routes: payload.routes ?? existing?.routes ?? [],
+      routes: payload.routes ?? stored?.routes ?? [],
     };
-
-    if (existing) {
-      /*
-        The plan as it stood before this save, kept once a day. An audit from
-        March scored the building as it was in March; without this the score
-        is attached to a drawing that no longer exists, and nobody can tell
-        whether an area improved or was simply redrawn.
-
-        Before the change rather than after, so the day's snapshot is what the
-        plan looked like when the day's audits were walked.
-      */
-      await this.keepLayoutVersion(existing, user);
-      Object.assign(existing, {
-        ...layoutPayload,
-        // What the floor wrote while the editor had the plan open stays.
-        zones: mergeFloorFacts(existing.zones ?? [], layoutPayload.zones, baseUpdatedAt ? new Date(baseUpdatedAt) : undefined),
-      });
-
-      return this.fiveSLayouts.save(existing);
-    }
-
-    return this.fiveSLayouts.save(
-      this.fiveSLayouts.create({
-        ...layoutPayload,
-        organizationId,
-      }),
-    );
   }
 
   /**
@@ -479,22 +498,22 @@ export class FiveSRecords {
 
     const snapshot = version.snapshot as Partial<FiveSLayout>;
 
-    // Only the drawing. The row's own identity, its organization and when it
-    // was created are not somebody else's to restore.
-    layout.name = snapshot.name ?? layout.name;
-    layout.site = snapshot.site ?? layout.site;
-    layout.floor = snapshot.floor ?? layout.floor;
-    layout.scale = snapshot.scale ?? layout.scale;
-    layout.zones = snapshot.zones ?? [];
-    layout.objects = snapshot.objects ?? [];
-    layout.corners = snapshot.corners ?? [];
-    layout.walls = snapshot.walls ?? [];
-    layout.openings = snapshot.openings ?? [];
-    layout.roomLabels = snapshot.roomLabels ?? [];
-    layout.routes = snapshot.routes ?? [];
-    layout.auditTiers = snapshot.auditTiers ?? [];
-    layout.metresPerUnit = snapshot.metresPerUnit ?? layout.metresPerUnit;
-
-    return this.fiveSLayouts.save(layout);
+    return changeOne(this.fiveSLayouts, { id: layout.id }, (plan) => {
+      // Only the drawing. The row's own identity, its organization and when it
+      // was created are not somebody else's to restore.
+      plan.name = snapshot.name ?? plan.name;
+      plan.site = snapshot.site ?? plan.site;
+      plan.floor = snapshot.floor ?? plan.floor;
+      plan.scale = snapshot.scale ?? plan.scale;
+      plan.zones = snapshot.zones ?? [];
+      plan.objects = snapshot.objects ?? [];
+      plan.corners = snapshot.corners ?? [];
+      plan.walls = snapshot.walls ?? [];
+      plan.openings = snapshot.openings ?? [];
+      plan.roomLabels = snapshot.roomLabels ?? [];
+      plan.routes = snapshot.routes ?? [];
+      plan.auditTiers = snapshot.auditTiers ?? [];
+      plan.metresPerUnit = snapshot.metresPerUnit ?? plan.metresPerUnit;
+    });
   }
 }

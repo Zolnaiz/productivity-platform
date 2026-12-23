@@ -133,6 +133,63 @@ describe('UC-05 Улаан шошгоор дутагдал бүртгэх (raise
     expect(data(tagged).title).toBe('Broken pallet');
   });
 
+  it('alternative: tags raised at the same moment are all kept', async () => {
+    // A 5S walk is several people tagging one floor at once, and the whole plan is one row: each request read it,
+    // added its own tag and wrote it back, so only the last of eight was left.
+    const titles = Array.from({ length: 8 }, (_, index) => `Together ${index}`);
+    const answers = await Promise.all(
+      titles.map((title) => team.employee.post(`/five-s-layouts/${planId}/zones/${zoneId}/red-tags`, { title })),
+    );
+    expect(answers.map((answer) => answer.status)).toEqual(titles.map(() => 201));
+
+    const plan = data(await team.owner.get(`/five-s-layout?id=${planId}`));
+    const kept = plan.zones.find((zone: any) => zone.id === zoneId).redTags.map((redTag: any) => redTag.title);
+    expect(kept).toEqual(expect.arrayContaining(titles));
+  });
+
+  it('alternative: a tag, a cleaning, an audit and a plan save at the same moment are all kept', async () => {
+    const plan = data(await team.owner.get(`/five-s-layout?id=${planId}`));
+    const renamed = plan.zones.map((zone: any) => ({ ...zone, standard: 'Named by the editor' }));
+    const [tagged, cleaned, audited, saved] = await Promise.all([
+      team.employee.post(`/five-s-layouts/${planId}/zones/${zoneId}/red-tags`, { title: 'While others write' }),
+      team.employee.post(`/five-s-layouts/${planId}/zones/${zoneId}/cleaned`),
+      team.employee.post('/audit-runs', {
+        templateId, zoneId, status: 'submitted',
+        answers: [{ questionId: 'q1', value: 5 }, { questionId: 'q2', value: 4 }],
+      }),
+      team.owner.patch(`/five-s-layouts/${planId}`, { ...layoutBody(plan, renamed), baseUpdatedAt: plan.updatedAt }),
+    ]);
+    expect([tagged.status, cleaned.status, audited.status, saved.status]).toEqual([201, 201, 201, 200]);
+
+    const after = data(await team.owner.get(`/five-s-layout?id=${planId}`)).zones.find((zone: any) => zone.id === zoneId);
+    expect(after.redTags.map((redTag: any) => redTag.title)).toContain('While others write');
+    expect(after.lastCleanedAt).toBe(today());
+    expect(after.lastAuditScore).toBe(90);
+    expect(after.standard).toBe('Named by the editor');
+  });
+
+  it('alternative: two people save the area table, and neither undoes the other', async () => {
+    const made = data(await team.owner.post('/five-s-layouts', { name: 'Second floor', site: 'Plant' }));
+    const area = (id: string, code: string, name: string) => ({
+      id, code, name, color: '#38bdf8', x: 40, y: 40, width: 190, height: 118,
+      contents: '', standard: '', labelText: '', stage: 'sort', auditFrequency: 'weekly',
+    });
+    // Both have this copy open; each changes one row, and the table is saved whole.
+    const opened = data(await team.owner.patch(`/five-s-layouts/${made.id}`, layoutBody(made, [area('b1', 'B01', 'Press'), area('b2', 'B02', 'Store')])));
+    const save = (who: typeof team.owner, id: string, name: string) =>
+      who.patch(`/five-s-layouts/${made.id}`, {
+        ...layoutBody(opened, opened.zones.map((zone: any) => (zone.id === id ? { ...zone, name } : zone))),
+        baseUpdatedAt: opened.updatedAt,
+        changes: { zones: [{ id, fields: ['name'] }], removedZones: [], redTags: [], removedRedTags: [], parts: [] },
+      });
+    expect((await save(team.owner, 'b1', 'Press line')).status).toBe(200);
+    expect((await save(team.manager, 'b2', 'Main store')).status).toBe(200);
+
+    const names = data(await team.owner.get(`/five-s-layout?id=${made.id}`)).zones.map((zone: any) => zone.name);
+    expect(names).toEqual(['Press line', 'Main store']);
+    expect((await team.owner.del(`/five-s-layouts/${made.id}`)).status).toBe(200);
+  });
+
   it('alternative: a red tag on a zone that does not exist is refused', async () => {
     const response = await team.employee.post(`/five-s-layouts/${planId}/zones/no-such-zone/red-tags`, { title: 'Ghost' });
     expect(response.status).toBe(404);

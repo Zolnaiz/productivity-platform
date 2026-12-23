@@ -30,6 +30,7 @@ import { verifyImprovements } from './improvement-verification';
 import { projectProgressPercent } from './monthly-people';
 import { buildMonthlyReport, MonthRecords, OrganizationRecords, selectMonthRecords } from './monthly-report';
 import { FiveSRecords } from './five-s-records';
+import { PlanChanges } from './layout-merge';
 import { TaskRecords } from './task-records';
 import { AuditRecords } from './audit-records';
 import { OrganizationScope } from './organization-scope';
@@ -203,8 +204,10 @@ export class OperationsService {
     return this.fiveS.findFiveSLayout(user, id);
   }
 
-  upsertFiveSLayout(payload: Partial<FiveSLayout>, user: CurrentUser, id?: string, baseUpdatedAt?: string) {
-    return this.fiveS.upsertFiveSLayout(payload, user, id, baseUpdatedAt);
+  upsertFiveSLayout(
+    payload: Partial<FiveSLayout>, user: CurrentUser, id?: string, baseUpdatedAt?: string, changes?: PlanChanges,
+  ) {
+    return this.fiveS.upsertFiveSLayout(payload, user, id, baseUpdatedAt, changes);
   }
 
   findLayoutVersions(layoutId: string, user: CurrentUser) {

@@ -141,6 +141,9 @@ describe('operations API over HTTP', () => {
         ...entities.map((entity) => {
           const mock = repositoryMock();
           repositories.set(entity, mock);
+          // A plan or the 5S register is changed inside a transaction, on the repository it hands out.
+          Object.assign(mock, { target: entity });
+          mock.manager.transaction.mockImplementation(async (work) => work({ getRepository: (of) => repositories.get(of) }));
 
           return { provide: getRepositoryToken(entity), useValue: mock };
         }),

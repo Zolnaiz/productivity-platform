@@ -2,6 +2,7 @@
 import { todayIn } from './task-completion';
 import { UnauthorizedException } from '@nestjs/common';
 import { OperationsService } from './operations.service';
+import { withLockedRow } from '../../test/support/locked-row';
 
 const createRepository = () => ({
   find: jest.fn(),
@@ -36,9 +37,9 @@ const createService = (allowPublicOperations = false) => {
     assessmentResponses: createRepository(),
     expenses: createRepository(),
     dailyGoals: createRepository(),
-    fiveSLayouts: createRepository(),
+    fiveSLayouts: withLockedRow(createRepository()),
     departments: createRepository(),
-    guidelines: createRepository(),
+    guidelines: withLockedRow(createRepository()),
     layoutVersions: createRepository(),
     // The people work can be given to: one colleague in org-1 unless a test
     // says otherwise.
@@ -1060,9 +1061,9 @@ describe('OperationsService organization scoping', () => {
 
       await service.addRedTag('l1', 'z1', { title: 'Pallet' }, { id: 'u3', organizationId: 'org-1' });
 
-      expect(repositories.fiveSLayouts.findOne).toHaveBeenCalledWith({
-        where: { id: 'l1', organizationId: 'org-1' },
-      });
+      expect(repositories.fiveSLayouts.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'l1', organizationId: 'org-1' } }),
+      );
     });
   });
 
@@ -1229,6 +1230,23 @@ describe('OperationsService organization scoping', () => {
         where: { organizationId: 'org-1', id: 'l2' },
       });
       expect(repositories.fiveSLayouts.save).toHaveBeenCalledWith(expect.objectContaining({ id: 'l2' }));
+    });
+
+    it('writes only the parts of the drawing this save changed', async () => {
+      // One person moves a wall while another renames the floor: the second save carried the old wall along.
+      const { service, repositories } = createService();
+      const walls = [{ id: 'w1', from: 'c1', to: 'c2', thickness: 12 }];
+      repositories.fiveSLayouts.findOne.mockResolvedValue({ id: 'l2', name: 'Ground', walls, zones: [] });
+
+      await service.upsertFiveSLayout(
+        { name: 'Ground floor', site: 'Plant', scale: '1', zones: [], objects: [], walls: [] } as never,
+        { id: 'u1', organizationId: 'org-1' },
+        'l2',
+        undefined,
+        { zones: [], removedZones: [], redTags: [], removedRedTags: [], parts: ['name'] },
+      );
+
+      expect(repositories.fiveSLayouts.save).toHaveBeenCalledWith(expect.objectContaining({ name: 'Ground floor', walls }));
     });
 
     it('keeps the floor a plan is of when a save does not mention it', async () => {

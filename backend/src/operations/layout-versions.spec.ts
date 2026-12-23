@@ -1,5 +1,6 @@
 /** Unit test for layout-versions.ts: what the plan looked like on a given day. */
 import { OperationsService } from './operations.service';
+import { withLockedRow } from '../../test/support/locked-row';
 
 const createRepository = () => ({
   find: jest.fn().mockResolvedValue([]),
@@ -22,9 +23,9 @@ const createService = () => {
     assessmentResponses: createRepository(),
     expenses: createRepository(),
     dailyGoals: createRepository(),
-    fiveSLayouts: createRepository(),
+    fiveSLayouts: withLockedRow(createRepository()),
     departments: createRepository(),
-    guidelines: createRepository(),
+    guidelines: withLockedRow(createRepository()),
     layoutVersions: createRepository(),
   };
 

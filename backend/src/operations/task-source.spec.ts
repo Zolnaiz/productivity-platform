@@ -1,6 +1,7 @@
 /** Unit test for task-source.ts: tasks created from a finding. */
 import { OperationsService } from './operations.service';
 import { TaskSource, TaskStatus } from './entities/task.entity';
+import { withLockedRow } from '../../test/support/locked-row';
 
 const createRepository = () => ({
   find: jest.fn(),
@@ -22,9 +23,9 @@ const createService = () => {
     assessmentResponses: createRepository(),
     expenses: createRepository(),
     dailyGoals: createRepository(),
-    fiveSLayouts: createRepository(),
+    fiveSLayouts: withLockedRow(createRepository()),
     departments: createRepository(),
-    guidelines: createRepository(),
+    guidelines: withLockedRow(createRepository()),
     layoutVersions: createRepository(),
   };
 

@@ -10,6 +10,7 @@ import { del, get, getAccessToken, isDemoMode, patch, post, shouldUseDemoFallbac
 import { readDemoPlans, replaceDemoPlan, writeDemoPlans } from './demoPlanStore';
 import { FiveSLayoutVersion } from '../types/fiveS.types';
 import { defaultPlan, defaultPlans } from './fiveSLayoutDemoSeed';
+import { planChanges } from './planChanges';
 import { buildZoneLabelRows } from './zoneLabelsCsv';
 
 type ApiEnvelope<T> = T | { data: T; success?: boolean };
@@ -159,6 +160,24 @@ const withOwnLayout = (plan: FiveSLayoutPlan): FiveSLayoutPlan =>
     updatedAt: plan.updatedAt || now(),
   });
 
+/*
+  What the server has of each copy of a plan open here: as it was read, then as it was last saved. A save is compared
+  with it, so the server hears what this person changed rather than everything they had on screen, and an area somebody
+  else renamed meanwhile keeps its new name. By plan and by when it was read, which every edited copy carries along.
+*/
+const KEPT_COPIES = 40;
+const serverCopies = new Map<string, FiveSLayoutPlan>();
+const copyKey = (plan: FiveSLayoutPlan) => `${plan.id}@${plan.readAt ?? ''}`;
+
+const rememberCopy = (plan: FiveSLayoutPlan) => {
+  serverCopies.delete(copyKey(plan));
+  serverCopies.set(copyKey(plan), plan);
+  if (serverCopies.size > KEPT_COPIES) serverCopies.delete(serverCopies.keys().next().value as string);
+  return plan;
+};
+
+const fromServer = (plan: FiveSLayoutPlan) => rememberCopy(withOwnLayout(plan));
+
 /** Every plan the demo holds, seeded the first time anybody looks. */
 const readPlans = (): FiveSLayoutPlan[] => {
   const stored = readDemoPlans<FiveSLayoutPlan & Record<string, unknown>>();
@@ -278,13 +297,13 @@ export const fiveSLayoutService = {
    */
   getPlans: () =>
     fallback<FiveSLayoutPlan[]>(
-      async () => (await get<FiveSLayoutPlan[]>('/five-s-layouts')).map(withOwnLayout),
+      async () => (await get<FiveSLayoutPlan[]>('/five-s-layouts')).map(fromServer),
       readPlans,
     ),
 
   createPlan: (plan: { name: string; site: string; floor?: string }) =>
     fallback<FiveSLayoutPlan>(
-      async () => withOwnLayout(await post<FiveSLayoutPlan>('/five-s-layouts', plan)),
+      async () => fromServer(await post<FiveSLayoutPlan>('/five-s-layouts', plan)),
       () => {
         // A real second plan rather than a pretend one: the demo holds a list,
         // so a floor somebody adds here is a floor they can then draw on.
@@ -405,7 +424,7 @@ export const fiveSLayoutService = {
   restorePlanVersion: (planId: string, versionId: string) =>
     fallback<FiveSLayoutPlan>(
       async () =>
-        withOwnLayout(
+        fromServer(
           await post<FiveSLayoutPlan>(`/five-s-layouts/${planId}/versions/${versionId}/restore`, {}),
         ),
       () => readPlan(planId),
@@ -413,7 +432,7 @@ export const fiveSLayoutService = {
 
   getPlan: (id?: string) =>
     fallback<FiveSLayoutPlan>(
-      async () => withOwnLayout(await get<FiveSLayoutPlan>(id ? `/five-s-layout?id=${id}` : '/five-s-layout')),
+      async () => fromServer(await get<FiveSLayoutPlan>(id ? `/five-s-layout?id=${id}` : '/five-s-layout')),
       () => readPlan(id),
     ),
 
@@ -430,14 +449,20 @@ export const fiveSLayoutService = {
     const plan = withRooms(unstamped);
     if (!hasRealAccessToken()) return savePlan(plan);
 
+    // An imported plan was not read here: it is sent without `changes`, and taken whole.
+    const copy = serverCopies.get(copyKey(plan));
+    const body = { ...withoutServerFields(plan), ...(copy ? { changes: planChanges(copy, plan) } : {}) };
+
     // By id when the plan has one, so a building with several floors saves
     // the floor being edited rather than whichever comes back first.
     const saved =
       plan.id && !plan.id.startsWith('default-')
-        ? await patch<FiveSLayoutPlan>(`/five-s-layouts/${plan.id}`, withoutServerFields(plan))
-        : await patch<FiveSLayoutPlan>('/five-s-layout', withoutServerFields(plan));
+        ? await patch<FiveSLayoutPlan>(`/five-s-layouts/${plan.id}`, body)
+        : await patch<FiveSLayoutPlan>('/five-s-layout', body);
 
-    return normalizePlan(unwrap(saved));
+    // The editor goes on from its own copy, the area table from the answer.
+    if (copy) rememberCopy(plan);
+    return rememberCopy(normalizePlan(unwrap(saved)));
   },
   resetPlan: async () => {
     writeDemoPlans(defaultPlans().map((plan) => ({ ...plan, updatedAt: now() })));

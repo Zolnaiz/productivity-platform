@@ -17,6 +17,7 @@ import { FiveSRecords } from './five-s-records';
 import { OrganizationScope } from './organization-scope';
 import { todayIn } from './task-completion';
 import { addDays } from './leave';
+import { changeOne } from '../shared/concurrency/change-one';
 
 type CurrentUser = { id?: string; role?: string; organizationId?: string };
 
@@ -259,48 +260,43 @@ export class AuditRecords {
 
     // The plan holding this zone, which is not necessarily the first one: an
     // audit of a zone on the second floor has to repaint the second floor.
-    const layout = await this.deps.fiveS.layoutHolding(user, (candidate) =>
+    const holding = await this.deps.fiveS.layoutHolding(user, (candidate) =>
       (candidate.zones ?? []).some((zone) => zone.id === run.zoneId),
     );
 
-    if (!layout) {
+    if (!holding) {
       return;
     }
 
     const auditedAt = (run.createdAt ?? new Date()).toISOString();
-    let matched = false;
+    const score = Number(run.score) || 0;
 
-    const zones = layout.zones.map((zone) => {
-      if (zone.id !== run.zoneId) {
-        return zone;
-      }
+    await changeOne(this.deps.fiveSLayouts, { id: holding.id }, (layout) => {
+      // Taken off the plan since: nothing to paint.
+      if (!(layout.zones ?? []).some((zone) => zone.id === run.zoneId)) return false;
 
-      matched = true;
-      const score = Number(run.score) || 0;
+      layout.zones = layout.zones.map((zone) => {
+        if (zone.id !== run.zoneId) {
+          return zone;
+        }
 
-      // A layered audit resets its own tier's clock as well as the zone's
-      // overall condition, because the tiers run independently.
-      const tierAudits = run.tier
-        ? { ...(zone.tierAudits ?? {}), [String(run.tier)]: { lastAuditAt: auditedAt, lastAuditScore: score } }
-        : zone.tierAudits;
+        // A layered audit resets its own tier's clock as well as the zone's
+        // overall condition, because the tiers run independently.
+        const tierAudits = run.tier
+          ? { ...(zone.tierAudits ?? {}), [String(run.tier)]: { lastAuditAt: auditedAt, lastAuditScore: score } }
+          : zone.tierAudits;
 
-      return {
-        ...zone,
-        ...(tierAudits ? { tierAudits } : {}),
-        lastAuditScore: score,
-        lastAuditAt: auditedAt,
-        // The first score a zone receives becomes its baseline, so later
-        // improvement is measurable rather than merely visible.
-        baselineScore: zone.baselineScore ?? score,
-        baselineAt: zone.baselineAt ?? auditedAt,
-      };
+        return {
+          ...zone,
+          ...(tierAudits ? { tierAudits } : {}),
+          lastAuditScore: score,
+          lastAuditAt: auditedAt,
+          // The first score a zone receives becomes its baseline, so later
+          // improvement is measurable rather than merely visible.
+          baselineScore: zone.baselineScore ?? score,
+          baselineAt: zone.baselineAt ?? auditedAt,
+        };
+      });
     });
-
-    if (!matched) {
-      return;
-    }
-
-    layout.zones = zones;
-    await this.deps.fiveSLayouts.save(layout);
   }
 }
