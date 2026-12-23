@@ -14,6 +14,8 @@ export const everyMenuPage = async (page: Page): Promise<string[]> => {
   const menu = page.getByRole('navigation', { name: /main menu|үндсэн цэс/i });
   await menu.getByRole('link').first().waitFor();
   const sections = await menu.getByRole('link').evaluateAll(hrefs);
+  // Notifications and help are reached from the header's bell and help button, not a menu row.
+  sections.push(...(await page.getByRole('banner').getByRole('link').evaluateAll(hrefs)));
 
   const pages = new Set(sections);
   for (const section of sections) {

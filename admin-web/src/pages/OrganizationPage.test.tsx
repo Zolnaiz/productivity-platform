@@ -67,7 +67,7 @@ const loaded = {
   },
 };
 
-const renderPage = () => render(<MemoryRouter><OrganizationPage /></MemoryRouter>);
+const renderPage = (at = '/organization') => render(<MemoryRouter initialEntries={[at]}><OrganizationPage /></MemoryRouter>);
 
 describe('OrganizationPage', () => {
   beforeEach(() => {
@@ -87,6 +87,11 @@ describe('OrganizationPage', () => {
     expect(within(floor).getByText(/Web/)).toBeTruthy();
     expect(within(floor).getByTestId('person-ann')).toBeTruthy();
     expect(within(floor).getByText('No team')).toBeTruthy();
+  });
+
+  it('opens the card a link names, as the header search does', async () => {
+    renderPage('/organization?person=bold');
+    expect(await screen.findByRole('article', { name: 'Card of Bold Dorj' })).toBeTruthy();
   });
 
   it('a person opens as a card with level, skills, workload against capacity and pressure', async () => {

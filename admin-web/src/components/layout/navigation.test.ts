@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { currentPage, sections, visibleSections } from './navigation';
+import { currentPage, sections, sidebarSections, visibleSections } from './navigation';
 
 describe('the menu', () => {
   it('groups pages by subject, with no catch-all section', () => {
@@ -31,6 +31,19 @@ describe('the menu', () => {
       'support',
     ]);
     expect(visibleSections(['admin']).some((section) => section.id === 'more')).toBe(false);
+  });
+
+  it('leaves notifications and help to the header, so the side menu holds the work', () => {
+    expect(sidebarSections(['user']).map((section) => section.id)).toEqual([
+      'today',
+      'work',
+      'quality',
+      'ideas',
+      'growth',
+      'reports',
+    ]);
+    // Their pages stay tabs of a section, so the header's links still land on a tabbed page.
+    expect(currentPage('/feedback', visibleSections(['user']))?.section.id).toBe('support');
   });
 
   it('moves pages, never drops them: everything a role could open is still reachable', () => {

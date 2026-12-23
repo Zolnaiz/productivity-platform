@@ -1,17 +1,19 @@
 /**
- * Top bar: page title, notification bell (counts from operations/assessment/finance services), language and
- * theme toggles, account menu.
+ * Top bar: search across pages and records (operations/assessment/finance services) on the left,
+ * the bell, help and the account menu (HeaderActions) on the right.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Menu, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import LanguageToggle from './LanguageToggle';
-import ThemeToggle from './ThemeToggle';
+import HeaderActions from './HeaderActions';
 import { useAuth } from '../../contexts/AuthContext';
 import { assessmentService } from '../../services/assessment.service';
 import { financeService } from '../../services/finance.service';
+import { fiveSLayoutService } from '../../services/fiveSLayout.service';
 import { operationsService } from '../../services/operations.service';
+import { peopleService } from '../../services/people.service';
+import { raisedTitle } from '../common/raisedText';
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -85,7 +87,7 @@ const actionEntries = [
 const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const userRoles = useMemo(() => user?.roles || [], [user?.roles]);
   const visiblePageItems = useMemo<SearchItem[]>(
     () =>
@@ -135,81 +137,101 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
-  const [items, setItems] = useState<SearchItem[]>(visiblePageItems);
+  // Records are read the first time somebody opens the search, not on every
+  // page load: five whole lists were fetched for a box most visits never use.
+  const [records, setRecords] = useState<SearchItem[]>([]);
+  const asked = useRef(false);
 
   useEffect(() => {
-    let active = true;
+    if (!focused || asked.current) return;
+    asked.current = true;
 
-    const loadSearchItems = async () => {
-      let projects: Awaited<ReturnType<typeof operationsService.getProjects>> = [];
-      let tasks: Awaited<ReturnType<typeof operationsService.getTasks>> = [];
-      let auditTemplates: Awaited<ReturnType<typeof operationsService.getAuditTemplates>> = [];
-      let responses: Awaited<ReturnType<typeof assessmentService.getResponses>> = [];
-      let expenses: Awaited<ReturnType<typeof financeService.getExpenses>> = [];
+    // Each list on its own: one a person may not read (403) used to empty the
+    // search of everything they may.
+    const read = <T,>(list: Promise<T[]>) => list.catch(() => [] as T[]);
+    const add = (found: SearchItem[]) => setRecords((current) => [...current, ...found]);
 
-      try {
-        [projects, tasks, auditTemplates, responses, expenses] = await Promise.all([
-          operationsService.getProjects(),
-          operationsService.getTasks(),
-          operationsService.getAuditTemplates(),
-          assessmentService.getResponses(),
-          financeService.getExpenses(),
-        ]);
-      } catch {
-        if (active) {
-          setItems(visiblePageItems);
-        }
-        return;
-      }
-
-      if (!active) return;
-
-      setItems([
-        ...visiblePageItems,
-        ...projects.map((project) => ({
+    void read(operationsService.getTasks()).then((tasks) =>
+      add(
+        tasks.map((task) => ({
+          id: `task-${task.id}`,
+          title: raisedTitle(task, t),
+          subtitle: `${t(`actions.status.${task.status}`, { defaultValue: task.status })} - ${t(`tasks.priorities.${task.priority}`, { defaultValue: task.priority })}`,
+          path: '/tasks',
+          type: t('search.typeTask'),
+        })),
+      ),
+    );
+    void read(fiveSLayoutService.getPlans()).then((plans) =>
+      add(
+        plans.flatMap((plan) =>
+          plan.zones.map((zone) => ({
+            id: `zone-${plan.id}-${zone.id}`,
+            title: `${zone.code} · ${zone.name}`,
+            subtitle: [plan.name, zone.ownerName].filter(Boolean).join(' - '),
+            path: `/zone/${plan.id}/${zone.id}`,
+            type: t('search.typeArea'),
+          })),
+        ),
+      ),
+    );
+    void read(peopleService.getMembers()).then((people) =>
+      add(
+        people.map((person) => ({
+          id: `person-${person.id}`,
+          title: `${person.firstName} ${person.lastName}`.trim(),
+          subtitle: person.position ?? '',
+          path: `/organization?person=${person.id}`,
+          type: t('search.typePerson'),
+        })),
+      ),
+    );
+    void read(operationsService.getProjects()).then((projects) =>
+      add(
+        projects.map((project) => ({
           id: `project-${project.id}`,
           title: project.name,
           subtitle: `${t(`actions.status.${project.status}`, { defaultValue: project.status })} - ${t('actions.percentComplete', { percent: project.progress })}`,
           path: '/projects',
           type: t('search.typeProject'),
         })),
-        ...tasks.map((task) => ({
-          id: `task-${task.id}`,
-          title: task.title,
-          subtitle: `${t(`actions.status.${task.status}`, { defaultValue: task.status })} - ${t(`tasks.priorities.${task.priority}`, { defaultValue: task.priority })}`,
-          path: '/tasks',
-          type: t('search.typeTask'),
-        })),
-        ...auditTemplates.map((template) => ({
+      ),
+    );
+    void read(operationsService.getAuditTemplates()).then((templates) =>
+      add(
+        templates.map((template) => ({
           id: `audit-template-${template.id}`,
           title: template.title,
           subtitle: `${template.industry || t('auditTemplates.general')} - ${template.category.replace('_', ' ')}`,
-          path: '/fives',
+          path: '/audit-templates',
           type: t('search.typeAuditTemplate'),
         })),
-        ...responses.map((response) => ({
+      ),
+    );
+    void read(assessmentService.getResponses()).then((responses) =>
+      add(
+        responses.map((response) => ({
           id: `response-${response.id}`,
           title: response.respondent,
           subtitle: `${response.department} - ${response.score}% - ${t(`actions.status.${response.status}`, { defaultValue: response.status })}`,
           path: '/responses',
           type: t('search.typeResponse'),
         })),
-        ...expenses.map((expense) => ({
+      ),
+    );
+    void read(financeService.getExpenses()).then((expenses) =>
+      add(
+        expenses.map((expense) => ({
           id: `expense-${expense.id}`,
           title: expense.title,
           subtitle: `${expense.category} - ${t(`actions.status.${expense.status}`, { defaultValue: expense.status })}`,
           path: '/expenses',
           type: t('search.typeExpense'),
         })),
-      ]);
-    };
-
-    loadSearchItems();
-
-    return () => {
-      active = false;
-    };
-  }, [visiblePageItems]);
+      ),
+    );
+  }, [focused, t]);
+  const items = useMemo(() => [...visiblePageItems, ...records], [visiblePageItems, records]);
 
   const results = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -230,11 +252,6 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
     setFocused(false);
     inputRef.current?.blur();
     navigate(item.path);
-  };
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/login');
   };
 
   return (
@@ -330,35 +347,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
         </div>
       </div>
 
-      <div className="ml-4 flex shrink-0 items-center gap-2 sm:gap-3">
-        {/*
-          Both of these were fully built and unreachable: the theme context
-          has supported light, dark and system from the start with every
-          component styled for it, and the translations were only switchable
-          from a Settings page three clicks away. A capability nobody can
-          reach is the same as not having it.
-        */}
-        <LanguageToggle />
-        {/* On a phone the theme moves into the menu (Sidebar) to leave the search room. */}
-        <div className="hidden sm:block">
-          <ThemeToggle />
-        </div>
-        <Link to="/account" title={t('account.open')} className="hidden text-right sm:block">
-          <div className="text-sm font-medium text-gray-900 dark:text-white">
-            {user?.name || user?.email}
-          </div>
-          <div className="text-xs text-gray-500 dark:text-gray-400">
-            {user?.roles?.[0] ? t(`users.roles.${user.roles[0]}`) : ''}
-          </div>
-        </Link>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-        >
-          {t('common.logout')}
-        </button>
-      </div>
+      <HeaderActions />
     </header>
   );
 };

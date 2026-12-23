@@ -37,9 +37,29 @@ vi.mock('../../services/finance.service', () => ({
   },
 }));
 
+vi.mock('../../services/fiveSLayout.service', () => ({
+  fiveSLayoutService: {
+    getPlans: vi.fn().mockResolvedValue([
+      { id: 'plan-1', name: 'Plant', zones: [{ id: 'zone-5', code: 'A05', name: 'Tool room', ownerName: 'Bold Dorj' }] },
+    ]),
+  },
+}));
+
+vi.mock('../../services/people.service', () => ({
+  peopleService: {
+    getMembers: vi.fn().mockResolvedValue([{ id: 'bold', firstName: 'Bold', lastName: 'Dorj', position: 'Fitter' }]),
+  },
+}));
+
+vi.mock('../../services/notification.service', () => ({
+  notificationService: { unreadCount: vi.fn().mockResolvedValue({ unread: 0 }) },
+}));
+
 // The header now carries the theme and language switches, so it needs the
 // theme context the way the application gives it.
 import { ThemeProvider } from '../../contexts/ThemeContext';
+import { financeService } from '../../services/finance.service';
+import { operationsService } from '../../services/operations.service';
 
 const renderHeader = () =>
   render(
@@ -121,5 +141,38 @@ describe('search as a command palette', () => {
     await userEvent.keyboard('{ArrowDown}');
     expect(screen.getAllByRole('option')[1].getAttribute('aria-selected')).toBe('true');
     expect(screen.getAllByRole('option')[1].textContent).toContain('Write up my day');
+  });
+});
+
+describe('search over the records', () => {
+  beforeEach(() => {
+    authState.user = { name: 'Employee User', roles: ['employee'] };
+    vi.mocked(operationsService.getTasks).mockClear();
+  });
+
+  it('reads the lists only once somebody opens the search', async () => {
+    renderHeader();
+    expect(operationsService.getTasks).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.type(screen.getByRole('combobox'), 'x');
+    expect(operationsService.getTasks).toHaveBeenCalledTimes(1);
+  });
+
+  it('finds an area by its code and a person by name', async () => {
+    renderHeader();
+    await userEvent.type(screen.getByRole('combobox'), 'A05');
+    expect(await screen.findByText('A05 · Tool room')).toBeTruthy();
+
+    await userEvent.clear(screen.getByRole('combobox'));
+    await userEvent.type(screen.getByRole('combobox'), 'fitter');
+    expect(await screen.findByText('Bold Dorj')).toBeTruthy();
+  });
+
+  it('still finds the rest when one list is refused to this person', async () => {
+    vi.mocked(financeService.getExpenses).mockRejectedValueOnce({ response: { status: 403 } });
+    renderHeader();
+    await userEvent.type(screen.getByRole('combobox'), 'tool room');
+    expect(await screen.findByText('A05 · Tool room')).toBeTruthy();
   });
 });

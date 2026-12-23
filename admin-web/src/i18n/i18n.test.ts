@@ -38,6 +38,7 @@ describe('translations', () => {
       'org.history.between',
       // The method's name, written the same way in Mongolian.
       'huddle.fiveS',
+      'nav.section.quality',
       // "KPI" is the term in Mongolian workplaces too.
       'performance.columns.kpi',
       'performance.kpiTitle',

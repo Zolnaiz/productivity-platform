@@ -44,6 +44,12 @@ export interface NavSection {
   roles?: string[];
   /** Administration: kept at the end of the menu, after everyday work. */
   whole?: boolean;
+  /**
+   * Reached from the header (the bell, the help button) instead of a row in
+   * the side menu. Its pages are still tabs of one section, so a person who
+   * opens one sees the rest.
+   */
+  inHeader?: boolean;
 }
 
 const adminRoles = ['admin', 'super_admin'];
@@ -129,6 +135,7 @@ export const sections: NavSection[] = [
     id: 'notifications',
     labelKey: 'nav.notifications',
     icon: Bell,
+    inHeader: true,
     pages: [
       { path: '/notifications', labelKey: 'nav.notifications' },
       // Requests and decisions (M1); the ones waiting for me also show in the action centre.
@@ -182,6 +189,7 @@ export const sections: NavSection[] = [
     labelKey: 'nav.section.support',
     icon: LifeBuoy,
     whole: true,
+    inHeader: true,
     pages: [
       { path: '/help', labelKey: 'nav.help' },
       { path: '/feedback', labelKey: 'nav.feedback' },
@@ -202,6 +210,10 @@ export const visibleSections = (userRoles: readonly string[]): NavSection[] =>
     .filter((section) => allowed(section.roles, userRoles))
     .map((section) => ({ ...section, pages: section.pages.filter((page) => allowed(page.roles, userRoles)) }))
     .filter((section) => section.pages.length > 0);
+
+/** The rows of the side menu: every visible section but those the header reaches. */
+export const sidebarSections = (userRoles: readonly string[]): NavSection[] =>
+  visibleSections(userRoles).filter((section) => !section.inHeader);
 
 /** How many pages a person sees outside administration and help. */
 export const everydayPageCount = (userRoles: readonly string[]) =>

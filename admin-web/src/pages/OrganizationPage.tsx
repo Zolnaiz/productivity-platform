@@ -11,6 +11,7 @@
  * and moves people. Removing anything asks first and says where its contents go; the server does the same.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Building2, Download, LayoutGrid, Plus, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
@@ -70,6 +71,15 @@ const OrganizationPage: React.FC = () => {
   useEffect(() => {
     load();
   }, [load]);
+
+  // `?person=` opens that person's card: how the header's search and the team lists point at somebody.
+  const [searchParams] = useSearchParams();
+  const wanted = searchParams.get('person');
+  const loaded = map !== null;
+  useEffect(() => {
+    if (wanted && loaded) setOpenCard(map?.cards.find((card) => card.userId === wanted) ?? null);
+    // Once per link, not after every change to the map: closing the card would open it again.
+  }, [wanted, loaded]);
 
   const change = async (step: () => Promise<OrgMap>) => {
     setBusy(true);
