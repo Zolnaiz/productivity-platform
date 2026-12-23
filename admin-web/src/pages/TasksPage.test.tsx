@@ -110,6 +110,41 @@ describe('giving work to somebody', () => {
     await waitFor(() => expect(mocks.updateTask).toHaveBeenCalledWith('server-id', { status: 'in_progress' }));
   });
 
+  it('gives back what was typed when the server does not take it', async () => {
+    // The form was emptied before the server had answered: whatever was typed went with one 502.
+    mocks.createTask.mockRejectedValue({ response: { status: 502 } });
+    renderPage();
+    await screen.findAllByTestId('task-card');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+    fireEvent.change(screen.getByLabelText('Task title'), { target: { value: 'Audit the paint store' } });
+    fireEvent.change(screen.getByLabelText('Details'), { target: { value: 'Shelf by shelf, with photos' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+
+    const form = await screen.findByRole('dialog');
+    await waitFor(() => expect(within(form).getByRole('alert').textContent).toContain('Could not save the task.'));
+    expect((within(form).getByLabelText('Task title') as HTMLInputElement).value).toBe('Audit the paint store');
+    expect((within(form).getByLabelText('Details') as HTMLTextAreaElement).value).toBe('Shelf by shelf, with photos');
+
+    // Sent again and taken, the form is done with.
+    mocks.createTask.mockResolvedValue({ id: 'server-id', title: 'Audit the paint store', status: 'todo', priority: 'medium' });
+    fireEvent.click(within(form).getByRole('button', { name: 'Add task' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByRole('button', { name: 'Audit the paint store' })).toBeTruthy();
+  });
+
+  it('gives a quick title back too', async () => {
+    mocks.createTask.mockRejectedValue(new Error('offline'));
+    renderPage();
+    await screen.findAllByTestId('task-card');
+
+    fireEvent.change(screen.getByLabelText('New task title'), { target: { value: 'Order labels' } });
+    fireEvent.submit(screen.getByTestId('quick-add'));
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect((screen.getByLabelText('New task title') as HTMLInputElement).value).toBe('Order labels');
+  });
+
   it('hands a task to somebody else, and takes it off them', async () => {
     mocks.updateTask.mockResolvedValue(undefined);
     renderPage();

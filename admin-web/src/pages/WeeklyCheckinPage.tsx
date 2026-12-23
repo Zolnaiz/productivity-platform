@@ -11,14 +11,19 @@ import { raisedTitle } from '../components/common/raisedText';
 import { localDay } from '../components/progress/progressBoard';
 import { useAuth } from '../contexts/AuthContext';
 import { useSaveFailure } from '../hooks/useSaveFailure';
+import { useUnsavedWarning } from '../hooks/useUnsavedWarning';
 import { addDays, checkinService, mondayOf, WeeklyCheckin } from '../services/checkin.service';
 import { operationsService } from '../services/operations.service';
 import { peopleService } from '../services/people.service';
 import { WorkTask } from '../types/operations.types';
 import { TeamUser, memberName } from '../types/people.types';
-import { dayOfStamp } from '../utils/localDay';
+import { dropDraft, keepDraft, readDraft } from '../utils/drafts';
+import { dayOfStamp, stampDayTime } from '../utils/localDay';
 
 const empty = { progress: '', plans: '', problems: '', feeling: null as number | null, shareFeeling: false };
+
+const draftOf = (week: string) => `weekly:${week}`;
+const isSame = (a: typeof empty, b: typeof empty) => (Object.keys(empty) as (keyof typeof empty)[]).every((key) => a[key] === b[key]);
 
 /**
  * The week, in three parts: what got done, what is next, what is in the way.
@@ -37,6 +42,11 @@ const WeeklyCheckinPage: React.FC = () => {
 
   const [week, setWeek] = useState(() => mondayOf(localDay(new Date())));
   const [mine, setMine] = useState(empty);
+  // What the server has for the week, to tell what is typed and not saved.
+  const [stored, setStored] = useState(empty);
+  const [restored, setRestored] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // The week whose saved copy has arrived. Until it has, the form waits: typing
@@ -53,25 +63,33 @@ const WeeklyCheckinPage: React.FC = () => {
     let active = true;
     setSavedAt(null);
     setLoadedWeek(null);
+    setLoadFailed(false);
+    setRestored(false);
     checkinService
       .getMine(week)
       .then((checkin) => {
         if (!active) return;
-        setMine(
-          checkin
-            ? {
-                progress: checkin.progress,
-                plans: checkin.plans,
-                problems: checkin.problems,
-                feeling: checkin.feeling ?? null,
-                shareFeeling: !!checkin.shareFeeling,
-              }
-            : empty,
-        );
+        const onServer = checkin
+          ? {
+              progress: checkin.progress,
+              plans: checkin.plans,
+              problems: checkin.problems,
+              feeling: checkin.feeling ?? null,
+              shareFeeling: !!checkin.shareFeeling,
+            }
+          : empty;
+        const draft = readDraft<typeof empty>(draftOf(week));
+        const unsaved = draft && !isSame(draft, onServer) ? draft : null;
+        setStored(onServer);
+        setMine(unsaved ?? onServer);
+        setRestored(Boolean(unsaved));
         setSavedAt(checkin?.updatedAt ?? null);
+        setLoadedWeek(week);
       })
-      .catch(() => active && setMine(empty))
-      .finally(() => active && setLoadedWeek(week));
+      .catch(() => {
+        // The form stays shut: opened empty, it was typed into and saved over everything written before.
+        if (active) setLoadFailed(true);
+      });
     if (canSeeTeam) {
       checkinService
         .getTeam(week)
@@ -81,7 +99,15 @@ const WeeklyCheckinPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [week, canSeeTeam]);
+  }, [week, canSeeTeam, attempt]);
+
+  const unsaved = loadedWeek === week && !isSame(mine, stored);
+  useUnsavedWarning(unsaved);
+  useEffect(() => {
+    if (loadedWeek !== week) return;
+    if (unsaved) keepDraft(draftOf(week), mine);
+    else dropDraft(draftOf(week));
+  }, [loadedWeek, week, unsaved, mine]);
 
   useEffect(() => {
     let active = true;
@@ -121,6 +147,8 @@ const WeeklyCheckinPage: React.FC = () => {
     setSaving(true);
     try {
       const saved = await checkinService.saveMine({ week, ...mine });
+      setStored(mine);
+      setRestored(false);
       setSavedAt(saved.updatedAt ?? new Date().toISOString());
       setTeam((current) => [...current.filter((item) => item.userId !== saved.userId), saved]);
     } catch (error) {
@@ -168,7 +196,30 @@ const WeeklyCheckinPage: React.FC = () => {
         </div>
       </div>
 
-      <Card title={t('weekly.mineTitle')} subtitle={savedAt ? t('weekly.savedAt', { when: savedAt.slice(0, 16).replace('T', ' ') }) : t('weekly.notYet')}>
+      <Card title={t('weekly.mineTitle')} subtitle={savedAt ? t('weekly.savedAt', { when: stampDayTime(savedAt) }) : t('weekly.notYet')}>
+        {loadFailed && (
+          <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+            {t('weekly.loadFailed')}
+            <button type="button" className="font-medium underline" onClick={() => setAttempt((current) => current + 1)}>
+              {t('common.tryAgain')}
+            </button>
+          </div>
+        )}
+        {restored && unsaved && (
+          <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100">
+            {t('weekly.restored')}
+            <button
+              type="button"
+              className="font-medium underline"
+              onClick={() => {
+                setMine(stored);
+                setRestored(false);
+              }}
+            >
+              {t('weekly.discard')}
+            </button>
+          </div>
+        )}
         <form onSubmit={save} className="space-y-4" data-testid="checkin-form">
           {fields.map((field) => (
             <div key={field.key}>

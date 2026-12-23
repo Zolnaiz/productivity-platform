@@ -234,8 +234,9 @@ const TasksPage: React.FC = () => {
     return filter;
   };
 
-  const create = async (fields: typeof emptyDraft) => {
-    if (!fields.title.trim()) return;
+  /** Adds the task, on screen at once. False when it was not taken: what was typed is then given back. */
+  const create = async (fields: typeof emptyDraft): Promise<boolean> => {
+    if (!fields.title.trim()) return true;
     setError(null);
 
     const localId = `local-${Date.now()}`;
@@ -261,14 +262,17 @@ const TasksPage: React.FC = () => {
       setTasks((current) => current.map((item) => (item.id === localId ? { ...item, ...saved } : item)));
       // Work for another department was asked for rather than given (M1).
       if ((saved as { assignmentRequest?: unknown })?.assignmentRequest) setNotice(t('tasks.requestSent'));
+      return true;
     } catch (createError) {
       setTasks((current) => current.filter((item) => item.id !== localId));
       if (errorCodeOf(createError) === 'ASSIGNMENT_OVER_LIMIT') {
+        // Kept for the offer beside the message: to ask an administrator.
         setError(apiErrorMessage(createError, t));
         setOverLimit(fields);
-      } else {
-        setError(t('tasks.saveFailed'));
+        return true;
       }
+      setError(`${t('tasks.saveFailed')} ${apiErrorMessage(createError, t)}`);
+      return false;
     }
   };
 
@@ -290,7 +294,7 @@ const TasksPage: React.FC = () => {
     }
   };
 
-  const handleCreate = (event: React.FormEvent) => {
+  const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
     // A warned assignment takes a second click: the warning is advice, the manager decides.
     if (draft.assigneeId && loadWarnings.length && !loadAcknowledged) {
@@ -301,14 +305,17 @@ const TasksPage: React.FC = () => {
     const fields = draft;
     setDraft({ ...emptyDraft, projectId: projectFilter });
     setCreateOpen(false);
-    void create(fields);
+    if (await create(fields)) return;
+    setDraft((current) => (current.title.trim() ? current : fields));
+    setCreateOpen(true);
   };
 
-  const handleQuickAdd = (event: React.FormEvent) => {
+  const handleQuickAdd = async (event: React.FormEvent) => {
     event.preventDefault();
     const title = quickTitle;
     setQuickTitle('');
-    void create({ ...emptyDraft, title, projectId: projectFilter, assigneeId: assigneeForNewWork() });
+    const added = await create({ ...emptyDraft, title, projectId: projectFilter, assigneeId: assigneeForNewWork() });
+    if (!added) setQuickTitle((current) => current || title);
   };
 
   const updateTask = async (task: WorkTask, changes: Partial<WorkTask>, failureKey: string) => {
@@ -429,7 +436,15 @@ const TasksPage: React.FC = () => {
             ))}
           </div>
           {canAssign && (
-            <Button icon={Plus} type="button" onClick={() => setCreateOpen(true)}>
+            <Button
+              icon={Plus}
+              type="button"
+              onClick={() => {
+                // An error left from something else is not this form's.
+                setError(null);
+                setCreateOpen(true);
+              }}
+            >
               {t('tasks.newTask')}
             </Button>
           )}
@@ -455,7 +470,7 @@ const TasksPage: React.FC = () => {
         </div>
       )}
 
-      {error && (
+      {error && !createOpen && (
         <div
           role="alert"
           className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300"
@@ -486,6 +501,11 @@ const TasksPage: React.FC = () => {
       )}
 
       <Modal isOpen={createOpen} onClose={() => setCreateOpen(false)} title={t('tasks.newTask')}>
+        {error && (
+          <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+            {error}
+          </p>
+        )}
         <NewTaskForm
           draft={draft}
           members={members}
