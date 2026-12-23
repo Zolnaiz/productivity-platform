@@ -9,7 +9,7 @@
 Тоо бүр дипломын бичвэртэй ижил (FACTS; тест 2026.12.13-ны бүтэн ажиллагаа, 3-р бүлэг). Бичвэр өөрчлөгдвөл
 FACTS-ийг хамт засна. Туршилтын ажиллагаа, SUS оноо хэмжигдээгүйг нуулгүй бичнэ.
 
-Гаралт: output/Urdchilsan_hamgaalalt_iltgel.pptx
+Гаралт: output/Urdchilsan_hamgaalalt_iltgel_old.pptx (өмнөх хувилбар)
 """
 import copy
 import os
@@ -22,7 +22,8 @@ from pptx.util import Cm, Pt
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # docs/diploma
 TEMPLATE = os.path.join(HERE, 'templates', 'MUST_diplom_iltgel_zagvar.pptx')
 FIG = os.path.join(HERE, 'latex', 'Figures')
-OUT = os.path.join(HERE, 'output', 'Urdchilsan_hamgaalalt_iltgel.pptx')
+# Өмнөх (18 слайд) хувилбар; одоогийн илтгэлийг build_slides_16.py үүсгэнэ.
+OUT = os.path.join(HERE, 'output', 'Urdchilsan_hamgaalalt_iltgel_old.pptx')
 
 AUTHOR = 'Б.Билгүүн'
 FACTS = {
