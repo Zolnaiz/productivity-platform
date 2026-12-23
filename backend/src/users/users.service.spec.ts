@@ -52,6 +52,22 @@ describe('UsersService', () => {
     jest.restoreAllMocks();
   });
 
+  it('spends a bcrypt comparison on an unknown email so timing hides who is registered', async () => {
+    repository.findOne.mockResolvedValue(null);
+    const compare = jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
+
+    await expect(service.validateUser('nobody@example.com', 'Password123')).resolves.toBeNull();
+    expect(compare).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts the right password and refuses a wrong one', async () => {
+    repository.findOne.mockResolvedValue({ ...user });
+    jest.spyOn(bcrypt, 'compare').mockResolvedValueOnce(true as never).mockResolvedValueOnce(false as never);
+
+    await expect(service.validateUser(user.email, 'right')).resolves.toMatchObject({ id: user.id });
+    await expect(service.validateUser(user.email, 'wrong')).resolves.toBeNull();
+  });
+
   it('changes a password after validating the current password', async () => {
     repository.findOne.mockResolvedValue({ ...user });
     repository.save.mockImplementation(async (value) => value);

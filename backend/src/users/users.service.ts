@@ -25,6 +25,10 @@ import { canAssignRole, permissionsFor } from '../shared/roles';
 import { createInvitationToken, hashInvitationToken, normalizeEmail } from '../auth/invitation-token';
 import { PASSWORD_RESET_TTL_MS } from '../auth/password-reset-mail';
 
+/** Same cost as real password hashes (10 rounds), made once on first use. */
+let decoyHash: Promise<string> | undefined;
+const timingDecoyHash = () => (decoyHash ??= bcrypt.hash('timing-decoy', 10));
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -446,20 +450,15 @@ export class UsersService {
     return { token, expiresAt, link: base ? `${base}/reset-password/${token}` : null };
   }
 
+  /**
+   * The account for these credentials, or null. An unknown email still pays for one
+   * bcrypt comparison (against a throwaway hash of the same cost), so the response
+   * time does not tell an attacker which emails are registered.
+   */
   async validateUser(email: string, password: string): Promise<User | null> {
     const user = await this.findByEmail(email);
-    
-    if (!user) {
-      return null;
-    }
-
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-    
-    if (!isPasswordValid) {
-      return null;
-    }
-
-    return user;
+    const isPasswordValid = await bcrypt.compare(password, user?.password ?? (await timingDecoyHash()));
+    return user && isPasswordValid ? user : null;
   }
 
   /**

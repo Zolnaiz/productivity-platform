@@ -291,7 +291,7 @@ export class InvitationsService {
     invitation.acceptedUserId = user.id;
     await this.invitations.save(invitation);
 
-    this.logger.log(`Invitation accepted by ${invitation.email}`);
+    this.logger.log(`Invitation ${invitation.id} accepted`);
 
     return user;
   }

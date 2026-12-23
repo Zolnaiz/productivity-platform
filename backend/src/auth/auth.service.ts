@@ -67,15 +67,13 @@ export class AuthService {
   }
 
   async login(loginDto: LoginDto) {
-    this.logger.log(`Login attempt: ${loginDto.email}`);
+    // Log the account id only: emails are personal data and stay out of the logs.
     const user = await this.validateUser(loginDto.email, loginDto.password);
-    this.logger.log(`Login successful for user: ${user.email}`);
+    this.logger.log(`Login successful for user: ${user.id}`);
     return this.buildAuthResponse(user);
   }
 
   async register(registerDto: RegisterDto) {
-    this.logger.log(`Registration attempt: ${registerDto.email}`);
-
     const existingUser = await this.usersService.findByEmail(registerDto.email);
     if (existingUser) {
       throw apiError(ErrorCode.AuthEmailTaken);
