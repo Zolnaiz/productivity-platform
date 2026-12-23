@@ -25,7 +25,7 @@ node -e "console.log(require('crypto').randomBytes(36).toString('base64url'))"
 | `MAIL_FROM`, `SMTP_HOST` | when `smtp` | If either is missing, the API refuses to start with `MAIL_TRANSPORT=smtp`. |
 | `SMTP_PORT`, `SMTP_SECURE` | no | Port 587 upgrades the connection to TLS. Port 465 uses TLS from the start. `SMTP_SECURE` overrides the choice. |
 | `SMTP_USER`, `SMTP_PASSWORD` | no | Leave both empty for an unauthenticated relay on your own network. |
-| `RATE_LIMIT_TTL_MS`, `RATE_LIMIT_LIMIT` | no | The global request limit per client. `forgot-password` (5 per minute) and `reset-password` (10 per minute) have their own, tighter limits. |
+| `RATE_LIMIT_TTL_MS`, `RATE_LIMIT_LIMIT` | no | How often one person may call one endpoint; a request without a valid token is counted by its address. Signing in is limited to 10 tries a minute per account and address. `forgot-password` (5 per minute) and `reset-password` (10 per minute) have their own, tighter limits. |
 
 Check that Compose can read the file:
 

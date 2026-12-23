@@ -2395,6 +2395,7 @@ const en = {
     REPORT_MONTH_NOT_ENDED: 'A month can be closed only after it has ended.',
     AI_NOT_CONFIGURED: 'AI drafting is not set up on this server. Write the summary yourself, or ask the administrator to add the AI key.',
     AI_FAILED: 'The AI could not write a draft just now. Try again in a minute, or write the summary yourself.',
+    TOO_MANY_REQUESTS: 'Too many requests. Wait a minute and try again.',
     REGISTER_CHANGED: 'Somebody else saved the register meanwhile. Reload it and make the change again.',
     FIX_NOT_DONE: 'Only a finished fix raised by an audit can be signed off.',
     SURVEY_ROUND_CLOSED: 'This questionnaire has closed and takes no more answers.',

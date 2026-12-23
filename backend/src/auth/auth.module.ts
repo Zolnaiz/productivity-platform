@@ -38,6 +38,7 @@ import { InvitationsService } from './invitations.service';
   ],
   controllers: [AuthController, InvitationsController],
   providers: [PermissionsGuard, AuthService, InvitationsService, UsersService, OrganizationsService, JwtStrategy],
-  exports: [AuthService, InvitationsService],
+  // JwtModule too: the request limits, counted per person, read whose token a request carries (app.module.ts).
+  exports: [AuthService, InvitationsService, JwtModule],
 })
 export class AuthModule {}

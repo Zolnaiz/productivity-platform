@@ -25,6 +25,8 @@ const codeForStatus = (status?: number): string => {
       return 'ACCESS_DENIED';
     case 404:
       return 'RESOURCE_NOT_FOUND';
+    case 429:
+      return 'TOO_MANY_REQUESTS';
     case 500:
     case 502:
     case 503:

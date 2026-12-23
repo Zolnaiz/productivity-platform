@@ -54,6 +54,15 @@ export const configureRequestHandling = (app: INestApplication, metrics: Metrics
   */
   app.use((_request: unknown, _response: unknown, next: () => void) => withAuditContext(next));
 
+  /*
+    `request.ip` is the caller, not the web container in front of the API. Only private addresses are taken for
+    proxies of ours - nginx, Docker's gateway - so the address read is the last one a proxy we do not run reported,
+    and one a caller writes into X-Forwarded-For is never reached. Works the same behind the tunnel and behind nginx
+    on a public server. The request limits count by it (shared/guards/client-throttler.guard.ts).
+  */
+  const http = app.getHttpAdapter().getInstance() as { set?: (setting: string, value: unknown) => unknown };
+  http.set?.('trust proxy', ['loopback', 'linklocal', 'uniquelocal']);
+
   // Registered here, the parsers Nest would add with the 100 kB default are skipped.
   const parsers = app as unknown as { useBodyParser?: (type: 'json' | 'urlencoded', options: object) => unknown };
   parsers.useBodyParser?.('json', { limit: REQUEST_BODY_LIMIT });

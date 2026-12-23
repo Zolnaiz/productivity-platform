@@ -18,6 +18,8 @@ const codeForStatus = (status: number): ErrorCode => {
       return ErrorCode.AccessDenied;
     case HttpStatus.NOT_FOUND:
       return ErrorCode.ResourceNotFound;
+    case HttpStatus.TOO_MANY_REQUESTS:
+      return ErrorCode.TooManyRequests;
     default:
       return ErrorCode.InternalError;
   }
