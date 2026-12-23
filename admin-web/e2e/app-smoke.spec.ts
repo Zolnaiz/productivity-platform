@@ -361,3 +361,29 @@ test('on a phone, the menu gets out of the way of the page chosen from it', asyn
   await expect(page).toHaveURL(/\/tasks$/);
   await expect(drawer).toBeHidden();
 });
+
+test('a task has an address of its own, and what is done there is kept', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/tasks');
+  await page.getByTestId('column-in_progress').getByTestId('task-card').first().getByRole('link').click();
+  await expect(page).toHaveURL(/\/tasks\/[\w-]+$/);
+
+  // Beside the board, not over it: the columns can still be read and pressed.
+  const panel = page.getByTestId('task-panel');
+  await expect(panel).toBeVisible();
+  const remark = `Remark ${Date.now()}`;
+  await panel.getByTestId('task-comments').getByRole('textbox').fill(remark);
+  await page.keyboard.press('Enter');
+  await expect(panel.getByTestId('task-comments')).toContainText(remark);
+  const waiting = await page.getByTestId('column-review').getByTestId('task-card').count();
+  await panel.getByTestId('task-details').getByRole('combobox').first().selectOption('review');
+  await expect(page.getByTestId('column-review').getByTestId('task-card')).toHaveCount(waiting + 1);
+
+  await page.reload();
+  await expect(panel.getByTestId('task-comments')).toContainText(remark);
+  await expect(page.getByTestId('column-review').getByTestId('task-card')).toHaveCount(waiting + 1);
+
+  await panel.getByTestId('task-comments').getByRole('textbox').press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(page).toHaveURL(/\/tasks$/);
+});

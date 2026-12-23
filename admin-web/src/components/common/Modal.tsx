@@ -63,8 +63,11 @@ const Modal: React.FC<ModalProps> = ({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    // Move focus into the dialog so the keyboard does not stay behind it.
-    const firstFocusable = dialogRef.current?.querySelector<HTMLElement>(focusableSelector);
+    // Move focus into the dialog so the keyboard does not stay behind it: to the field that asks for it
+    // (data-autofocus), otherwise to the first control.
+    const firstFocusable =
+      dialogRef.current?.querySelector<HTMLElement>('[data-autofocus]') ??
+      dialogRef.current?.querySelector<HTMLElement>(focusableSelector);
     (firstFocusable ?? dialogRef.current)?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {

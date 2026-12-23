@@ -157,7 +157,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
           id: `task-${task.id}`,
           title: raisedTitle(task, t),
           subtitle: `${t(`actions.status.${task.status}`, { defaultValue: task.status })} - ${t(`tasks.priorities.${task.priority}`, { defaultValue: task.priority })}`,
-          path: '/tasks',
+          path: `/tasks/${task.id}`,
           type: t('search.typeTask'),
         })),
       ),

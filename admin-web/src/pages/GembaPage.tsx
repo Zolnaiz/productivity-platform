@@ -277,7 +277,7 @@ const GembaPage: React.FC = () => {
                         <span className="text-gray-800 dark:text-gray-200">→ {followUp.title}</span>
                         <span className="text-gray-600 dark:text-gray-400">({nameOf(followUp.assigneeId)})</span>
                         {followUp.taskId && (
-                          <Link to="/tasks" className="text-blue-700 hover:underline dark:text-blue-300">
+                          <Link to={`/tasks/${followUp.taskId}`} className="text-blue-700 hover:underline dark:text-blue-300">
                             {t('gemba.task')}
                           </Link>
                         )}

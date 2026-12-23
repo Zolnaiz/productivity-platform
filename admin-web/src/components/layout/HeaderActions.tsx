@@ -13,18 +13,12 @@ import { Bell, ChevronDown, HelpCircle, LogOut, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { notificationService } from '../../services/notification.service';
+import { initialsOf } from '../common/initials';
 import LanguageToggle from './LanguageToggle';
 import ThemeToggle from './ThemeToggle';
 
 const squareButton =
   'relative inline-flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800';
-
-/** Two letters for the avatar: the first of the first two names, else of the email. */
-export const initialsOf = (name?: string, email?: string) => {
-  const words = (name || '').trim().split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();
-  return (words[0] || email || '?').slice(0, 2).toUpperCase();
-};
 
 const HeaderActions: React.FC = () => {
   const { t } = useTranslation();

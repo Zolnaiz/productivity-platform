@@ -109,7 +109,11 @@ export const raiseDemoFollowUp = (run: Partial<AuditRun> | undefined) => {
 
   return createDemo<WorkTask>('tasks', {
     title: `5S follow-up: ${place}`,
+    titleKey: 'raised.auditFollowUp',
+    titleParams: { place },
     description: `The audit scored ${score}%. The standard for this area is ${DEMO_PASSING_SCORE}%.`,
+    descriptionKey: 'raised.auditFollowUpBody',
+    descriptionParams: { date: daysFromToday(0), score, standard: DEMO_PASSING_SCORE },
     assigneeId: zone?.ownerId,
     sourceType: 'audit_run',
     sourceId: run.id,

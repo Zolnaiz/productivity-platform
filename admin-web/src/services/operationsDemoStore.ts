@@ -26,7 +26,6 @@ export const withDemoScope = <T extends Record<string, any>>(key: DemoKey, item:
   }
 
   if (key === 'tasks') {
-    if (!scoped.assigneeId) scoped.assigneeId = 'u1';
     if (!scoped.reporterId) scoped.reporterId = 'u1';
   }
 

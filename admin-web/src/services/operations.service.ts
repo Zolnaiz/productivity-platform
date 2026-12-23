@@ -284,7 +284,7 @@ export const operationsService = {
           titleParams: task.titleParams,
           description: task.status,
           descriptionKey: `actions.status.${task.status}`,
-          path: '/tasks',
+          path: `/tasks/${task.id}`,
         })),
       // On the day it was walked. Every audit used to land on today, so the
       // calendar showed the whole history of audits as happening now.

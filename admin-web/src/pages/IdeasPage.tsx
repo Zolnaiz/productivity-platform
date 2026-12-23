@@ -279,7 +279,7 @@ const IdeasPage: React.FC = () => {
                     {photosOpen === idea.id ? t('ideas.hidePhotos') : t('ideas.showPhotos')}
                   </button>
                   {idea.taskId && (
-                    <Link to="/tasks" className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-300">
+                    <Link to={`/tasks/${idea.taskId}`} className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-300">
                       {t('ideas.openTask')}
                     </Link>
                   )}

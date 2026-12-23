@@ -124,28 +124,38 @@ test('a task added on the board is there after a reload, and gone once deleted',
   await page.goto('/tasks');
 
   const title = `Live check task ${Date.now()}`;
-  await page.getByRole('button', { name: 'New task' }).first().click();
+  await page.getByRole('button', { name: 'Add task' }).click();
   await page.getByRole('dialog').getByLabel('Task title').fill(title);
   const created = page.waitForResponse(
     (response) => new URL(response.url()).pathname.endsWith('/tasks') && response.request().method() === 'POST',
   );
   await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click();
-  expect((await created).status()).toBe(201);
+  const saved = await created;
+  expect(saved.status()).toBe(201);
+  const { data: task } = await saved.json();
 
+  // By its own address: on a full board an undated task is not among the first cards of its column.
+  await page.goto(`/tasks/${task.id}`);
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+
+  // What is written under it is on the server too.
+  const remark = `Remark on ${title}`;
+  await page.getByRole('textbox', { name: 'Comment' }).fill(remark);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByTestId('task-comments')).toContainText(remark);
   await page.reload();
-  await expect(page.getByText(title)).toBeVisible();
+  await expect(page.getByTestId('task-comments')).toContainText(remark);
 
   // And taken back, as a manager takes back a task raised by mistake.
   const deleted = page.waitForResponse(
     (response) => new URL(response.url()).pathname.includes('/tasks/') && response.request().method() === 'DELETE',
   );
-  await page.getByRole('button', { name: title, exact: true }).click();
   await page.getByRole('button', { name: `Delete ${title}` }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   expect((await deleted).status()).toBe(200);
 
-  await page.reload();
-  await expect(page.getByText(title)).toHaveCount(0);
+  await page.goto(`/tasks/${task.id}`);
+  await expect(page.getByText('This task was deleted, or it is not yours to see.')).toBeVisible();
 });
 
 /** Headers for this test's own API calls, as the account it signed in with. */
@@ -469,6 +479,7 @@ test('a gemba walk recorded is there after a reload, with its follow-up on the t
   await page.reload();
   await expect(page.getByTestId('gemba-walks')).toContainText(followUp);
 
-  await page.goto('/tasks');
-  await expect(page.getByText(followUp)).toBeVisible();
+  // The follow-up is a task, one press away.
+  await page.getByTestId('gemba-walks').getByRole('listitem').filter({ hasText: followUp }).last().getByRole('link').click();
+  await expect(page.getByRole('heading', { name: followUp })).toBeVisible();
 });

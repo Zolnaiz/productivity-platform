@@ -19,6 +19,10 @@ interface TaskDeliverablesProps {
   canReview: boolean;
   /** tasks:create - may handle any task's files */
   canManage: boolean;
+  /** The review state the page knows; when it changes there (the task was handed in), the section reads again. */
+  reviewStatus?: string | null;
+  /** Whether "Send for review" is offered here; not while the page has the same button for the whole task. */
+  canSubmit?: boolean;
   /** After every step, with the new review state; approval also finishes the task. */
   onStatusChange?: (status: ReviewStatus) => void;
 }
@@ -36,7 +40,9 @@ const statusStyle: Record<ReviewStatus, string> = {
 const sizeLabel = (bytes: number) =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
-const TaskDeliverables = ({ taskId, assigneeId, currentUserId, canReview, canManage, onStatusChange }: TaskDeliverablesProps) => {
+const TaskDeliverables = ({
+  taskId, assigneeId, currentUserId, canReview, canManage, reviewStatus, canSubmit = true, onStatusChange,
+}: TaskDeliverablesProps) => {
   const { t } = useTranslation();
   const [state, setState] = useState<Deliverables | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +60,7 @@ const TaskDeliverables = ({ taskId, assigneeId, currentUserId, canReview, canMan
     return () => {
       cancelled = true;
     };
-  }, [taskId, t]);
+  }, [taskId, reviewStatus, t]);
 
   const step = async (action: () => Promise<Deliverables>, after?: () => void) => {
     setBusy(true);
@@ -88,7 +94,7 @@ const TaskDeliverables = ({ taskId, assigneeId, currentUserId, canReview, canMan
   return (
     <section className="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700" data-testid="task-deliverables">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('deliverables.title')}</h3>
+        <h3 className="text-[15px] font-semibold text-gray-900 dark:text-white">{t('deliverables.title')}</h3>
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusStyle[status]}`} data-testid="review-status">
           {t(`deliverables.status.${status}`)}
         </span>
@@ -164,7 +170,7 @@ const TaskDeliverables = ({ taskId, assigneeId, currentUserId, canReview, canMan
             <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => fileInput.current?.click()}>
               {state.files.length ? t('deliverables.addVersion') : t('deliverables.add')}
             </Button>
-            {state.files.length > 0 && (
+            {canSubmit && state.files.length > 0 && (
               <Button type="button" size="sm" disabled={busy} onClick={() => void step(() => deliverablesService.submit(taskId))}>
                 {t('deliverables.submit')}
               </Button>

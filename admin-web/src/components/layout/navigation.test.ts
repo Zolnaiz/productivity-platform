@@ -87,7 +87,8 @@ describe('the menu', () => {
     const routes = readFileSync(resolve(__dirname, '../../App.tsx'), 'utf-8');
     for (const section of sections) {
       for (const page of section.pages) {
-        expect(routes, page.path).toContain(`path="${page.path.slice(1)}"`);
+        // "/tasks" is the page of `tasks/:taskId?` too.
+        expect(routes, page.path).toMatch(new RegExp(`path="${page.path.slice(1)}(/:\\w+\\?)?"`));
       }
     }
   });

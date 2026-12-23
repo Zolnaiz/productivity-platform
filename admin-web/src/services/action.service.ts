@@ -67,7 +67,7 @@ export const actionService = {
         meta: task.submittedAt ? `Sent ${dayOfStamp(task.submittedAt)}` : '',
         metaKey: task.submittedAt ? 'actions.sentOn' : undefined,
         metaParams: task.submittedAt ? { date: dayOfStamp(task.submittedAt) } : undefined,
-        path: '/tasks',
+        path: `/tasks/${task.id}`,
         priority: waitingDays(task.submittedAt) >= REVIEW_URGENT_DAYS ? 'high' : 'medium',
       })),
       // One's own documents sent back: the reason is the thing to read.
@@ -82,7 +82,7 @@ export const actionService = {
           messageKey: task.titleKey,
           messageParams: task.titleParams,
           meta: task.reviewNote ?? '',
-          path: '/tasks',
+          path: `/tasks/${task.id}`,
           priority: 'high',
         })),
       ...tasks
@@ -100,7 +100,7 @@ export const actionService = {
             meta: task.dueDate ? `Due ${task.dueDate}` : task.priority,
             metaKey: task.dueDate ? 'actions.due' : `tasks.priorities.${task.priority}`,
             metaParams: task.dueDate ? { date: task.dueDate.slice(0, 10) } : undefined,
-            path: '/tasks',
+            path: `/tasks/${task.id}`,
             priority: overdue || task.priority === 'high' ? 'high' : 'medium',
           };
         }),

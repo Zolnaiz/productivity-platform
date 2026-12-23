@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { notificationService, TaskReceipt } from '../../services/notification.service';
+import { stampDayTime } from '../../utils/localDay';
 
 interface TaskReceiptsProps {
   taskId: string;
@@ -13,7 +14,7 @@ interface TaskReceiptsProps {
 }
 
 const TaskReceipts = ({ taskId, nameOf }: TaskReceiptsProps) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [rows, setRows] = useState<TaskReceipt[]>([]);
 
   useEffect(() => {
@@ -28,16 +29,14 @@ const TaskReceipts = ({ taskId, nameOf }: TaskReceiptsProps) => {
   }, [taskId]);
 
   if (!rows.length) return null;
-  const when = (iso: string) =>
-    new Date(iso).toLocaleString(i18n.language === 'mn' ? 'mn-MN' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
 
   return (
     <ul className="space-y-1 text-xs text-gray-700 dark:text-gray-300" aria-label={t('tasks.receipts.title')} data-testid="task-receipts">
       {rows.map((row, index) => (
         <li key={`${row.userId}-${index}`}>
-          {t('tasks.receipts.told', { name: nameOf(row.userId), when: when(row.toldAt) })}
+          {t('tasks.receipts.told', { name: nameOf(row.userId), when: stampDayTime(row.toldAt) })}
           {' · '}
-          {row.readAt ? t('tasks.receipts.read', { when: when(row.readAt) }) : <strong>{t('tasks.receipts.unread')}</strong>}
+          {row.readAt ? t('tasks.receipts.read', { when: stampDayTime(row.readAt) }) : <strong>{t('tasks.receipts.unread')}</strong>}
         </li>
       ))}
     </ul>

@@ -5,24 +5,30 @@
  * Removing a line asks first.
  */
 import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiErrorMessage } from '../../i18n/apiError';
 import { ChecklistLine, projectPlanService } from '../../services/projectPlan.service';
+import { stampDayTime } from '../../utils/localDay';
 import Button from '../common/Button';
 import ConfirmDialog from '../common/ConfirmDialog';
 
 interface TaskChecklistProps {
   taskId: string;
+  /** What the lines are called; "Checklist" unless the task is a fix ("What to fix"). */
+  title?: string;
   /** Whether the viewer may change it: the step is theirs, or they manage tasks. */
   canEdit: boolean;
   /** Names for "ticked by"; an unknown id is shown as it is. */
   nameOf?: (userId: string) => string | undefined;
   /** After every change, with the new counts, so a card can show "2/5". */
   onCountChange?: (counts: { total: number; done: number }) => void;
+  /** Marks a line as new: found today on top of what was already being put right. */
+  isNew?: (line: ChecklistLine) => boolean;
 }
 
-const TaskChecklist = ({ taskId, canEdit, nameOf, onCountChange }: TaskChecklistProps) => {
-  const { t, i18n } = useTranslation();
+const TaskChecklist = ({ taskId, title, canEdit, nameOf, onCountChange, isNew }: TaskChecklistProps) => {
+  const { t } = useTranslation();
   const [lines, setLines] = useState<ChecklistLine[] | null>(null);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -62,48 +68,50 @@ const TaskChecklist = ({ taskId, canEdit, nameOf, onCountChange }: TaskChecklist
     if (await run(() => projectPlanService.addLine(taskId, draft))) setDraft('');
   };
 
-  const when = (iso: string) =>
-    new Date(iso).toLocaleString(i18n.language === 'mn' ? 'mn-MN' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
   const done = lines?.filter((line) => line.doneAt).length ?? 0;
 
   return (
     <section aria-labelledby={`checklist-${taskId}`} className="space-y-2 border-t border-gray-200 pt-4 dark:border-gray-700">
-      <h3 id={`checklist-${taskId}`} className="text-sm font-semibold text-gray-900 dark:text-white">
-        {t('plan.checklist.title')}
+      <h3 id={`checklist-${taskId}`} className="flex justify-between text-[15px] font-semibold text-gray-900 dark:text-white">
+        {title ?? t('plan.checklist.title')}
         {lines && lines.length > 0 && (
-          <span className="ml-2 font-normal tabular-nums text-gray-500">
-            {done}/{lines.length}
+          <span className="font-medium tabular-nums text-gray-600 dark:text-gray-400">
+            {done} / {lines.length}
           </span>
         )}
       </h3>
-      {lines && lines.length === 0 && <p className="text-sm text-gray-500 dark:text-gray-400">{t('plan.checklist.empty')}</p>}
-      <ul className="space-y-1">
+      {lines && lines.length === 0 && <p className="text-sm text-gray-600 dark:text-gray-400">{t('plan.checklist.empty')}</p>}
+      <ul>
         {lines?.map((line) => (
-          <li key={line.id} className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="mt-1"
-              checked={!!line.doneAt}
-              disabled={!canEdit || busy}
-              aria-label={line.text}
-              onChange={(event) => run(() => projectPlanService.updateLine(taskId, line.id, { done: event.target.checked }))}
-            />
-            <span className="flex-1">
-              <span className={line.doneAt ? 'text-gray-500 line-through' : 'text-gray-900 dark:text-white'}>{line.text}</span>
-              {line.doneAt && (
-                <span className="block text-xs text-gray-500 dark:text-gray-400">
-                  {t('plan.checklist.doneBy', { name: (line.doneBy && nameOf?.(line.doneBy)) || line.doneBy, when: when(line.doneAt) })}
-                </span>
-              )}
-            </span>
+          <li key={line.id} className="flex items-center gap-1">
+            <label className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 py-1 text-[15px]">
+              <input
+                type="checkbox"
+                className="h-5 w-5 shrink-0 accent-blue-600"
+                checked={!!line.doneAt}
+                disabled={!canEdit || busy}
+                aria-label={line.text}
+                onChange={(event) => run(() => projectPlanService.updateLine(taskId, line.id, { done: event.target.checked }))}
+              />
+              <span className="min-w-0 flex-1 break-words">
+                <span className={line.doneAt ? 'text-gray-600 line-through dark:text-gray-400' : 'text-gray-900 dark:text-white'}>{line.text}</span>
+                {line.doneAt && (
+                  <span className="block text-[13px] text-gray-600 dark:text-gray-400">
+                    {t('plan.checklist.doneBy', { name: (line.doneBy && nameOf?.(line.doneBy)) || line.doneBy, when: stampDayTime(line.doneAt) })}
+                  </span>
+                )}
+              </span>
+              {isNew?.(line) && <span className="text-[13px] text-gray-600 dark:text-gray-400">{t('plan.checklist.new')}</span>}
+            </label>
             {canEdit && (
               <button
                 type="button"
-                className="text-xs text-gray-500 hover:text-red-700 hover:underline"
+                className="inline-flex h-11 w-9 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-red-700 dark:text-gray-400 dark:hover:bg-gray-700"
                 aria-label={t('plan.checklist.removeFor', { text: line.text })}
+                title={t('plan.checklist.remove')}
                 onClick={() => setPendingRemove(line)}
               >
-                {t('plan.checklist.remove')}
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
           </li>
@@ -112,14 +120,14 @@ const TaskChecklist = ({ taskId, canEdit, nameOf, onCountChange }: TaskChecklist
       {canEdit && (
         <form onSubmit={add} className="flex gap-2">
           <input
-            className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-sm dark:border-gray-600 dark:bg-gray-800"
+            className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-[15px] placeholder:text-gray-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/30 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-400"
             value={draft}
             maxLength={300}
             placeholder={t('plan.checklist.placeholder')}
             aria-label={t('plan.checklist.placeholder')}
             onChange={(event) => setDraft(event.target.value)}
           />
-          <Button type="submit" size="sm" disabled={busy || !draft.trim()}>
+          <Button type="submit" size="touch" variant="outline" disabled={busy || !draft.trim()}>
             {t('plan.checklist.add')}
           </Button>
         </form>

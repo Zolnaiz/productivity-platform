@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '../../contexts/ThemeContext';
-import HeaderActions, { initialsOf } from './HeaderActions';
+import HeaderActions from './HeaderActions';
 
 const authState = vi.hoisted(() => ({
   user: { name: 'Номин Сүхбат', email: 'nomin@example.com', roles: ['user'] },
@@ -65,11 +65,5 @@ describe('HeaderActions', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Logout' }));
 
     expect(authState.logout).toHaveBeenCalledTimes(1);
-  });
-
-  it('makes the avatar from the first two names, or the email when there is no name', () => {
-    expect(initialsOf('Номин Сүхбат')).toBe('НС');
-    expect(initialsOf('Батбаяр')).toBe('БА');
-    expect(initialsOf(undefined, 'it@example.com')).toBe('IT');
   });
 });
