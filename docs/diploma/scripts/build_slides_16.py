@@ -33,7 +33,7 @@ OUT = os.path.join(HERE, 'output', 'Urdchilsan_hamgaalalt_iltgel.pptx')
 
 AUTHOR = 'Б.Билгүүн'
 FACTS = {
-    'tests': {'unit': 1511 + 1629 + 222, 'uc': 151, 'e2e': 46},  # backend + вэб + утас; use-case; Playwright
+    'tests': {'unit': 1513 + 1631 + 223, 'uc': 151, 'e2e': 46},  # backend + вэб + утас; use-case; Playwright
     'fr': 22, 'nfr': 10, 'uc': 22, 'tables': 57, 'migrations': 73, 'bugs': 15, 'p95_ms': 197,
     'coverage': 78,  # backend use-case suite, statement (2026.12.10); вэб, утасны coverage хэмжээгүй
 }
@@ -272,7 +272,7 @@ order.append(s)
 # ── 1. Үндэслэл, зорилго, боломжууд (загварын «Зорилго ба зорилтууд» слайд) ─────────────────────────────
 s = S[3]
 heading(s, INTRO, 'Үндэслэл, зорилго, боломжууд')
-shape(s, 4).height = Cm(4.0)
+shape(s, 4).height = Cm(4.35)
 set_text(s, 5, 'Үндэслэл')
 set_text(s, 6, '5S, lean нэвтрүүлсэн байгууллагад аудит цаасаар хийгдэж, илэрсэн дутагдал хариуцагчгүй үлддэг; '
                'ажил ам, чатаар өгөгдөж, сарын тайланг гараар нэгтгэдэг. Судалсан таван системийн аль нь ч эдгээрийг '
@@ -280,14 +280,16 @@ set_text(s, 6, '5S, lean нэвтрүүлсэн байгууллагад ауд�
 # «Зорилго» картыг зүүн, «Боломжууд» жагсаалтыг баруун тийш: уншигдах дараалал үндэслэл → зорилго → боломж.
 for sid, left in ((9, 2.28), (10, 2.99), (11, 2.99)):
     shape(s, sid).left = Cm(left)
-shape(s, 9).top, shape(s, 9).height = Cm(9.7), Cm(6.5)
-shape(s, 10).top, shape(s, 11).top = Cm(10.27), Cm(11.4)
+shape(s, 9).top, shape(s, 9).height = Cm(9.95), Cm(6.7)
+shape(s, 10).top, shape(s, 11).top = Cm(10.4), Cm(11.5)
+for sid in (9, 10, 11):  # зорилгын бичвэр картандаа багтана
+    shape(s, sid).width += Cm(1.7)
 set_text(s, 10, 'Зорилго')
 set_text(s, 11, '5S, ажлын удирдлага, тайланг нэгтгэж, менежерт ажлыг оноож хянах, ажилтанд гар утаснаас хөтлөх, '
                 'тайланг автоматаар гаргах вэб ба гар утасны платформ бүтээх.', height=Cm(4.6))
 for sid in (7, 8):
-    shape(s, sid).left, shape(s, sid).width = Cm(12.6), Cm(19.0)
-shape(s, 7).top, shape(s, 8).top = Cm(9.7), Cm(10.9)
+    shape(s, sid).left, shape(s, sid).width = Cm(14.3), Cm(17.3)
+shape(s, 7).top, shape(s, 8).top = Cm(9.95), Cm(11.05)
 set_text(s, 7, 'Боломжууд')
 set_text(s, 8,
          'QR-аар 5S аудит, улаан шошго — сүлжээгүй үед ч',
@@ -326,7 +328,7 @@ order.append(s)
 s = S[7]
 heading(s, ANALYSIS, 'Use case диаграм')
 picture_in(s, shape(s, 4), 'usecase_slide.png')
-set_text(s, 7, 'Ажилтан, Менежер, Админ, Үзэгч, Систем (цагийн хуваарь)', height=Cm(1.9))
+set_text(s, 7, 'Ажилтан, Менежер, Админ, цагийн хуваарь', height=Cm(1.9))
 set_text(s, 10, 'UC-08 5S аудит хийх', 'UC-09 Ажил оноож хянах', 'UC-12 Gemba явалт', 'UC-16 Сарын тайлан',
          f'… нийт {FACTS["uc"]} use case', height=Cm(4.6))
 notes(s, f'{FACTS["uc"]} use case; дээд дүр доод дүрийн бүх use case-ийг өвлөнө. Use case бүр бодит PostgreSQL '
@@ -360,7 +362,7 @@ for box_id, caption_id, image, caption in (
         (8, 9, 'mob_result.png', 'Дүн: дутуу зүйл, хэн, хэзээ засах')):
     picture_in(s, shape(s, box_id), image)
     set_text(s, caption_id, caption)
-set_text(s, 10, ['Демо:', ' вэб (менежер) ба Android апп (ажилтан) — амьдаар, нөөц бичлэгтэй. ' + DEMO + '.'])
+set_text(s, 10, ['Демо:', ' вэб ба Android апп амьдаар, нөөц бичлэгтэй. ' + DEMO + '.'])
 notes(s, 'Ажилтан утаснаас өнөөдрийн ажлаа харж, QR-аар аудит хийж, ажлаа дуусгана. Дутуу зүйл талбайн '
          'нээлттэй засварт нэмэгдэнэ, байхгүй бол шинэ ажил болно. Сүлжээгүй үед бичилт утсанд '
          'хадгалагдаж, сүлжээ ормогц нэг л удаа илгээгдэнэ. Зургууд демо өгөгдөлтэй.')
@@ -369,10 +371,10 @@ order.append(s)
 # ── 7. ERD ─────────────────────────────────────────────────────────────────────────────────────────────
 s = S[9]
 diagram_cards(s, DESIGN, 'Өгөгдлийн сангийн ERD', 'er.png',
-              ('Схем', [f'PostgreSQL 16: {FACTS["tables"]} хүснэгт, {FACTS["migrations"]} migration']),
+              ('Схем', ['PostgreSQL', f'{FACTS["tables"]} хүснэгт, {FACTS["migrations"]} migration']),
               ('Гол хүснэгт', ['organizations, users', 'work_tasks', 'audit_runs, audit_templates',
                                'five_s_layouts (бүс JSONB)', 'monthly_report_closes'], 14),
-              '', card1_h=Cm(3.0))
+              '', card1_h=Cm(3.6))
 notes(s, 'Бүх хүснэгт organizationId-аар байгууллагад харьяалагдаж, хүсэлт бүр хэрэглэгчийн байгууллагаар '
          'шүүгдэнэ. Ажил sourceType, sourceId-аар аудит, Gemba, санаанаас үүссэнээ хадгална.')
 order.append(s)
