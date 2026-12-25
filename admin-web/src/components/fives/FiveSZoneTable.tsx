@@ -377,6 +377,10 @@ const FiveSZoneTable: React.FC<FiveSZoneTableProps> = ({ onUnsaved }) => {
                             accept="image/*,application/pdf"
                             className="sr-only"
                             aria-label={t('fiveSTable.photoOf', { code: zone.code })}
+                            onClick={(event) => {
+                              // The browser says nothing when the same file is chosen again, and a corrected file has the same name.
+                              event.currentTarget.value = '';
+                            }}
                             onChange={(event) => attach(zone, event.target.files?.[0])}
                           />
                         </label>

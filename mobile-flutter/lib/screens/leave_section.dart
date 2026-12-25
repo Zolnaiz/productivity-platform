@@ -27,6 +27,7 @@ class LeaveSection extends StatefulWidget {
 
 class _LeaveSectionState extends State<LeaveSection> {
   List<Map<String, dynamic>>? _entries;
+  Object? _loadError;
   late DateTime _from;
   late DateTime _to;
   String _kind = 'vacation';
@@ -57,9 +58,15 @@ class _LeaveSectionState extends State<LeaveSection> {
   Future<void> _load() async {
     try {
       final entries = await widget.api.getLeave(from: dayOf(_today));
-      if (mounted) setState(() => _entries = entries);
-    } catch (_) {
-      if (mounted) setState(() => _entries = const []);
+      if (mounted) {
+        setState(() {
+          _entries = entries;
+          _loadError = null;
+        });
+      }
+    } catch (error) {
+      // Said, not shown as "no leave": somebody would record the same days again.
+      if (mounted) setState(() => _loadError = error);
     }
   }
 
@@ -138,7 +145,10 @@ class _LeaveSectionState extends State<LeaveSection> {
       Text(strings.text('leave.title'), style: theme.textTheme.titleMedium),
       Text(strings.text('leave.hint'), style: theme.textTheme.bodySmall),
       const SizedBox(height: 8),
-      if (_entries == null) const LinearProgressIndicator(),
+      if (_loadError != null)
+        Text(strings.error(_loadError!),
+            key: const Key('leave-load-error'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+      if (_entries == null && _loadError == null) const LinearProgressIndicator(),
       if (_entries != null && _entries!.isEmpty) Text(strings.text('leave.none')),
       for (final entry in _entries ?? <Map<String, dynamic>>[])
         ListTile(

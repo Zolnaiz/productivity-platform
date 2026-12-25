@@ -90,4 +90,11 @@ describe('MyCalendar', () => {
     expect(weeks.at(-1)?.at(-1)).toBe('2027-01-03');
     expect(weeks.every((week) => week.length === 7)).toBe(true);
   });
+
+  it('says so when it cannot be read, rather than that nothing is planned', async () => {
+    api.get.mockRejectedValue(new Error('offline'));
+    render(<MemoryRouter><MyCalendar /></MemoryRouter>);
+    expect((await screen.findByRole('alert')).textContent).toBeTruthy();
+    expect(screen.getByTestId('my-calendar').children).toHaveLength(1);
+  });
 });

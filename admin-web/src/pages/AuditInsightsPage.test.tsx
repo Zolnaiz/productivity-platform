@@ -86,4 +86,11 @@ describe('audit results', () => {
 
     expect(screen.getByTestId('this-month').textContent).toBe('67%');
   });
+
+  it('says when the walks could not be read, rather than that nothing failed', async () => {
+    mocks.getAuditRuns.mockRejectedValue(new Error('offline'));
+    render(<AuditInsightsPage />);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByText('Nothing has fallen short in the last three months.')).toBeNull();
+  });
 });

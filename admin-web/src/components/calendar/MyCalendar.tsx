@@ -12,6 +12,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Plus } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { apiErrorMessage } from '../../i18n/apiError';
 import { get, isDemoMode } from '../../services/api';
 import { peopleService } from '../../services/people.service';
 import { TeamUser, memberName } from '../../types/people.types';
@@ -78,18 +79,30 @@ const MyCalendar = () => {
   const canAdd = hasPermission('tasks:create');
   const [span, setSpan] = useState<7 | 31>(7);
   const [items, setItems] = useState<CalendarItem[] | null>(null);
+  // Said in place of the list: "nothing planned" would be believed.
+  const [error, setError] = useState<string | null>(null);
   const today = localDay();
 
   useEffect(() => {
+    // The week's answer must not land over the month asked for after it.
+    let active = true;
     if (isDemoMode()) {
       setItems([]);
-      return;
+      return undefined;
     }
+    setError(null);
     // Late, unfinished work from the past fortnight stays in view until it is done.
     get<{ items: CalendarItem[] }>(`/calendar/mine?from=${addDays(today, -14)}&to=${addDays(today, span)}`)
-      .then((answer) => setItems(answer.items.filter((item) => item.date >= today || item.late)))
-      .catch(() => setItems([]));
-  }, [span, today]);
+      .then((answer) => active && setItems(answer.items.filter((item) => item.date >= today || item.late)))
+      .catch((loadError) => {
+        if (!active) return;
+        setItems([]);
+        setError(apiErrorMessage(loadError, t));
+      });
+    return () => {
+      active = false;
+    };
+  }, [span, today, t]);
 
   // Names for work given to others; the team list is read only when there is such work to name.
   const [members, setMembers] = useState<TeamUser[]>([]);
@@ -195,7 +208,8 @@ const MyCalendar = () => {
             </ul>
           </div>
         ))}
-        {items && !items.length && <p className="text-sm text-gray-600 dark:text-gray-400">{t('calendar.nothingMine')}</p>}
+        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+        {items && !items.length && !error && <p className="text-sm text-gray-600 dark:text-gray-400">{t('calendar.nothingMine')}</p>}
       </div>
     </Card>
   );

@@ -12,6 +12,7 @@ import { fiveSLayoutService } from '../services/fiveSLayout.service';
 import { operationsService } from '../services/operations.service';
 import FixVerificationCard from '../components/fives/FixVerificationCard';
 import { useAuth } from '../contexts/AuthContext';
+import { apiErrorMessage } from '../i18n/apiError';
 import { peopleService } from '../services/people.service';
 import { memberName, TeamUser } from '../types/people.types';
 import { FiveSZone } from '../types/fiveS.types';
@@ -32,6 +33,8 @@ const AuditInsightsPage: React.FC = () => {
   const [zones, setZones] = useState<FiveSZone[]>([]);
   const [zoneId, setZoneId] = useState('');
   const [loaded, setLoaded] = useState(false);
+  // Without the walks or their questions the page counts nothing, which is not the same as nothing failing.
+  const [error, setError] = useState<string | null>(null);
   const { user, hasPermission } = useAuth();
   const [members, setMembers] = useState<TeamUser[]>([]);
 
@@ -45,9 +48,13 @@ const AuditInsightsPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
+    const failed = (loadError: unknown) => {
+      if (active) setError(apiErrorMessage(loadError, t));
+      return [];
+    };
     Promise.all([
-      operationsService.getAuditRuns().catch(() => []),
-      operationsService.getAuditTemplates().catch(() => []),
+      operationsService.getAuditRuns().catch(failed),
+      operationsService.getAuditTemplates().catch(failed),
       fiveSLayoutService.getPlans().catch(() => []),
     ]).then(([runItems, templateItems, plans]) => {
       if (!active) return;
@@ -59,7 +66,7 @@ const AuditInsightsPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [t]);
 
   const today = localDay(new Date());
   const inScope = useMemo(() => (zoneId ? runs.filter((run) => run.zoneId === zoneId) : runs), [runs, zoneId]);
@@ -101,6 +108,12 @@ const AuditInsightsPage: React.FC = () => {
         </div>
       </div>
 
+      {error && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+          {error}
+        </p>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-3">
         <div className={tile}>
           <div className="text-sm text-gray-600 dark:text-gray-400">{t('insights.thisMonth')}</div>
@@ -132,7 +145,7 @@ const AuditInsightsPage: React.FC = () => {
 
       <Card title={t('insights.trendTitle')} subtitle={t('insights.trendSubtitle')}>
         {loaded && runs.length === 0 ? (
-          <p className="text-sm text-gray-600 dark:text-gray-400">{t('insights.noWalks')}</p>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{error ? '-' : t('insights.noWalks')}</p>
         ) : (
           <MonthlyScoreChart data={trend} />
         )}
@@ -140,7 +153,7 @@ const AuditInsightsPage: React.FC = () => {
 
       <Card title={t('insights.paretoTitle')} subtitle={t('insights.paretoSubtitle')}>
         {pareto.length === 0 ? (
-          <p className="text-sm text-gray-600 dark:text-gray-400">{t('insights.noShortfalls')}</p>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{error ? '-' : t('insights.noShortfalls')}</p>
         ) : (
           <div className="space-y-5">
             {vitalFew.length < pareto.length && (

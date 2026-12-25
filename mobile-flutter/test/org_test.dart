@@ -167,4 +167,13 @@ void main() {
     expect(adapter.requests.last.method, 'GET');
     expect(adapter.requests.any((r) => r.method == 'DELETE' && r.path == '/leave/l1'), isTrue);
   });
+
+  testWidgets('leave that cannot be read is said, not shown as no leave', (tester) async {
+    final (api, _, _) = await makeApi((_) => jsonReply({'message': 'down'}, status: 500));
+    await tester.pumpWidget(host(Scaffold(
+        body: SingleChildScrollView(child: LeaveSection(api: api, clock: () => DateTime(2026, 12, 1, 9))))));
+    await settleUntil(tester, () => find.byKey(const Key('leave-load-error')).evaluate().isNotEmpty);
+    expect(find.byKey(const Key('leave-load-error')), findsOneWidget);
+    expect(find.text('No leave coming up.'), findsNothing);
+  });
 }

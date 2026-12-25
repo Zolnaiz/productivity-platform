@@ -50,4 +50,16 @@ describe('inviting people from a file', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('No rows');
     expect(mocks.importInvitations).not.toHaveBeenCalled();
   });
+
+  it('takes the same file again once it has been corrected', async () => {
+    mocks.importInvitations.mockResolvedValue({ dryRun: true, total: 1, valid: 1, rows: [] });
+    render(<BulkInvite onDone={vi.fn()} />);
+    const input = screen.getByLabelText('File') as HTMLInputElement;
+
+    await userEvent.upload(input, csv('Email,Role\nbad,employee\n'));
+    await waitFor(() => expect(mocks.importInvitations).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(input.disabled).toBe(false));
+    await userEvent.click(input);
+    expect(input.value).toBe('');
+  });
 });

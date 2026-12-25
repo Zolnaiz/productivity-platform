@@ -65,6 +65,10 @@ const BulkInvite: React.FC<{ onDone: () => void }> = ({ onDone }) => {
           accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           className="mt-1 block w-full text-sm"
           disabled={busy}
+          onClick={(event) => {
+            // The browser says nothing when the same file is chosen again, and a corrected file has the same name.
+            event.currentTarget.value = '';
+          }}
           onChange={(event) => choose(event.target.files?.[0])}
         />
       </label>

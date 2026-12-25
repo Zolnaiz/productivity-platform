@@ -44,11 +44,16 @@ const PerformancePage: React.FC = () => {
   /** The step the form is filled in for: whose review, which period, which stage. */
   const stepFor = useRef('');
 
+  /** The latest question asked: a slow answer about one person must not land under another's name. */
+  const asked = useRef(0);
+
   const load = useCallback(
-    () =>
-      performanceService
+    () => {
+      const mine = ++asked.current;
+      return performanceService
         .review(period, personId && personId !== user?.id ? personId : undefined)
         .then((loaded) => {
+          if (mine !== asked.current) return;
           setData(loaded);
           // Read again after every change on the page: verifying a KPI must not clear a review half written.
           const step = `${loaded.review.userId}|${loaded.review.period}|${loaded.review.stage}`;
@@ -56,7 +61,10 @@ const PerformancePage: React.FC = () => {
           stepFor.current = step;
           setStep({ rating: '', note: '', strengths: loaded.review.strengths ?? '', improvements: loaded.review.improvements ?? '', goals: loaded.review.goals ?? '' });
         })
-        .catch((failure) => setError(apiErrorMessage(failure, t))),
+        .catch((failure) => {
+          if (mine === asked.current) setError(apiErrorMessage(failure, t));
+        });
+    },
     [period, personId, user?.id, t],
   );
   useEffect(() => {

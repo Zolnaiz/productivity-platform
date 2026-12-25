@@ -8,7 +8,7 @@
  *            reverse a line (by its opposite).
  * A manager (people:update) may look at anybody's; everything is decided by the server (development.ts).
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
@@ -38,9 +38,17 @@ const DevelopmentPage: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const other = personId && personId !== user?.id ? personId : undefined;
 
+  /** The latest question asked: a slow answer about one person must not land under another's name. */
+  const asked = useRef(0);
+
   const load = useCallback(() => {
-    developmentService.plan(other).then(setPlan).catch((failure) => setError(apiErrorMessage(failure, t)));
-    developmentService.credits(other).then(setCredits).catch(() => undefined);
+    const mine = ++asked.current;
+    const latest = () => mine === asked.current;
+    developmentService
+      .plan(other)
+      .then((value) => latest() && setPlan(value))
+      .catch((failure) => latest() && setError(apiErrorMessage(failure, t)));
+    developmentService.credits(other).then((value) => latest() && setCredits(value)).catch(() => undefined);
   }, [other, t]);
   useEffect(() => {
     load();

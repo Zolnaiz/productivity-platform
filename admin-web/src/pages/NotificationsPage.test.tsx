@@ -164,4 +164,11 @@ describe('NotificationsPage', () => {
 
     expect(await screen.findByText('Connect work log dashboard')).toBeTruthy();
   });
+
+  it('says when the inbox could not be read, rather than that it is empty', async () => {
+    serviceMocks.list.mockRejectedValue(new Error('offline'));
+    renderPage();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByText('Nothing has been sent to you.')).toBeNull();
+  });
 });

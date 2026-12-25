@@ -118,6 +118,10 @@ const FloorPlanStart: React.FC<FloorPlanStartProps> = ({ onBlank, onTemplate, on
         aria-hidden="true"
         type="file"
         accept="image/*"
+        onClick={(event) => {
+          // The browser says nothing when the same file is chosen again, and a corrected file has the same name.
+          event.currentTarget.value = '';
+        }}
         onChange={(event) => readBlueprint(event.target.files?.[0])}
       />
 

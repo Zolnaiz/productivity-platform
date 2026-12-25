@@ -1,5 +1,5 @@
 /** Unit test for LeavePanel.tsx: one person's leave, recorded and removed (M12). */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LeavePanel from './LeavePanel';
 
@@ -34,5 +34,24 @@ describe('LeavePanel', () => {
 
     fireEvent.click(screen.getByText('Remove'));
     await waitFor(() => expect(leave.remove).toHaveBeenCalledWith('l1'));
+  });
+
+  it('says so when the leave cannot be read, rather than that there is none', async () => {
+    leave.list.mockRejectedValue(new Error('offline'));
+    render(<LeavePanel canRecord />);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByTestId('leave-list').children).toHaveLength(1);
+  });
+
+  it('drops a slow answer about the person shown before', async () => {
+    let answerFirst: (rows: unknown[]) => void = () => undefined;
+    leave.list.mockImplementation(({ userId }: { userId: string }) =>
+      userId === 'u2' ? new Promise((resolve) => { answerFirst = resolve; }) : Promise.resolve([{ ...entry, id: 'l3', kind: 'training' }]),
+    );
+    const { rerender } = render(<LeavePanel userId="u2" canRecord={false} />);
+    rerender(<LeavePanel userId="u3" canRecord={false} />);
+    await screen.findByText('Training');
+    await act(async () => answerFirst([entry]));
+    expect(screen.queryByText('Away')).toBeNull();
   });
 });

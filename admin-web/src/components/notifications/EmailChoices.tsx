@@ -22,11 +22,14 @@ const EmailChoices = () => {
 
   const change = async (category: string, email: boolean) => {
     setMessage(null);
+    const before = choices;
     setChoices((current) => current?.map((row) => (row.category === category ? { ...row, email } : row)) ?? null);
     try {
       setChoices(await notificationService.setEmailChoices({ [category]: email }));
       setMessage({ ok: true, text: t('account.emailChoices.saved') });
     } catch (saveError) {
+      // The tick goes back to what the server holds.
+      setChoices(before);
       setMessage({ ok: false, text: apiErrorMessage(saveError, t) });
     }
   };

@@ -10,6 +10,7 @@ import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import { actionService } from '../services/action.service';
 import { useAuth } from '../contexts/AuthContext';
+import { apiErrorMessage } from '../i18n/apiError';
 import { Notification, notificationService } from '../services/notification.service';
 import { ActionItem } from '../types/action.types';
 
@@ -44,6 +45,7 @@ const NotificationsPage: React.FC = () => {
    * everything outstanding, which nobody sent and nobody can clear.
    */
   const [delivered, setDelivered] = useState<Notification[]>([]);
+  const [inboxError, setInboxError] = useState<string | null>(null);
   // Marking read is shown at once; a refusal puts the list back and says so.
   const [markFailed, setMarkFailed] = useState(false);
 
@@ -56,8 +58,14 @@ const NotificationsPage: React.FC = () => {
         setActionsFailed(false);
       })
       .catch(() => setActionsFailed(true));
-    notificationService.list().then(setDelivered).catch(() => setDelivered([]));
-  }, [user?.id, canReview]);
+    notificationService
+      .list()
+      .then((value) => {
+        setDelivered(value);
+        setInboxError(null);
+      })
+      .catch((error) => setInboxError(apiErrorMessage(error, t)));
+  }, [user?.id, canReview, t]);
 
   const unread = delivered.filter((item) => !item.readAt);
 
@@ -193,7 +201,12 @@ const NotificationsPage: React.FC = () => {
               </div>
             </div>
           ))}
-          {!delivered.length && (
+          {inboxError && (
+            <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+              {inboxError}
+            </p>
+          )}
+          {!delivered.length && !inboxError && (
             <p className="text-sm text-gray-500 dark:text-gray-400">{t('notifications.inboxEmpty')}</p>
           )}
         </div>

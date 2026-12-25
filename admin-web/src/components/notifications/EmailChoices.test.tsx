@@ -24,4 +24,16 @@ describe('EmailChoices', () => {
     await waitFor(() => expect(service.setEmailChoices).toHaveBeenCalledWith({ tasks: false }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
   });
+
+  it('puts the tick back when the change is refused', async () => {
+    service.emailChoices.mockResolvedValue([{ category: 'tasks', email: true, locked: false }]);
+    service.setEmailChoices.mockRejectedValue(new Error('refused'));
+    render(<EmailChoices />);
+
+    const tasks = (await screen.findByLabelText(/Work given to me/)) as HTMLInputElement;
+    fireEvent.click(tasks);
+    expect(tasks.checked).toBe(false);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(tasks.checked).toBe(true);
+  });
 });

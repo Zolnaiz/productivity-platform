@@ -6,7 +6,7 @@
  * Who may record and remove is decided by the server (leave.service.ts); `canRecord` only hides the form from
  * somebody who would be refused. Somebody else's reason shows as "away" unless the server says more.
  */
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiErrorMessage } from '../../i18n/apiError';
 import { LeaveEntry, leaveService, NewLeave } from '../../services/leave.service';
@@ -31,12 +31,25 @@ const LeavePanel = ({ userId, canRecord }: Props) => {
   const [form, setForm] = useState<NewLeave>({ startsOn: today, endsOn: today, kind: 'vacation', note: '' });
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+  /** The latest question asked: an answer about the person shown before must not land on this one. */
+  const asked = useRef(0);
+
   const load = useCallback(() => {
+    const mine = ++asked.current;
     leaveService
       .list({ ...(userId ? { userId } : {}), from: today })
-      .then(setEntries)
-      .catch(() => setEntries([]));
-  }, [userId, today]);
+      .then((rows) => {
+        if (mine !== asked.current) return;
+        setEntries(rows);
+        setLoadError(null);
+      })
+      .catch((failure) => {
+        if (mine !== asked.current) return;
+        setEntries(null);
+        setLoadError(apiErrorMessage(failure, t));
+      });
+  }, [userId, today, t]);
 
   useEffect(load, [load]);
 
@@ -84,6 +97,7 @@ const LeavePanel = ({ userId, canRecord }: Props) => {
             )}
           </li>
         ))}
+        {loadError && <li role="alert" className="text-red-700 dark:text-red-300">{loadError}</li>}
         {entries && !entries.length && <li className="text-gray-600 dark:text-gray-400">{t('leave.none')}</li>}
       </ul>
 
