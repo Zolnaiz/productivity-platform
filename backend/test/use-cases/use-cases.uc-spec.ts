@@ -343,6 +343,18 @@ describe('UC-11 Өглөөний хурал хөтлөх (run the morning huddle
     expect((await team.manager.get('/tasks')).status).toBe(200);
   });
 
+  it('main: what stands in the way is recorded in the meeting and cleared when it is gone', async () => {
+    const [blocker] = data<any[]>(await team.manager.post('/blockers', { kind: 'material', place: 'Line 2' }));
+    expect(blocker).toMatchObject({ kind: 'material', place: 'Line 2' });
+    expect(data<any[]>(await team.manager.get('/blockers')).map((row) => row.id)).toEqual([blocker.id]);
+    expect(data<any[]>(await team.manager.patch(`/blockers/${blocker.id}/clear`))).toEqual([]);
+  });
+
+  it('refused: an employee does not record it, and an unknown kind is not kept', async () => {
+    expect((await team.employee.post('/blockers', { kind: 'material', place: 'Line 2' })).status).toBe(403);
+    expect((await team.manager.post('/blockers', { kind: 'weather', place: 'Line 2' })).status).toBe(400);
+  });
+
   it('alternative: a week that is not a date is refused', async () => {
     expect((await team.manager.get('/checkins?week=yesterday')).status).toBe(400);
   });
