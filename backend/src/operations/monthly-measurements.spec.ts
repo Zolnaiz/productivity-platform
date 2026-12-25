@@ -1,5 +1,5 @@
 /** Unit test for monthly-measurements.ts: monthly measurement evidence. */
-import { monthlyMeasurements, weeksOf } from './monthly-measurements';
+import { deliveryByPerson, monthlyMeasurements, weeksOf } from './monthly-measurements';
 
 type Records = Parameters<typeof monthlyMeasurements>[0];
 const measure = (records: Partial<Records> = {}, timeZone = 'Asia/Ulaanbaatar') =>
@@ -180,5 +180,31 @@ describe('K6 weekly check-in rate', () => {
     expect(run([{ userId: 'u1', week: '2026-03-02' }], ['u1'], '2026-03-10').evidence.checkinMissing).toEqual([
       { userId: 'u1', week: '2026-03-09' },
     ]);
+  });
+});
+
+describe('the same measures, person by person', () => {
+  const tz = 'Asia/Ulaanbaatar';
+  const completed = [
+    { assigneeId: 'u1', completedAt: '2026-03-02', dueDate: '2026-03-02' },
+    { assigneeId: 'u1', completedAt: '2026-03-05', dueDate: '2026-03-04' },
+    { assigneeId: 'u2', completedAt: '2026-03-05' },
+  ];
+  const late = [
+    { id: 't1', assigneeId: 'u2', status: 'todo', dueDate: '2026-03-10' },
+    { id: 't2', status: 'todo', dueDate: '2026-03-11' },
+    { id: 't3', assigneeId: 'u1', status: 'backlog', dueDate: '2026-03-11' },
+  ];
+
+  it('adds up to the figures on top, keeping the work nobody was given', () => {
+    const rows = deliveryByPerson(completed, late, '2026-03', tz, '2026-03-31');
+    expect(rows).toEqual([
+      { userId: 'u1', onTime: 1, dated: 2, late: 0 },
+      { userId: 'u2', onTime: 0, dated: 0, late: 1 },
+      { userId: null, onTime: 0, dated: 0, late: 1 },
+    ]);
+    const whole = monthlyMeasurements({ completedTasks: completed, auditRuns: [], workLogs: [], lateCandidates: late }, '2026-03', tz);
+    expect(rows.reduce((sum, row) => sum + row.dated, 0)).toBe(whole.onTimeDelivery.denominator);
+    expect(rows.reduce((sum, row) => sum + row.late, 0)).toBe(whole.lateWork.denominator);
   });
 });

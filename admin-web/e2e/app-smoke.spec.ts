@@ -84,6 +84,9 @@ test('the monthly report opens and is compiled per person', async ({ page }) => 
   // anything — the case that says the report is built from the staff list and
   // not only from the records.
   await expect(page.locator('table tbody tr')).not.toHaveCount(0);
+  // What a manager reads first stands above every table: the figures, and what they point at.
+  await expect(page.getByTestId('month-figures').getByRole('listitem')).toHaveCount(5);
+  await expect(page.getByTestId('month-watch').getByRole('link').first()).toBeVisible();
 });
 
 test('a zone label opens the area it names', async ({ page }) => {

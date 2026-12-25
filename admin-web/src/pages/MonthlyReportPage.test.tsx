@@ -1,4 +1,5 @@
 /** Unit test for MonthlyReportPage.tsx: MonthlyReportPage. */
+import { MemoryRouter } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MonthlyReportPage from './MonthlyReportPage';
@@ -27,6 +28,9 @@ vi.mock('../services/operations.service', () => ({
 
 vi.mock('../components/reports/ReportPrepCard', () => ({ default: () => null }));
 vi.mock('../components/reports/RoomDensityCard', () => ({ default: () => null }));
+// The areas and the output accounts have tests of their own (areas.test.ts, monthHead.test.ts).
+vi.mock('../components/fives/useAreas', () => ({ useAreas: () => ({ cards: [] }) }));
+vi.mock('../services/monitoring.service', () => ({ monitoringService: { productivity: vi.fn().mockResolvedValue(null) } }));
 vi.mock('../services/people.service', () => ({
   peopleService: {
     getMembers: serviceMocks.getMembers,
@@ -155,7 +159,7 @@ describe('MonthlyReportPage', () => {
     vi.setSystemTime(new Date('2026-06-15T00:00:00Z'));
     serviceMocks.getMonthlyReport.mockResolvedValue(report);
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText('Monthly Report')).toBeTruthy();
     expect(serviceMocks.getMonthlyReport).toHaveBeenCalledWith('2026-06');
@@ -166,7 +170,7 @@ describe('MonthlyReportPage', () => {
   it('renders report totals and detail sections from the API response', async () => {
     serviceMocks.getMonthlyReport.mockResolvedValue(report);
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText('Build report endpoint')).toBeTruthy();
     expect(screen.getByText('Monthly report connected to backend.')).toBeTruthy();
@@ -179,7 +183,7 @@ describe('MonthlyReportPage', () => {
   it('reloads the report when the selected month changes', async () => {
     serviceMocks.getMonthlyReport.mockResolvedValue(report);
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     const monthInput = await screen.findByLabelText('Report month');
     fireEvent.change(monthInput, { target: { value: '2026-05' } });
@@ -191,7 +195,7 @@ describe('MonthlyReportPage', () => {
     serviceMocks.getMonthlyReport.mockResolvedValue(report);
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     await screen.findByText('Build report endpoint');
     fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
@@ -204,7 +208,7 @@ describe('MonthlyReportPage', () => {
   it('copies the executive summary to the clipboard', async () => {
     serviceMocks.getMonthlyReport.mockResolvedValue(report);
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     await screen.findByText('Build report endpoint');
     fireEvent.click(screen.getByRole('button', { name: 'Copy summary' }));
@@ -221,7 +225,7 @@ describe('MonthlyReportPage', () => {
     serviceMocks.getMonthlyReport.mockResolvedValue(report);
     vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(new Error('NotAllowedError'));
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     await screen.findByText('Build report endpoint');
     fireEvent.click(screen.getByRole('button', { name: 'Copy summary' }));
@@ -251,7 +255,7 @@ describe('the month, person by person', () => {
       ]),
     );
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     // Scoped to the person's own row: the same figures appear again in the
     // department rollup below, which is the point of it.
@@ -271,7 +275,7 @@ describe('the month, person by person', () => {
       ]),
     );
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText('Saran Tuya')).toBeTruthy();
     expect(screen.getByText('Nothing recorded')).toBeTruthy();
@@ -284,7 +288,7 @@ describe('the month, person by person', () => {
       ]),
     );
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText('2 of 2')).toBeTruthy();
   });
@@ -297,7 +301,7 @@ describe('the month, person by person', () => {
       ]),
     );
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
     await screen.findByText('Saran Tuya');
 
     const names = Array.from(document.querySelectorAll('tbody tr td:first-child')).map(
@@ -310,7 +314,7 @@ describe('the month, person by person', () => {
     serviceMocks.getMonthlyReport.mockResolvedValue(withPeople([]));
     serviceMocks.getMembers.mockResolvedValue([]);
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText(/Nobody recorded anything/)).toBeTruthy();
   });
@@ -319,7 +323,7 @@ describe('the month, person by person', () => {
     // The page must not fall over against a backend that predates this.
     serviceMocks.getMonthlyReport.mockResolvedValue(report);
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText('Bat Erdene')).toBeTruthy();
     expect(screen.getAllByText('Nothing recorded')).toHaveLength(2);
@@ -358,9 +362,9 @@ describe('the month, department by department', () => {
       ]),
     );
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
-    const assembly = (await screen.findByText('Assembly')).closest('tr');
+    const assembly = (await screen.findAllByText('Assembly')).slice(-1)[0].closest('tr');
 
     expect(assembly?.textContent).toContain('5 of 8');
     expect(assembly?.textContent).toContain('39.5');
@@ -375,9 +379,11 @@ describe('the month, department by department', () => {
       ]),
     );
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
-    const unassigned = (await screen.findByText('No department')).closest('tr');
+    // Once in the table by department, once in the one with its areas, which waits for the staff list.
+    await waitFor(() => expect(screen.getAllByText('No department')).toHaveLength(2));
+    const unassigned = screen.getAllByText('No department')[1].closest('tr');
 
     expect(unassigned?.textContent).toContain('2 of 2');
   });
@@ -390,9 +396,9 @@ describe('the month, department by department', () => {
     ]);
     serviceMocks.getMonthlyReport.mockResolvedValue(withPeople([]));
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
-    const assembly = (await screen.findByText('Assembly')).closest('tr');
+    const assembly = (await screen.findAllByText('Assembly')).slice(-1)[0].closest('tr');
 
     expect(assembly?.textContent).toContain('Never audited');
   });
@@ -404,7 +410,7 @@ describe('the month, department by department', () => {
     serviceMocks.getPlans.mockRejectedValue(new Error('offline'));
     serviceMocks.getMonthlyReport.mockResolvedValue(withPeople([]));
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText('Build report endpoint')).toBeTruthy();
   });
@@ -428,7 +434,7 @@ describe('the month, building by building', () => {
       { id: 'l3', site: 'Plant B', zones: [{ id: 'z3' }] },
     ]);
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     const plantA = (await screen.findByText('Plant A')).closest('tr');
     expect(plantA?.textContent).toContain('80%');
@@ -444,7 +450,7 @@ describe('the month, building by building', () => {
       { id: 'l2', site: 'Plant A', zones: [{ id: 'z2' }] },
     ]);
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     await screen.findByText('Build report endpoint');
     expect(screen.queryByText('By building')).toBeNull();
@@ -474,7 +480,7 @@ describe('closing a month', () => {
   });
 
   const showJune = async () => {
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
     fireEvent.change(await screen.findByLabelText('Report month'), { target: { value: '2026-06' } });
     await waitFor(() => expect(serviceMocks.getMonthlyReport).toHaveBeenCalledWith('2026-06'));
   };
@@ -511,15 +517,15 @@ describe('closing a month', () => {
     );
   });
 
-  it('does not offer to close a month that is still running', async () => {
+  it('keeps the close button switched off while the month is still running', async () => {
     // Freezing it would keep a report with the rest of the month missing.
     may('reports:close');
     serviceMocks.getMonthlyReport.mockResolvedValue({ ...report, period: '2026-07', closed: null });
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     expect((await screen.findByTestId('month-close-status')).textContent).toContain('still running');
-    expect(screen.queryByRole('button', { name: 'Close month' })).toBeNull();
+    expect((await screen.findByRole('button', { name: 'Close month' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('does not offer the button to somebody the server would refuse', async () => {
@@ -611,7 +617,7 @@ describe('opening a particular month', () => {
     window.history.pushState({}, '', '/reports?month=2026-03');
     serviceMocks.getMonthlyReport.mockResolvedValue(report);
 
-    render(<MonthlyReportPage />);
+    render(<MonthlyReportPage />, { wrapper: MemoryRouter });
 
     await waitFor(() => expect(serviceMocks.getMonthlyReport).toHaveBeenCalledWith('2026-03'));
     window.history.pushState({}, '', '/');

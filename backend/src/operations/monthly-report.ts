@@ -9,7 +9,7 @@ import { DailyGoal } from './entities/daily-goal.entity';
 import { projectProgressPercent, summarisePeople, sumRecordedHours } from './monthly-people';
 import { completionMonth, dayIn, doneByEndOf, monthOf, organizationTimeZone, plannedMonth } from './task-completion';
 import { WeeklyCheckin } from './entities/weekly-checkin.entity';
-import { lastDayOf, monthlyMeasurements } from './monthly-measurements';
+import { lastDayOf, deliveryByPerson, monthlyMeasurements } from './monthly-measurements';
 
 /**
  * One month of an organization's records, as the monthly report reads them.
@@ -230,21 +230,26 @@ export const buildMonthlyReport = (
     assessmentResponses: monthlyAssessmentResponses,
   });
 
+  const referenceDay = referenceDayFor(month, reportingTimeZone, viewer.today);
+  const lateCandidates = records.lateCandidates?.filter(mine((task) => task.assigneeId));
+
   return {
     period: month,
     people,
+    // Whose work K1 and K2 were counted from, for the report's table by department.
+    delivery: deliveryByPerson(completedTasks, lateCandidates, month, reportingTimeZone, referenceDay),
     measurements: monthlyMeasurements(
       {
         completedTasks,
         auditRuns: monthlyAuditRuns,
         workLogs: monthlyWorkLogs,
-        lateCandidates: records.lateCandidates?.filter(mine((task) => task.assigneeId)),
+        lateCandidates,
         weeklyCheckins: records.weeklyCheckins?.filter(mine((checkin) => checkin.userId)),
         checkinPeople: expectedCheckinWriters(records.members, viewer),
       },
       month,
       reportingTimeZone,
-      referenceDayFor(month, reportingTimeZone, viewer.today),
+      referenceDay,
     ),
     totals: {
       projects: visibleProjects.length,

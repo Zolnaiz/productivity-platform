@@ -13,7 +13,8 @@ const createService = (existing: Record<string, unknown> | null = null, rows: Re
   // op-1 sits in the department mgr-1 manages.
   const users = { find: jest.fn(async () => [{ id: 'op-1', departmentId: 'd1' }, { id: 'op-2', departmentId: 'd1' }]) };
   const departments = { find: jest.fn(async () => [{ id: 'd1', managerId: 'mgr-1' }]) };
-  return { service: new CheckinsService(checkins as never, users as never, departments as never), checkins };
+  const notifications = { notify: jest.fn(async (request: Record<string, unknown>) => request) };
+  return { service: new CheckinsService(checkins as never, users as never, departments as never, notifications as never), checkins, users, notifications };
 };
 
 describe('the week a day falls in', () => {
@@ -97,5 +98,23 @@ describe('a feeling in the check-in (PLAN_V2 M12)', () => {
     expect(two.average).toBeNull();
     const three = await createService(null, [{ feeling: 4 }, { feeling: 2 }, { feeling: 3 }]).service.averageFeeling('2026-10-01', operator);
     expect(three.average).toBe(3);
+  });
+});
+
+describe('reminding the team', () => {
+  it('asks only those expected to write who have not, once a day', async () => {
+    const { service, users, notifications } = createService(null, [{ userId: 'op-1' }]);
+    users.find.mockResolvedValue([
+      { id: 'op-1', role: 'user', isActive: true },
+      { id: 'op-2', role: 'user', isActive: true },
+      { id: 'left', role: 'user', isActive: false },
+    ] as never);
+
+    await expect(service.remind('2026-10-02', { id: 'mgr-1', organizationId: 'org-1' })).resolves.toEqual({ week: '2026-09-28', reminded: 1 });
+
+    expect(notifications.notify).toHaveBeenCalledTimes(1);
+    expect(notifications.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'op-2', link: '/weekly', sourceId: expect.stringMatching(/^2026-09-28:\d{4}-\d{2}-\d{2}$/) }),
+    );
   });
 });

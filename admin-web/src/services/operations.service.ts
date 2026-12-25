@@ -24,6 +24,7 @@ import { combineMonths, monthsBetween } from '../components/reports/periodReport
 import { completionAfter } from '../components/reports/taskCompletion';
 import { localDay } from '../components/progress/progressBoard';
 import { localDay as todayLocal } from '../utils/localDay';
+import { demoMeasurements } from '../components/reports/demoMeasurements';
 import { demoWeeklyMeasurements } from '../components/reports/weeklyMeasurements';
 // Demo workspace: stored records, the server rules it repeats, and its reports.
 import { createDemo, deleteDemo, findOpenDemoTaskForSource, readDemo, updateDemo } from './operationsDemoStore';
@@ -98,7 +99,8 @@ export const operationsService = {
   getWeeklyMeasurements: (from: string, to: string) =>
     fallback<WeeklyMeasurements>(
       () => get('/operations/weekly-measurements', { from, to }),
-      () => demoWeeklyMeasurements(from, to, todayLocal(), (month) => demoMonthlyReport(month).measurements),
+      () => demoWeeklyMeasurements(from, to, todayLocal(), (week) =>
+          demoMeasurements(readDemo<WorkTask>('tasks'), readDemo<AuditRun>('auditRuns'), week, todayLocal()).measurements),
     ),
   getPeriodReport: (from: string, to: string) =>
     fallback<PeriodReport>(

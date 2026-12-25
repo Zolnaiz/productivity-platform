@@ -31,6 +31,7 @@ export const categoryOf = (sourceType?: string | null, kind?: string | null): No
     case 'daily_digest':
     case 'team_digest':
     case 'month_report':
+    case 'weekly_checkin':
       return 'digests';
     case 'audit_run':
     case 'red_tag':

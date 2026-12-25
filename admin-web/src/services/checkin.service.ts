@@ -1,7 +1,7 @@
 /**
  * API client for weekly check-ins, plus week helpers (mondayOf, addDays).
  */
-import { get, isDemoMode, put } from './api';
+import { get, isDemoMode, post, put } from './api';
 
 export interface WeeklyCheckin {
   id?: string;
@@ -63,6 +63,10 @@ export const checkinService = {
     writeDemo([...readDemo().filter((item) => !(item.userId === 'u1' && item.week === saved.week)), saved]);
     return saved;
   },
+
+  /** Asks everybody who has not written the week's to do so; the demo has nobody to tell. */
+  remind: async (week: string): Promise<{ week: string; reminded: number }> =>
+    isDemoMode() ? { week: mondayOf(week), reminded: 0 } : post<{ week: string; reminded: number }>('/checkins/remind', { week }),
 
   getTeam: async (week: string): Promise<WeeklyCheckin[]> => {
     if (isDemoMode()) return readDemo().filter((item) => item.week === mondayOf(week));

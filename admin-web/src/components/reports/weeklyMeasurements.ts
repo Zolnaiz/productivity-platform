@@ -64,30 +64,29 @@ export const weeklyCsvRows = (data: WeeklyMeasurements, t: TFunction): Array<Arr
 ];
 
 /**
- * Demo mode has no records to count by week. Each week shows the demo month
- * it starts in, so the table and its CSV can be tried; WeeklyMeasurementsCard
- * says these are demo figures whenever demo mode is on.
+ * The demo's weeks, counted in the browser from its own records (demoMeasurements).
+ * WeeklyMeasurementsCard says these are demo figures whenever demo mode is on.
  */
 export const demoWeeklyMeasurements = (
   from: string,
   to: string,
   today: string,
-  measurementsOf: (month: string) => MonthlyMeasurements | undefined,
+  measurementsOf: (week: { from: string; to: string }) => MonthlyMeasurements | undefined,
 ): WeeklyMeasurements => {
   const nothing = { value: null, numerator: 0, denominator: 0, excluded: 0 };
-  // The measures a weekly row carries: a month's, without its method version
+  // The measures a weekly row carries: without its method version
   // and the records behind K2 and K4, which a row of the table does not show.
-  const weekShaped = (month: MonthlyMeasurements | undefined): WeekMeasurements['measurements'] =>
-    month
+  const weekShaped = (whole: MonthlyMeasurements | undefined): WeekMeasurements['measurements'] =>
+    whole
       ? {
-          timeZone: month.timeZone,
-          referenceDay: month.referenceDay,
-          onTimeDelivery: month.onTimeDelivery,
-          lateWork: month.lateWork,
-          zoneAuditScore: month.zoneAuditScore,
-          fixClosureDays: month.fixClosureDays,
-          checkinRate: month.checkinRate,
-          workLinkage: month.workLinkage,
+          timeZone: whole.timeZone,
+          referenceDay: whole.referenceDay,
+          onTimeDelivery: whole.onTimeDelivery,
+          lateWork: whole.lateWork,
+          zoneAuditScore: whole.zoneAuditScore,
+          fixClosureDays: whole.fixClosureDays,
+          checkinRate: whole.checkinRate,
+          workLinkage: whole.workLinkage,
         }
       : { timeZone: 'Asia/Ulaanbaatar', onTimeDelivery: nothing, zoneAuditScore: nothing, workLinkage: nothing };
 
@@ -97,6 +96,6 @@ export const demoWeeklyMeasurements = (
     timeZone: 'Asia/Ulaanbaatar',
     weeks: weeksBetween(from, to)
       .filter((week) => week.from <= today)
-      .map((week) => ({ ...week, complete: week.to < today, measurements: weekShaped(measurementsOf(week.from.slice(0, 7))) })),
+      .map((week) => ({ ...week, complete: week.to < today, measurements: weekShaped(measurementsOf(week)) })),
   };
 };

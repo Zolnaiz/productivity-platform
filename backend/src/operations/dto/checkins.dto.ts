@@ -1,8 +1,14 @@
 /**
- * Body of PUT /checkins/mine.
+ * Bodies of PUT /checkins/mine and POST /checkins/remind.
  */
 import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { IsCalendarDay } from '../../shared/dates/is-calendar-day.decorator';
+
+/** Which week's check-ins to ask for: any day of it, YYYY-MM-DD. */
+export class RemindCheckinDto {
+  @IsCalendarDay()
+  week: string;
+}
 
 export class SaveCheckinDto {
   /** The Monday of the week, YYYY-MM-DD. Any other day is moved to its Monday. */

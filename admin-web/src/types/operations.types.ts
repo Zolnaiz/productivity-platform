@@ -283,6 +283,14 @@ export interface MonthlyMeasurements {
   };
 }
 
+/** One person's part of K1 and K2 (backend deliveryByPerson); a null `userId` is the work nobody was given. */
+export interface PersonDelivery {
+  userId: string | null;
+  onTime: number;
+  dated: number;
+  late: number;
+}
+
 /**
  * One row of the pilot's weekly table: a Monday-to-Sunday week and K1–K6
  * counted over it by the monthly report's own rules
@@ -322,6 +330,8 @@ export interface OperationsMonthlyReport {
    * nothing behind, because it knows who was supposed to be there.
    */
   people?: MonthlyPerson[];
+  /** K1 and K2 split by whose work it was, for the table by department. Absent from servers older than it. */
+  delivery?: PersonDelivery[];
   totals: {
     projects: number;
     tasks: number;

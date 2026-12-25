@@ -11,7 +11,10 @@ import { User } from '../users/entities/user.entity';
 import { SaveCheckinDto } from './dto/checkins.dto';
 import { Department } from './entities/department.entity';
 import { WeeklyCheckin } from './entities/weekly-checkin.entity';
+import { expectedCheckinWriters } from './monthly-report';
+import { NotificationsService } from './notifications.service';
 import { cleanFeeling, feelingVisible, groupAverage } from './people';
+import { organizationTimeZone, todayIn } from './task-completion';
 
 type CurrentUser = { id?: string; organizationId?: string };
 
@@ -42,6 +45,7 @@ export class CheckinsService {
     @InjectRepository(WeeklyCheckin) private readonly checkins: Repository<WeeklyCheckin>,
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(Department) private readonly departments: Repository<Department>,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private who(user: CurrentUser) {
@@ -92,6 +96,34 @@ export class CheckinsService {
         ? row
         : { ...row, feeling: null },
     );
+  }
+
+  /**
+   * Reminds everybody expected to write a check-in (K6's own rule, monthly-report.ts) who has not written the week's.
+   * Pressed twice in a day it reaches nobody twice: the notice is known by its week and the day it was sent.
+   */
+  async remind(week: string, user: CurrentUser) {
+    const { organizationId, userId } = this.who(user);
+    const monday = mondayOf(week);
+    const members = await this.users.find({ where: { organizationId } });
+    const written = await this.checkins.find({ where: { organizationId, week: monday }, select: ['userId'] });
+    const has = new Set(written.map((row) => row.userId));
+    const missing = (expectedCheckinWriters(members, { id: userId, ownOnly: false }) ?? []).filter((id) => !has.has(id));
+    const told = await Promise.all(
+      missing.map((id) =>
+        this.notifications.notify({
+          userId: id,
+          organizationId,
+          title: `Write your weekly check-in: ${monday}`,
+          titleKey: 'raised.checkinReminder',
+          titleParams: { week: monday },
+          link: '/weekly',
+          sourceType: 'weekly_checkin',
+          sourceId: `${monday}:${todayIn(organizationTimeZone())}`,
+        }),
+      ),
+    );
+    return { week: monday, reminded: told.filter(Boolean).length };
   }
 
   /** The week's average feeling across the organisation, or null below three answers (people.ts groupAverage). */

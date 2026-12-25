@@ -30,6 +30,7 @@ interface MeasuredTask {
   completedAt?: Moment;
   dueDate?: Moment;
   sourceType?: string | null;
+  assigneeId?: string | null;
 }
 
 interface MeasurementRecords {
@@ -154,16 +155,6 @@ export const monthlyMeasurements = (
   referenceDay: string = asPeriod(span).to,
 ) => {
   const period = asPeriod(span);
-  let onTime = 0;
-  let datedCompletions = 0;
-  for (const task of records.completedTasks) {
-    const completed = calendarDay(task.completedAt, timeZone);
-    const due = calendarDay(task.dueDate, timeZone);
-    if (!completed || !due || !within(completed, period)) continue;
-    datedCompletions += 1;
-    if (completed <= due) onTime += 1;
-  }
-
   const zoneRuns = records.auditRuns.filter((run) => hasLink(run.zoneId));
   let scoreSum = 0;
   let scoredRuns = 0;
@@ -185,7 +176,7 @@ export const monthlyMeasurements = (
     version: 2 as const,
     timeZone,
     referenceDay,
-    onTimeDelivery: measurement(onTime, datedCompletions, records.completedTasks.length - datedCompletions),
+    onTimeDelivery: onTimeDelivery(records.completedTasks, period, timeZone),
     lateWork: late.measurement,
     zoneAuditScore: measurement(scoreSum, scoredRuns, zoneRuns.length - scoredRuns, 1),
     fixClosureDays: fixes.measurement,
@@ -197,6 +188,56 @@ export const monthlyMeasurements = (
       checkinMissing: checkins.missing,
     },
   };
+};
+
+/** K1: of the tasks completed in the period with a completion and a due day, how many were finished by that day. */
+export const onTimeDelivery = (completed: MeasuredTask[], span: string | Period, timeZone: string) => {
+  const period = asPeriod(span);
+  let onTime = 0;
+  let dated = 0;
+  for (const task of completed) {
+    const finished = calendarDay(task.completedAt, timeZone);
+    const due = calendarDay(task.dueDate, timeZone);
+    if (!finished || !due || !within(finished, period)) continue;
+    dated += 1;
+    if (finished <= due) onTime += 1;
+  }
+  return measurement(onTime, dated, completed.length - dated);
+};
+
+/** One person's part of K1 and K2; `userId` is null for the work nobody was given. */
+export interface PersonDelivery {
+  userId: string | null;
+  onTime: number;
+  dated: number;
+  late: number;
+}
+
+/**
+ * K1 and K2 split by whose work it was, with the measures' own rules, so the parts always add up to the figures on
+ * top of the report. The web adds them up by department (components/reports/monthUnits.ts).
+ */
+export const deliveryByPerson = (
+  completed: MeasuredTask[],
+  lateCandidates: MeasuredTask[] | undefined,
+  span: string | Period,
+  timeZone: string,
+  referenceDay: string,
+): PersonDelivery[] => {
+  const ownerOf = (task: MeasuredTask) => task.assigneeId || null;
+  const people = new Set([...completed, ...(lateCandidates ?? [])].map(ownerOf));
+  return [...people]
+    .map((userId) => {
+      const mine = (task: MeasuredTask) => ownerOf(task) === userId;
+      const done = onTimeDelivery(completed.filter(mine), span, timeZone);
+      return {
+        userId,
+        onTime: done.numerator,
+        dated: done.denominator,
+        late: lateWork(lateCandidates?.filter(mine), referenceDay, timeZone).evidence.length,
+      };
+    })
+    .filter((person) => person.dated || person.late);
 };
 
 /** A mean in days: the numerator is total days, the denominator the records. Null with none. */

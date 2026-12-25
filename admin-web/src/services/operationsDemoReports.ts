@@ -9,8 +9,9 @@ import { AuditRun, ClosedMonth, MonthHistory, MonthVersion, OperationsMonthlyRep
 import { DailyGoal } from '../types/productivity.types';
 import { summarisePeople } from '../components/reports/monthlyPeople';
 import { completionMonth, doneByEndOf, plannedMonth } from '../components/reports/taskCompletion';
+import { demoMeasurements } from '../components/reports/demoMeasurements';
 import { headlineFigures } from '../components/reports/monthHistory';
-import { localMonth } from '../utils/localDay';
+import { localDay, localMonth } from '../utils/localDay';
 
 export const currentMonth = () => localMonth();
 
@@ -83,8 +84,12 @@ export const buildMonthlyReport = (month = currentMonth()): OperationsMonthlyRep
     ? Math.round(projects.reduce((sum, project) => sum + Number(project.progress || 0), 0) / projects.length)
     : 0;
 
+  const [year, number] = month.split('-').map(Number);
+  const period = { from: `${month}-01`, to: localDay(new Date(year, number, 0)) };
+
   return {
     period: month,
+    ...demoMeasurements(tasks, readDemo<AuditRun>('auditRuns'), period, localDay()),
     // The demo builds its report in the browser, so it groups the records by
     // person here rather than being handed the answer by the server.
     people: summarisePeople({

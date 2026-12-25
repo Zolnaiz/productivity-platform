@@ -1,7 +1,10 @@
 /**
- * /reports - the monthly report: K1-K6, weekly measurements, history, written summary and month close.
+ * /reports - the monthly report. On top what a manager reads first: five figures against the month before, what to look
+ * at, the written conclusion, two weekly lines and the month by department (components/reports/monthHead.ts). Below
+ * them the full record: K1-K6 with their counts, the weekly table, history and every breakdown.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
@@ -23,6 +26,13 @@ import ReportPrepCard from '../components/reports/ReportPrepCard';
 import RoomDensityCard from '../components/reports/RoomDensityCard';
 import { DepartmentMonthTable, PeopleMonthTable, SiteMonthTable } from '../components/reports/MonthlyBreakdownTables';
 import MonthHistoryCard from '../components/reports/MonthHistoryCard';
+import MonthFigures from '../components/reports/MonthFigures';
+import MonthUnits from '../components/reports/MonthUnits';
+import MonthWatch from '../components/reports/MonthWatch';
+import MonthWeeks from '../components/reports/MonthWeeks';
+import { headFigures, monthBefore, monthFrom, outputPerHour, unitRows, watchItems } from '../components/reports/monthHead';
+import { useAreas } from '../components/fives/useAreas';
+import { monitoringService, Productivity } from '../services/monitoring.service';
 import Modal from '../components/common/Modal';
 import Textarea from '../components/common/Textarea';
 import { monthlyReportCsvRows, namePeople } from '../components/reports/monthlyReportCsv';
@@ -69,6 +79,10 @@ const MonthlyReportPage: React.FC = () => {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [plans, setPlans] = useState<FiveSLayoutPlan[]>([]);
   const [loading, setLoading] = useState(true);
+  /** The month before, for what has changed; the report stands without it. */
+  const [previous, setPrevious] = useState<OperationsMonthlyReport | null>(null);
+  /** Undefined until read, and for a reader who may not see the productivity accounts. */
+  const [productivity, setProductivity] = useState<Productivity | null | undefined>();
   const [error, setError] = useState<string | null>(null);
   /*
     What the reader may do to the month. Asked of the server rather than
@@ -106,6 +120,26 @@ const MonthlyReportPage: React.FC = () => {
       active = false;
     };
   }, [selectedMonth]);
+
+  useEffect(() => {
+    let active = true;
+    setPrevious(null);
+    operationsService
+      .getMonthlyReport(monthBefore(selectedMonth))
+      .then((value) => active && setPrevious(value ?? null))
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [selectedMonth]);
+
+  // The same people who close a month type its output, and nobody else is shown it (backend me.controller.ts).
+  const seesOutput = may('reports:close');
+  useEffect(() => {
+    if (!seesOutput) return;
+    monitoringService.productivity().then(setProductivity).catch(() => undefined);
+  }, [seesOutput]);
 
   /*
     Names are loaded on their own, and their failure is not the report's.
@@ -259,6 +293,20 @@ const MonthlyReportPage: React.FC = () => {
   };
 
   const monthEnded = selectedMonth < currentMonth();
+  // How the areas stand is a fact about today, so only the running month points at them.
+  const { cards } = useAreas(!monthEnded);
+  const nameOf = useCallback(
+    (userId: string) => {
+      const member = members.find((candidate) => candidate.id === userId);
+      return member ? memberName(member) : userId;
+    },
+    [members],
+  );
+  const watch = useMemo(
+    () => (report ? watchItems({ report, previous, cards: monthEnded ? [] : cards, members, departments, nameOf }) : []),
+    [report, previous, cards, monthEnded, members, departments, nameOf],
+  );
+  const units = report && unitRows(report, members, departments);
   const closedByName = (() => {
     const by = report?.closed?.by;
     if (!by) return null;
@@ -285,23 +333,31 @@ const MonthlyReportPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('monthlyReport.title')}</h1>
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('monthlyReport.subtitle')}</p>
+          <h1 className="text-[28px] font-bold leading-tight text-gray-900 dark:text-white">{t('monthlyReport.title')}</h1>
         </div>
         <div className="no-print flex flex-wrap items-center gap-3">
-          <Input
-            type="month"
-            value={selectedMonth}
-            onChange={(event) => setSelectedMonth(event.target.value || currentMonth())}
-            aria-label={t('monthlyReport.reportMonth')}
-          />
-          <Button type="button" onClick={exportCsv} disabled={loading || !report}>
+          <div className="flex items-center gap-1">
+            <Button variant="outline" type="button" size="touch" className="!px-3" aria-label={t('monthHead.previousMonth')} onClick={() => setSelectedMonth(monthBefore(selectedMonth))}>
+              <ChevronLeft aria-hidden="true" className="h-5 w-5" />
+            </Button>
+            <Input
+              type="month"
+              value={selectedMonth}
+              onChange={(event) => setSelectedMonth(event.target.value || currentMonth())}
+              aria-label={t('monthlyReport.reportMonth')}
+              className="min-h-[44px]"
+            />
+            <Button variant="outline" type="button" size="touch" className="!px-3" aria-label={t('monthHead.nextMonth')} disabled={!monthEnded} onClick={() => setSelectedMonth(monthFrom(selectedMonth, 1))}>
+              <ChevronRight aria-hidden="true" className="h-5 w-5" />
+            </Button>
+          </div>
+          <Button type="button" variant="outline" size="touch" onClick={exportCsv} disabled={loading || !report}>
             {t('monthlyReport.exportCsv')}
           </Button>
-          <Button variant="outline" type="button" onClick={copySummary} disabled={loading || !report}>
+          <Button variant="outline" type="button" size="touch" onClick={copySummary} disabled={loading || !report}>
             {t('monthlyReport.copySummary')}
           </Button>
-          <Button variant="outline" type="button" onClick={() => window.print()} disabled={loading || !report}>
+          <Button variant="outline" type="button" size="touch" onClick={() => window.print()} disabled={loading || !report}>
             {t('monthlyReport.print')}
           </Button>
           {copyStatus && (
@@ -342,9 +398,9 @@ const MonthlyReportPage: React.FC = () => {
                   {t('monthlyReport.reopenMonth')}
                 </Button>
               )
-            : monthEnded &&
-              may('reports:close') && (
-                <Button type="button" onClick={() => changeClose('close')} disabled={changingClose}>
+            : may('reports:close') && (
+                // A month still running keeps its button, switched off, with the reason beside it.
+                <Button type="button" onClick={() => changeClose('close')} disabled={changingClose || !monthEnded}>
                   {t('monthlyReport.closeMonth')}
                 </Button>
               )}
@@ -397,14 +453,25 @@ const MonthlyReportPage: React.FC = () => {
 
       {report && (
         <>
-          <MonthSummaryCard month={selectedMonth} canWrite={may('reports:close')} />
+          <MonthFigures figures={headFigures(report, previous)} output={productivity === undefined ? undefined : outputPerHour(productivity, selectedMonth)} />
+
+          <div className="flex flex-wrap items-stretch gap-[18px]">
+            <MonthWatch items={watch} canRemind={!monthEnded && may('checkins:team')} className="min-w-0 flex-[3_1_520px]" />
+            {/* The conclusion a manager writes; the box is not there for a reader while nothing is approved. */}
+            <div className="min-w-0 flex-[2_1_340px] empty:hidden">
+              <MonthSummaryCard month={selectedMonth} canWrite={may('reports:close')} />
+            </div>
+          </div>
+
+          <MonthWeeks until={report.measurements?.referenceDay ?? localDay()} />
+
+          {units && units.rows.length > 0 && <MonthUnits rows={units.rows} total={units.total} />}
+
+          <h2 className="pt-4 text-[19px] font-semibold text-gray-900 dark:text-white">{t('monthHead.details')}</h2>
 
           <MonthlyMeasurementsCard
             measurements={report.measurements}
-            nameOf={(userId) => {
-              const member = members.find((candidate) => candidate.id === userId);
-              return member ? memberName(member) : userId;
-            }}
+            nameOf={nameOf}
           />
 
           <WeeklyMeasurementsCard />
@@ -415,11 +482,7 @@ const MonthlyReportPage: React.FC = () => {
           <MonthHistoryCard
             month={selectedMonth}
             refreshKey={report.closed ? String(report.closed.at) : 'open'}
-            nameOf={(userId) => {
-              if (!userId) return null;
-              const member = members.find((candidate) => candidate.id === userId);
-              return member ? memberName(member) : userId;
-            }}
+            nameOf={(userId) => (userId ? nameOf(userId) : null)}
           />
 
           <Card title={t('monthlyReport.executiveSummary')} subtitle={t('monthlyReport.reportingPeriod', { period: report.period })}>
