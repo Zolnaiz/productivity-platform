@@ -422,3 +422,26 @@ test('an area is found by the code on its label where the browser cannot read th
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/zone\/default-5s-warehouse-plan\/zone-w2$/);
 });
+
+test('the wall screen settles a task and keeps what stands in the way', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/huddle');
+  await page.getByRole('link', { name: 'Wall screen' }).click();
+  await expect(page).toHaveURL(/\/huddle\/wall$/);
+
+  // A new day set in front of everybody: the task is no longer late.
+  const decisions = page.getByTestId('wall-decisions');
+  const before = await decisions.getByRole('listitem').count();
+  expect(before).toBeGreaterThan(0);
+  await decisions.getByRole('button', { name: /^Set a date/ }).first().click();
+  await decisions.getByRole('button', { name: 'Save' }).click();
+  await expect(decisions.getByRole('status')).toContainText('is now due');
+  await expect(decisions.getByRole('listitem')).toHaveCount(before - 1);
+
+  await page.getByRole('button', { name: 'Add a blocker' }).click();
+  await page.getByLabel('Where, or what').fill('Line 2');
+  await page.getByTestId('wall-blockers').getByRole('button', { name: 'Save' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Cleared: Line 2' }).click();
+  await expect(page.getByText('Nothing recorded.')).toBeVisible();
+});

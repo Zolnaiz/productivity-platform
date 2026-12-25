@@ -30,6 +30,7 @@ const WorkLogsPage = lazy(() => import("./pages/WorkLogsPage"));
 const FiveSPage = lazy(() => import("./pages/FiveSPage"));
 const IdeasPage = lazy(() => import("./pages/IdeasPage"));
 const HuddlePage = lazy(() => import("./pages/HuddlePage"));
+const WallPage = lazy(() => import("./pages/WallPage"));
 const AuditInsightsPage = lazy(() => import("./pages/AuditInsightsPage"));
 const SetupPage = lazy(() => import("./pages/SetupPage"));
 const HistoryPage = lazy(() => import("./pages/HistoryPage"));
@@ -85,6 +86,16 @@ function App() {
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
               <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+
+              {/* On a television: no menu around it. */}
+              <Route
+                path="/huddle/wall"
+                element={
+                  <ProtectedRoute permission="checkins:team">
+                    <WallPage />
+                  </ProtectedRoute>
+                }
+              />
 
               <Route
                 element={

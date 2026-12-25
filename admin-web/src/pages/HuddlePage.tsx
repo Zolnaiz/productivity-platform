@@ -1,30 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CalendarCheck, Lightbulb, Maximize2, Sunrise, Tag } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { AlertTriangle, CalendarCheck, Lightbulb, Maximize2, MonitorUp, Sunrise, Tag } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import Button from '../components/common/Button';
 import Select from '../components/common/Select';
 import { raisedTitle } from '../components/common/raisedText';
 import GembaAdherence from '../components/huddle/GembaAdherence';
-import { AT_RISK_DAYS, huddleFigures } from '../components/huddle/huddle';
-import { localDay } from '../components/progress/progressBoard';
+import { AT_RISK_DAYS } from '../components/huddle/huddle';
+import { useHuddle } from '../components/huddle/useHuddle';
 import { useAuth } from '../contexts/AuthContext';
-import { checkinService, mondayOf, WeeklyCheckin } from '../services/checkin.service';
-import { fiveSLayoutService } from '../services/fiveSLayout.service';
-import { ideaService } from '../services/idea.service';
-import { operationsService } from '../services/operations.service';
-import { peopleService } from '../services/people.service';
-import { FiveSLayoutPlan } from '../types/fiveS.types';
-import { Idea } from '../types/idea.types';
-import { AuditRun, WorkTask } from '../types/operations.types';
-import { Department, TeamUser, memberName } from '../types/people.types';
-
-/** How often the screen on the wall reads the figures again. */
-export const HUDDLE_REFRESH_MS = 2 * 60 * 1000;
-
-const yesterdayOf = (today: string) => {
-  const [year, month, date] = today.split('-').map(Number);
-  return localDay(new Date(year, month - 1, date - 1));
-};
+import { memberName } from '../types/people.types';
 
 /**
  * The morning huddle, on one screen.
@@ -32,76 +17,17 @@ const yesterdayOf = (today: string) => {
  * Ten minutes, standing, at the start of the shift: how yesterday went,
  * what today holds, and what needs somebody to decide - the tiered daily
  * meeting Tervene and Redzone run lean plants on. For one department or
- * everybody, in type big enough to read from across the room, full screen
- * on the TV if there is one, and read again every two minutes.
+ * everybody, in type big enough to read from across the room, read again
+ * every two minutes (components/huddle/useHuddle.ts). Whoever runs it opens
+ * the screen for the wall, where things are settled (pages/WallPage.tsx).
  */
 const HuddlePage: React.FC = () => {
   const { t } = useTranslation();
   const { hasPermission } = useAuth();
   const wall = useRef<HTMLDivElement>(null);
 
-  const [tasks, setTasks] = useState<WorkTask[]>([]);
-  const [plans, setPlans] = useState<FiveSLayoutPlan[]>([]);
-  const [auditRuns, setAuditRuns] = useState<AuditRun[]>([]);
-  const [checkins, setCheckins] = useState<WeeklyCheckin[]>([]);
-  const [ideas, setIdeas] = useState<Idea[]>([]);
-  const [members, setMembers] = useState<TeamUser[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
   const [departmentId, setDepartmentId] = useState('');
-  const [readAt, setReadAt] = useState<Date | null>(null);
-
-  const today = localDay(new Date());
-
-  const load = useCallback(() => {
-    // Each part stands on its own: a board missing the ideas still runs the huddle.
-    const settle = <T,>(request: () => Promise<T>, set: (value: T) => void) =>
-      Promise.resolve().then(request).then(set).catch(() => undefined);
-    return Promise.all([
-      settle(() => operationsService.getTasks(), (value) => setTasks(value ?? [])),
-      settle(() => fiveSLayoutService.getPlans(), (value) => setPlans(value ?? [])),
-      settle(() => operationsService.getAuditRuns(), (value) => setAuditRuns(value ?? [])),
-      settle(() => ideaService.getIdeas(), (value) => setIdeas(value ?? [])),
-      hasPermission('checkins:team')
-        ? settle(() => checkinService.getTeam(mondayOf(localDay(new Date()))), (value) => setCheckins(value ?? []))
-        : Promise.resolve(),
-    ]).then(() => setReadAt(new Date()));
-  }, [hasPermission]);
-
-  useEffect(() => {
-    void load();
-    peopleService.getMembers().then((value) => setMembers(value ?? [])).catch(() => undefined);
-    peopleService.getDepartments().then((value) => setDepartments(value ?? [])).catch(() => undefined);
-
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void load();
-    }, HUDDLE_REFRESH_MS);
-    return () => window.clearInterval(timer);
-  }, [load]);
-
-  const people = useMemo(
-    () =>
-      departmentId
-        ? new Set(members.filter((member) => member.departmentId === departmentId).map((member) => member.id))
-        : null,
-    [departmentId, members],
-  );
-
-  const figures = useMemo(
-    () =>
-      huddleFigures({
-        today,
-        yesterday: yesterdayOf(today),
-        tasks,
-        plans,
-        auditRuns,
-        checkins,
-        ideas,
-        members: hasPermission('checkins:team') ? members : null,
-        people,
-        departmentId: departmentId || null,
-      }),
-    [today, tasks, plans, auditRuns, checkins, ideas, members, hasPermission, people, departmentId],
-  );
+  const { figures, members, departments, people, today, readAt } = useHuddle(departmentId);
 
   const nameOf = (id?: string) => {
     const member = members.find((candidate) => candidate.id === id);
@@ -141,6 +67,15 @@ const HuddlePage: React.FC = () => {
           <Button variant="outline" icon={Maximize2} type="button" onClick={fullScreen}>
             {t('huddle.fullScreen')}
           </Button>
+          {hasPermission('checkins:team') && (
+            <Link
+              to={departmentId ? `/huddle/wall?department=${departmentId}` : '/huddle/wall'}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            >
+              <MonitorUp className="h-4 w-4" aria-hidden="true" />
+              {t('wall.open')}
+            </Link>
+          )}
         </div>
       </div>
 

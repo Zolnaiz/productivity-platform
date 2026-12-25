@@ -79,7 +79,7 @@ export type Decision =
   | { kind: 'expense'; id: string; expense: ExpenseItem };
 
 /** Work a finding raised: it is a manager's business when nobody moves it, because the area stays as it was found. */
-const isFix = (task: WorkTask) => task.sourceType === 'audit_run' || task.sourceType === 'gemba_walk' || task.sourceType === 'five_s_red_tag';
+export const isFix = (task: WorkTask) => task.sourceType === 'audit_run' || task.sourceType === 'gemba_walk' || task.sourceType === 'five_s_red_tag';
 
 /**
  * What waits for this person, the most pressing of each kind first and the kinds taking turns, so thirty tasks with

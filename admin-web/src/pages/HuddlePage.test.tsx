@@ -3,9 +3,11 @@
  * the check-ins and the Gemba panel, and the read every two minutes. The figures themselves are huddle.test.ts.
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { localDay } from '../components/progress/progressBoard';
-import HuddlePage, { HUDDLE_REFRESH_MS } from './HuddlePage';
+import { HUDDLE_REFRESH_MS } from '../components/huddle/useHuddle';
+import HuddlePage from './HuddlePage';
 
 const mocks = vi.hoisted(() => ({
   permissions: new Set<string>(),
@@ -54,6 +56,12 @@ const tasks = [
   { id: 't3', title: 'Nobody took this', status: 'todo', dueDate: '2099-01-01' },
 ];
 
+const open = () =>
+  render(
+    <MemoryRouter>
+      <HuddlePage />
+    </MemoryRouter>,
+  );
 const number = (testId: string) => screen.getByTestId(testId).textContent;
 
 describe('HuddlePage', () => {
@@ -79,7 +87,7 @@ describe('HuddlePage', () => {
   });
 
   it('puts today, what is late, what nobody is on, and the 5S picture on one screen', async () => {
-    render(<HuddlePage />);
+    open();
 
     expect(await screen.findAllByText('Fix the conveyor guard')).not.toHaveLength(0);
     expect(number('due-today')).toBe('1');
@@ -96,7 +104,7 @@ describe('HuddlePage', () => {
   });
 
   it('narrows to one department: its people, its areas, and no "nobody on it" for everybody else', async () => {
-    render(<HuddlePage />);
+    open();
     await screen.findAllByText('Fix the conveyor guard');
     await screen.findByRole('option', { name: 'Assembly' });
 
@@ -110,7 +118,7 @@ describe('HuddlePage', () => {
   });
 
   it('reads the team check-ins and shows the Gemba panel only to the people allowed them', async () => {
-    const { unmount } = render(<HuddlePage />);
+    const { unmount } = open();
     await screen.findAllByText('Fix the conveyor guard');
     expect(mocks.getTeam).not.toHaveBeenCalled();
     expect(screen.queryByTestId('no-checkin')).toBeNull();
@@ -118,7 +126,7 @@ describe('HuddlePage', () => {
     unmount();
 
     mocks.permissions = new Set(['checkins:team', 'gemba:walk']);
-    render(<HuddlePage />);
+    open();
 
     expect(await screen.findByText('Forklift battery dies by noon')).toBeTruthy();
     expect(screen.getByTestId('no-checkin').textContent).toContain('Bold T');
@@ -129,7 +137,7 @@ describe('HuddlePage', () => {
     mocks.getIdeas.mockRejectedValue(new Error('offline'));
     mocks.getPlans.mockRejectedValue(new Error('offline'));
 
-    render(<HuddlePage />);
+    open();
 
     expect(await screen.findAllByText('Fix the conveyor guard')).not.toHaveLength(0);
     expect(number('below-standard')).toBe('0');
@@ -143,7 +151,7 @@ describe('HuddlePage', () => {
       timers.push({ run, every });
       return timers.length;
     }) as never);
-    render(<HuddlePage />);
+    open();
     await screen.findAllByText('Fix the conveyor guard');
     expect(mocks.getTasks).toHaveBeenCalledTimes(1);
     const refresh = timers.find((timer) => timer.every === HUDDLE_REFRESH_MS);
@@ -166,12 +174,21 @@ describe('HuddlePage', () => {
 
   it('asks the browser for full screen, for the TV on the wall', async () => {
     const requestFullscreen = vi.fn().mockResolvedValue(undefined);
-    render(<HuddlePage />);
+    open();
     await screen.findAllByText('Fix the conveyor guard');
     (screen.getByTestId('huddle') as HTMLElement & { requestFullscreen: unknown }).requestFullscreen = requestFullscreen;
 
     fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
 
     expect(requestFullscreen).toHaveBeenCalled();
+  });
+
+  it('opens the screen for the wall, for the same department, to whoever may run it', async () => {
+    mocks.permissions = new Set(['checkins:team']);
+    open();
+
+    fireEvent.change(await screen.findByLabelText('For'), { target: { value: 'd1' } });
+
+    expect(screen.getByRole('link', { name: 'Wall screen' }).getAttribute('href')).toBe('/huddle/wall?department=d1');
   });
 });
