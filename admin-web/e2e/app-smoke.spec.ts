@@ -177,6 +177,8 @@ test('a checklist can be walked from the label, and a failing area raises work',
   // The lowest answer to every question, which is the case that has to lead
   // somewhere rather than the case that passes.
   const rows = page.locator('form ol li');
+  // The questions are loaded after the form opens; counted before that, there are none to answer.
+  await expect(rows.first()).toBeVisible();
   const count = await rows.count();
   for (let index = 0; index < count; index += 1) {
     await rows.nth(index).getByRole('button', { name: '0', exact: true }).click();
