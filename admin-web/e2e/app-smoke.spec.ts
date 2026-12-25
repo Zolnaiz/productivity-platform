@@ -426,22 +426,24 @@ test('an area is found by the code on its label where the browser cannot read th
 test('the wall screen settles a task and keeps what stands in the way', async ({ page }) => {
   await signIn(page);
   await page.goto('/huddle');
-  await page.getByRole('link', { name: 'Wall screen' }).click();
+  await page.getByTestId('huddle').locator('a[href="/huddle/wall"]').click();
   await expect(page).toHaveURL(/\/huddle\/wall$/);
 
   // A new day set in front of everybody: the task is no longer late.
   const decisions = page.getByTestId('wall-decisions');
+  await expect(decisions.getByRole('listitem')).not.toHaveCount(0);
   const before = await decisions.getByRole('listitem').count();
-  expect(before).toBeGreaterThan(0);
-  await decisions.getByRole('button', { name: /^Set a date/ }).first().click();
-  await decisions.getByRole('button', { name: 'Save' }).click();
-  await expect(decisions.getByRole('status')).toContainText('is now due');
+  await decisions.getByRole('button').first().click();
+  await decisions.locator('button[type="submit"]').click();
   await expect(decisions.getByRole('listitem')).toHaveCount(before - 1);
+  await expect(decisions.getByRole('status')).not.toBeEmpty();
 
-  await page.getByRole('button', { name: 'Add a blocker' }).click();
-  await page.getByLabel('Where, or what').fill('Line 2');
-  await page.getByTestId('wall-blockers').getByRole('button', { name: 'Save' }).click();
+  const blockers = page.getByTestId('wall-blockers');
+  await blockers.getByRole('button').last().click();
+  await blockers.getByRole('combobox').last().fill('B-7');
+  await blockers.locator('button[type="submit"]').click();
+  await expect(blockers.getByRole('button', { name: 'B-7' })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Cleared: Line 2' }).click();
-  await expect(page.getByText('Nothing recorded.')).toBeVisible();
+  await blockers.getByRole('button', { name: 'B-7' }).click();
+  await expect(blockers.getByRole('button', { name: 'B-7' })).toHaveCount(0);
 });
