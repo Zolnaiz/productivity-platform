@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';
 import { bootApp, buildTeam, data, errorCode, layoutBody, previousMonth, Team, thisMonday, today } from './app';
 
@@ -295,6 +296,27 @@ describe('UC-08 5S аудит хийх (run a 5S audit) «include» create and n
     expect(Number(data(run).score)).toBe(20);
     const tasks = data<any[]>(await team.manager.get('/tasks'));
     expect(tasks.some((task) => task.sourceType === 'audit_run' && task.sourceId === data(run).id)).toBe(true);
+  });
+
+  it('alternative: what a second check finds goes onto the fix already open, and what does not apply is left out', async () => {
+    const open = data(await team.employee.get(`/five-s-areas/${zoneId}/open-fix`));
+    expect(open.open).toBe(true);
+    const id = randomUUID();
+    const run = await team.employee.post('/audit-runs', {
+      id, templateId, zoneId, status: 'submitted', fix: 'open',
+      answers: [{ questionId: 'q1', value: 1, note: 'Oil under the press' }, { questionId: 'q2', value: '', notApplicable: true }],
+    });
+    expect(run.status).toBe(201);
+    expect(data(run)).toMatchObject({ id });
+    expect(Number(data(run).score)).toBe(20);
+
+    const fixes = data<any[]>(await team.manager.get('/tasks')).filter((task) => task.sourceType === 'audit_run');
+    expect(fixes.some((task) => task.sourceId === id)).toBe(false);
+    const lines = (await Promise.all(fixes.map((task) => team.manager.get(`/tasks/${task.id}/checklist`)))).flatMap((answer) => data<any[]>(answer));
+    expect(lines.filter((line) => line.text.endsWith('Oil under the press (1/5)'))).toHaveLength(1);
+
+    // The same id again is another check, not a way to write over this one.
+    expect((await team.employee.post('/audit-runs', { id, templateId, zoneId, status: 'submitted', answers: [] })).status).toBe(409);
   });
 
   it('refused: an audit against a template that does not exist', async () => {
