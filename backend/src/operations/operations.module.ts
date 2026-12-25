@@ -38,6 +38,8 @@ import { WorkloadController } from './workload.controller';
 import { WorkloadService } from './workload.service';
 import { ProjectPlanController } from './project-plan.controller';
 import { ProjectPlanService } from './project-plan.service';
+import { BlockersController } from './blockers.controller';
+import { BlockersService } from './blockers.service';
 import { TaskCommentsController } from './task-comments.controller';
 import { TaskCommentsService } from './task-comments.service';
 import { ProjectTemplatesController } from './project-templates.controller';
@@ -94,6 +96,7 @@ import { OrgSetupController } from './org-setup.controller';
 import { OrgSetupService } from './org-setup.service';
 import { ProjectPhase } from './entities/project-phase.entity';
 import { TaskChecklistItem } from './entities/checklist-item.entity';
+import { Blocker } from './entities/blocker.entity';
 import { TaskComment } from './entities/task-comment.entity';
 import { MonthlySummaryService } from './monthly-summary.service';
 import { CheckinsController } from './checkins.controller';
@@ -141,6 +144,7 @@ import { NotificationsService } from './notifications.service';
       WorkTask,
       TaskChecklistItem,
       TaskComment,
+      Blocker,
       PersonProfile,
       OrgBranch,
       OrgTeam,
@@ -192,7 +196,7 @@ import { NotificationsService } from './notifications.service';
       Notification,
     ]),
   ],
-  controllers: [OperationsController, AttachmentsController, NotificationsController, ReportsController, IdeasController, CheckinsController, SusController, GembaController, AccountController, FeedbackController, NotesController, PersonalController, WorkloadController, DeliverablesController, TaskCommentsController, ProjectPlanController, ProjectTemplatesController, TrashController, PeopleController, ApprovalsController, SkillsController, PerformanceController, CareerController, DevelopmentController, PayController, HrAnalyticsController, MyCalendarController, OrgSetupController, DashboardLayoutController, LeaveController, MeController, CvFileController, PositionsController],
+  controllers: [OperationsController, AttachmentsController, NotificationsController, ReportsController, IdeasController, CheckinsController, SusController, GembaController, AccountController, FeedbackController, NotesController, PersonalController, WorkloadController, DeliverablesController, TaskCommentsController, BlockersController, ProjectPlanController, ProjectTemplatesController, TrashController, PeopleController, ApprovalsController, SkillsController, PerformanceController, CareerController, DevelopmentController, PayController, HrAnalyticsController, MyCalendarController, OrgSetupController, DashboardLayoutController, LeaveController, MeController, CvFileController, PositionsController],
   providers: [
     OperationsService,
     IdeasService,
@@ -204,6 +208,7 @@ import { NotificationsService } from './notifications.service';
     DeliverablesService,
     ProjectPlanService,
     TaskCommentsService,
+    BlockersService,
     ProjectTemplatesService,
     TrashService,
     CertificateReminderService,

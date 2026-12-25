@@ -28,6 +28,7 @@ export const liveTables = [
   'projects',
   'work_tasks',
   'task_comments',
+  'blockers',
   'work_logs',
   'time_entries',
   'audit_templates',
