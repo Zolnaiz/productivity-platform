@@ -280,7 +280,7 @@ describe('how every area stands', () => {
 
     await service.findAreaStanding({ ...user, role: 'user' });
 
-    expect(repositories.tasks.find.mock.calls[0][0].where).toMatchObject({ organizationId: 'org-1', assigneeId: 'user-1' });
+    expect((repositories.tasks.find.mock.calls as any[][])[0][0].where).toMatchObject({ organizationId: 'org-1', assigneeId: 'user-1' });
     expect(repositories.auditRuns.find).toHaveBeenCalledTimes(1);
   });
 });
