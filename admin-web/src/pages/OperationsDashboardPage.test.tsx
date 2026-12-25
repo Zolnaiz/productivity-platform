@@ -111,7 +111,7 @@ describe('OperationsDashboardPage', () => {
       'day-log',
     ]);
     expect(screen.getByRole('link', { name: 'Open the morning meeting' }).getAttribute('href')).toBe('/huddle');
-    expect(screen.getByText(/· Production, 2 people$/)).toBeTruthy();
+    expect(screen.getByText(/· Whole organization, 3 people$/)).toBeTruthy();
   });
 
   it('draws the widgets in the person’s order, leaves out hidden ones, and saves a new arrangement', async () => {

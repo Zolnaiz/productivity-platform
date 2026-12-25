@@ -249,7 +249,7 @@ export class OperationsController {
   @Patch('five-s-layouts/:id')
   @RequirePermission('zones:update')
   updateFiveSLayoutById(@Param('id') id: string, @Body() body: UpsertFiveSLayoutDto, @Request() req) {
-    return this.operationsService.upsertFiveSLayout(body, req.user, id, body.baseUpdatedAt);
+    return this.operationsService.upsertFiveSLayout(body, req.user, id, body.baseUpdatedAt, body.changes);
   }
 
   /*
@@ -324,7 +324,7 @@ export class OperationsController {
   @Patch('five-s-layout')
   @RequirePermission('zones:update')
   updateFiveSLayout(@Body() body: UpsertFiveSLayoutDto, @Request() req) {
-    return this.operationsService.upsertFiveSLayout(body, req.user, undefined, body.baseUpdatedAt);
+    return this.operationsService.upsertFiveSLayout(body, req.user, undefined, body.baseUpdatedAt, body.changes);
   }
 
   @Get('audit-templates')

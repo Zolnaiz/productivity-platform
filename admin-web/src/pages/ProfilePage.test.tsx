@@ -60,6 +60,16 @@ describe('a person’s own profile', () => {
     expect(screen.queryByText(/Demo Owner/)).toBeNull();
   });
 
+  it('counts what a viewer’s own records show, though the hours are not theirs to read', async () => {
+    const refused = { response: { status: 403, data: { errorCode: 'ACCESS_DENIED' } } };
+    mocks.getWorkLogs.mockRejectedValue(refused);
+    mocks.getTimeEntries.mockRejectedValue(refused);
+
+    render(<ProfilePage />);
+
+    await waitFor(() => expect(screen.getByTestId('profile-completed').textContent).toBe('1'));
+  });
+
   it('counts only their own work, this month, each hour once', async () => {
     render(<ProfilePage />);
 

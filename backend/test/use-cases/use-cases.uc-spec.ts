@@ -134,6 +134,63 @@ describe('UC-05 Улаан шошгоор дутагдал бүртгэх (raise
     expect(data(tagged).title).toBe('Broken pallet');
   });
 
+  it('alternative: tags raised at the same moment are all kept', async () => {
+    // A 5S walk is several people tagging one floor at once, and the whole plan is one row: each request read it,
+    // added its own tag and wrote it back, so only the last of eight was left.
+    const titles = Array.from({ length: 8 }, (_, index) => `Together ${index}`);
+    const answers = await Promise.all(
+      titles.map((title) => team.employee.post(`/five-s-layouts/${planId}/zones/${zoneId}/red-tags`, { title })),
+    );
+    expect(answers.map((answer) => answer.status)).toEqual(titles.map(() => 201));
+
+    const plan = data(await team.owner.get(`/five-s-layout?id=${planId}`));
+    const kept = plan.zones.find((zone: any) => zone.id === zoneId).redTags.map((redTag: any) => redTag.title);
+    expect(kept).toEqual(expect.arrayContaining(titles));
+  });
+
+  it('alternative: a tag, a cleaning, an audit and a plan save at the same moment are all kept', async () => {
+    const plan = data(await team.owner.get(`/five-s-layout?id=${planId}`));
+    const renamed = plan.zones.map((zone: any) => ({ ...zone, standard: 'Named by the editor' }));
+    const [tagged, cleaned, audited, saved] = await Promise.all([
+      team.employee.post(`/five-s-layouts/${planId}/zones/${zoneId}/red-tags`, { title: 'While others write' }),
+      team.employee.post(`/five-s-layouts/${planId}/zones/${zoneId}/cleaned`),
+      team.employee.post('/audit-runs', {
+        templateId, zoneId, status: 'submitted',
+        answers: [{ questionId: 'q1', value: 5 }, { questionId: 'q2', value: 4 }],
+      }),
+      team.owner.patch(`/five-s-layouts/${planId}`, { ...layoutBody(plan, renamed), baseUpdatedAt: plan.updatedAt }),
+    ]);
+    expect([tagged.status, cleaned.status, audited.status, saved.status]).toEqual([201, 201, 201, 200]);
+
+    const after = data(await team.owner.get(`/five-s-layout?id=${planId}`)).zones.find((zone: any) => zone.id === zoneId);
+    expect(after.redTags.map((redTag: any) => redTag.title)).toContain('While others write');
+    expect(after.lastCleanedAt).toBe(today());
+    expect(after.lastAuditScore).toBe(90);
+    expect(after.standard).toBe('Named by the editor');
+  });
+
+  it('alternative: two people save the area table, and neither undoes the other', async () => {
+    const made = data(await team.owner.post('/five-s-layouts', { name: 'Second floor', site: 'Plant' }));
+    const area = (id: string, code: string, name: string) => ({
+      id, code, name, color: '#38bdf8', x: 40, y: 40, width: 190, height: 118,
+      contents: '', standard: '', labelText: '', stage: 'sort', auditFrequency: 'weekly',
+    });
+    // Both have this copy open; each changes one row, and the table is saved whole.
+    const opened = data(await team.owner.patch(`/five-s-layouts/${made.id}`, layoutBody(made, [area('b1', 'B01', 'Press'), area('b2', 'B02', 'Store')])));
+    const save = (who: typeof team.owner, id: string, name: string) =>
+      who.patch(`/five-s-layouts/${made.id}`, {
+        ...layoutBody(opened, opened.zones.map((zone: any) => (zone.id === id ? { ...zone, name } : zone))),
+        baseUpdatedAt: opened.updatedAt,
+        changes: { zones: [{ id, fields: ['name'] }], removedZones: [], redTags: [], removedRedTags: [], parts: [] },
+      });
+    expect((await save(team.owner, 'b1', 'Press line')).status).toBe(200);
+    expect((await save(team.manager, 'b2', 'Main store')).status).toBe(200);
+
+    const names = data(await team.owner.get(`/five-s-layout?id=${made.id}`)).zones.map((zone: any) => zone.name);
+    expect(names).toEqual(['Press line', 'Main store']);
+    expect((await team.owner.del(`/five-s-layouts/${made.id}`)).status).toBe(200);
+  });
+
   it('alternative: a red tag on a zone that does not exist is refused', async () => {
     const response = await team.employee.post(`/five-s-layouts/${planId}/zones/no-such-zone/red-tags`, { title: 'Ghost' });
     expect(response.status).toBe(404);
@@ -294,8 +351,61 @@ describe('UC-08 5S аудит хийх (run a 5S audit) «include» create and n
     });
     expect(run.status).toBe(201);
     expect(Number(data(run).score)).toBe(20);
+    // The area is still waiting for the fix the walk before this one raised.
     const tasks = data<any[]>(await team.manager.get('/tasks'));
-    expect(tasks.some((task) => task.sourceType === 'audit_run' && task.sourceId === data(run).id)).toBe(true);
+    const open = tasks.filter((task) => task.sourceType === 'audit_run' && task.status !== 'done' && task.titleParams.place === 'A01 - Assembly');
+    expect(open).toHaveLength(1);
+  });
+
+  it('alternative: an area that fails again before it is fixed gets no second task', async () => {
+    // A plan of its own, so the areas other tests walk are left as they are.
+    const plan = data(await team.owner.post('/five-s-layouts', { name: 'Third floor', site: 'Plant' }));
+    const area = `zone-again-${Date.now()}`;
+    await team.owner.patch(`/five-s-layouts/${plan.id}`, layoutBody(plan, [{
+      id: area, code: 'D01', name: 'Dispatch', color: '#38bdf8', x: 40, y: 40, width: 190, height: 118,
+      contents: '', standard: '', labelText: '', stage: 'sort', auditFrequency: 'daily', ownerId: team.employeeId,
+    }]));
+    const walk = async (value: number) => data(await team.employee.post('/audit-runs', {
+      templateId, zoneId: area, status: 'submitted', answers: [{ questionId: 'q1', value }, { questionId: 'q2', value }],
+    }));
+    const runs = [await walk(1), await walk(2)];
+    const fixes = async () =>
+      data<any[]>(await team.manager.get('/tasks')).filter((task) => task.sourceType === 'audit_run' && runs.some((run) => run.id === task.sourceId));
+
+    const [fix, ...more] = await fixes();
+    expect(more).toEqual([]);
+    expect(fix.sourceId).toBe(runs[0].id);
+
+    // Once it is fixed, falling short again is a new finding.
+    expect((await team.employee.patch(`/tasks/${fix.id}`, { status: 'done' })).status).toBe(200);
+    runs.push(await walk(1));
+    expect((await fixes()).map((task) => task.sourceId).sort()).toEqual([runs[0].id, runs[2].id].sort());
+    expect((await team.owner.del(`/five-s-layouts/${plan.id}`)).status).toBe(200);
+  });
+
+  it('refused: a finished audit with a question nobody answered; as a draft it is kept', async () => {
+    const half = { templateId, zoneId, answers: [{ questionId: 'q1', value: 5 }] };
+    const refused = await team.employee.post('/audit-runs', { ...half, status: 'submitted' });
+    expect(refused.status).toBe(400);
+    expect(errorCode(refused)).toBe('QUESTIONS_UNANSWERED');
+    expect((await team.employee.post('/audit-runs', { ...half, status: 'draft' })).status).toBe(201);
+  });
+
+  it('refused: nobody audits under somebody else’s name', async () => {
+    const run = await team.employee.post('/audit-runs', {
+      templateId, zoneId, status: 'submitted', auditorId: team.ownerId,
+      answers: [{ questionId: 'q1', value: 5 }, { questionId: 'q2', value: 5 }],
+    });
+    expect(run.status).toBe(201);
+    expect(data(run).auditorId).toBe(team.employeeId);
+  });
+
+  it('refused: a checklist with nothing to score', async () => {
+    const response = await team.owner.post('/audit-templates', {
+      title: 'Notes only', category: '5s', questions: [{ id: 'q1', text: 'What did you see?', type: 'text' }],
+    });
+    expect(response.status).toBe(400);
+    expect(errorCode(response)).toBe('CHECKLIST_NOT_SCORED');
   });
 
   it('alternative: what a second check finds goes onto the fix already open, and what does not apply is left out', async () => {
@@ -303,7 +413,7 @@ describe('UC-08 5S аудит хийх (run a 5S audit) «include» create and n
     expect(open.open).toBe(true);
     const id = randomUUID();
     const run = await team.employee.post('/audit-runs', {
-      id, templateId, zoneId, status: 'submitted', fix: 'open',
+      id, templateId, zoneId, status: 'submitted',
       answers: [{ questionId: 'q1', value: 1, note: 'Oil under the press' }, { questionId: 'q2', value: '', notApplicable: true }],
     });
     expect(run.status).toBe(201);
@@ -428,11 +538,14 @@ describe('UC-14 Багийн бүтээмжийг дүгнэх (review team prod
   });
 
   it('main (PDCA check): an audit-raised fix is verified by the next audit of its area', async () => {
+    // An area has one open fix at a time: what earlier tests left open is finished first.
+    const fixes = async () => data<any[]>(await team.manager.get('/tasks')).filter((task) => task.sourceType === 'audit_run' && task.status !== 'done');
+    for (const left of await fixes()) await team.manager.patch(`/tasks/${left.id}`, { status: 'done' });
     const failing = data(await team.employee.post('/audit-runs', {
       templateId, zoneId, status: 'submitted',
       answers: [{ questionId: 'q1', value: 1 }, { questionId: 'q2', value: 1 }],
     }));
-    const fix = data<any[]>(await team.manager.get('/tasks')).find((task) => task.sourceType === 'audit_run' && task.sourceId === failing.id);
+    const fix = (await fixes()).find((task) => task.sourceId === failing.id);
     expect(fix).toBeTruthy();
     await team.manager.patch(`/tasks/${fix.id}`, { status: 'done' });
     await team.employee.post('/audit-runs', { templateId, zoneId, status: 'submitted', answers: [{ questionId: 'q1', value: 5 }, { questionId: 'q2', value: 5 }] });
@@ -535,6 +648,30 @@ describe('UC-17 Хэрэглэгч урьж, эрх олгох (invite users and
 
   it('refused: an employee cannot invite anybody', async () => {
     expect((await team.employee.post('/auth/invitations', { email: 'x@uc.test', role: 'user' })).status).toBe(403);
+  });
+
+  it('alternative: somebody who was removed is invited again and comes back as themselves', async () => {
+    // Removing keeps the row, address and all, so accepting the new invitation used to end in a server error.
+    const email = `back.${Date.now()}@uc.test`;
+    const join = async (by: typeof team.owner, firstName: string) => {
+      const { token } = data(await by.post('/auth/invitations', { email, role: 'user' }));
+      return team.anonymous.post(`/auth/invitations/token/${token}/accept`, { firstName, lastName: 'Again', password: 'Password123' });
+    };
+    const idOf = async () => data(await team.anonymous.post('/auth/login', { email, password: 'Password123' })).user.id;
+    expect((await join(team.owner, 'First')).status).toBe(201);
+    const id = await idOf();
+    expect((await team.owner.del(`/users/${id}`)).status).toBe(200);
+    expect((await team.anonymous.post('/auth/login', { email, password: 'Password123' })).status).toBe(401);
+
+    expect((await join(team.owner, 'Second')).status).toBe(201);
+    // The same person: what they did before is still theirs.
+    expect(await idOf()).toBe(id);
+
+    // Removed here and taken on by another company, they start there with a new account.
+    expect((await team.owner.del(`/users/${id}`)).status).toBe(200);
+    const elsewhere = await buildTeam(app);
+    expect((await join(elsewhere.owner, 'Third')).status).toBe(201);
+    expect(await idOf()).not.toBe(id);
   });
 });
 
@@ -670,6 +807,39 @@ describe('UC-20 Аудитын шалгах хуудас боловсруула�
 
   it('refused: an employee cannot create a checklist', async () => {
     expect((await team.employee.post('/audit-templates', { title: 'Mine', category: '5s' })).status).toBe(403);
+  });
+});
+
+describe('Үнэлгээ бөглөх (answer an assessment)', () => {
+  const questions = [
+    { id: 'q1', text: 'Is work planned a week ahead?', type: 'yes_no' },
+    { id: 'q2', text: 'How clear are priorities?', type: 'score', maxScore: 4 },
+    { id: 'q3', text: 'What gets in the way?', type: 'text' },
+  ];
+  const publish = async (by: typeof team.owner) => data(await by.post('/assessment-templates', { title: 'Working week', type: 'survey', status: 'published', questions })).id;
+
+  it('main: the server works out the score and signs it with the name of whoever answered', async () => {
+    const response = await team.employee.post('/assessment-responses', {
+      templateId: await publish(team.owner), status: 'reviewed', score: 100, respondent: 'Owner Test', respondentId: team.ownerId,
+      answers: [{ questionId: 'q1', value: false }, { questionId: 'q2', value: 1 }, { questionId: 'q3', value: 'Late orders' }],
+    });
+    expect(response.status).toBe(201);
+    // 0 + 1 of 1 + 4, theirs, and nobody has reviewed it yet - whatever the request said.
+    expect(data(response)).toMatchObject({ score: 20, respondent: 'Employee Test', respondentId: team.employeeId, status: 'submitted' });
+
+    const raised = await team.manager.patch(`/assessment-responses/${data(response).id}`, { status: 'reviewed', score: 95, respondent: 'Somebody Else' });
+    expect(raised.status).toBe(200);
+    expect(data(raised)).toMatchObject({ status: 'reviewed', score: 20, respondent: 'Employee Test' });
+  });
+
+  it('refused: a question left out, and a questionnaire of another organization', async () => {
+    const half = { status: 'submitted', answers: [{ questionId: 'q1', value: true }] };
+    const refused = await team.employee.post('/assessment-responses', { ...half, templateId: await publish(team.owner) });
+    expect(refused.status).toBe(400);
+    expect(errorCode(refused)).toBe('QUESTIONS_UNANSWERED');
+
+    const elsewhere = await buildTeam(app);
+    expect((await team.employee.post('/assessment-responses', { ...half, templateId: await publish(elsewhere.owner) })).status).toBe(404);
   });
 });
 

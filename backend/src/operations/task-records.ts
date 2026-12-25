@@ -6,6 +6,7 @@
  * corrective work through createTask so it is deduped and announced the same way.
  */
 import { IsNull, Repository, Not } from 'typeorm';
+import { changeOne } from '../shared/concurrency/change-one';
 import { assertNotStale } from '../shared/concurrency/expected';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { User } from '../users/entities/user.entity';
@@ -395,49 +396,45 @@ export class TaskRecords {
     // building had one floor plan these were the same thing; with a plan per
     // floor, looking only at the first means a tag raised upstairs is never
     // closed and nothing says why.
-    const layout = await this.deps.fiveS.layoutHolding(user, (candidate) =>
+    const holding = await this.deps.fiveS.layoutHolding(user, (candidate) =>
       (candidate.zones ?? []).some((zone) =>
         (zone.redTags ?? []).some((redTag: Record<string, any>) => redTag.id === task.sourceId),
       ),
     );
 
-    if (!layout) {
+    if (!holding) {
       return;
     }
 
     const closedAt = new Date().toISOString();
-    let matched = false;
 
-    const zones = layout.zones.map((zone) => {
-      if (!Array.isArray(zone.redTags)) {
-        return zone;
-      }
+    await changeOne(this.deps.fiveSLayouts, { id: holding.id }, (layout) => {
+      let matched = false;
 
-      let changed = false;
-      const redTags = zone.redTags.map((redTag: Record<string, any>) => {
-        if (redTag.id !== task.sourceId || redTag.closedAt) {
-          return redTag;
+      layout.zones = layout.zones.map((zone) => {
+        if (!Array.isArray(zone.redTags)) {
+          return zone;
         }
 
-        changed = true;
-        matched = true;
-        // Only `closedAt` is set. Whether the item was disposed of or returned
-        // is a decision somebody makes in the holding-area review; finishing
-        // the cleanup task says the work happened, not which way it went.
-        return { ...redTag, closedAt };
+        let changed = false;
+        const redTags = zone.redTags.map((redTag: Record<string, any>) => {
+          if (redTag.id !== task.sourceId || redTag.closedAt) {
+            return redTag;
+          }
+
+          changed = true;
+          matched = true;
+          // Only `closedAt` is set. Whether the item was disposed of or returned
+          // is a decision somebody makes in the holding-area review; finishing
+          // the cleanup task says the work happened, not which way it went.
+          return { ...redTag, closedAt };
+        });
+
+        return changed ? { ...zone, redTags } : zone;
       });
 
-      // Only the zone holding the tag is rewritten; the rest keep their
-      // identity, so an unrelated concurrent edit has less to collide with.
-      return changed ? { ...zone, redTags } : zone;
+      return matched;
     });
-
-    if (!matched) {
-      return;
-    }
-
-    layout.zones = zones;
-    await this.deps.fiveSLayouts.save(layout);
   }
 
   /**
@@ -455,29 +452,23 @@ export class TaskRecords {
       return;
     }
 
-    const { guidelines } = this.deps;
-    const register = await guidelines.findOne({ where: { organizationId: task.organizationId } });
-    const improvements = register?.records?.improvements;
+    await changeOne(this.deps.guidelines, { organizationId: task.organizationId }, (register) => {
+      const improvements = register.records?.improvements;
+      if (!Array.isArray(improvements)) return false;
 
-    if (!register || !Array.isArray(improvements)) {
-      return;
-    }
+      let matched = false;
+      const next = improvements.map((item: Record<string, unknown>) => {
+        if (item?.id !== task.sourceId || !['open', 'in_progress'].includes(String(item.status))) {
+          return item;
+        }
 
-    let matched = false;
-    const next = improvements.map((item: Record<string, unknown>) => {
-      if (item?.id !== task.sourceId || !['open', 'in_progress'].includes(String(item.status))) {
-        return item;
-      }
+        matched = true;
+        return { ...item, status: 'management_review' };
+      });
+      if (!matched) return false;
 
-      matched = true;
-      return { ...item, status: 'management_review' };
+      register.records = { ...register.records, improvements: next, updatedAt: new Date().toISOString() };
+      return true;
     });
-
-    if (!matched) {
-      return;
-    }
-
-    register.records = { ...register.records, improvements: next, updatedAt: new Date().toISOString() };
-    await guidelines.save(register);
   }
 }

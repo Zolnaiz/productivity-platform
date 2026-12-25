@@ -162,6 +162,37 @@ describe('walking a checklist in the area it is about', () => {
     expect(onRecorded).not.toHaveBeenCalled();
   });
 
+  it('does not record a walk with a question left out: it says so and goes to that question', async () => {
+    // Pressed by accident on an empty checklist, it used to record 0 %, paint the area red and raise urgent work.
+    serviceMocks.getAuditTemplates.mockResolvedValue([
+      template({
+        questions: [
+          { id: 'q1', text: 'How clear is the aisle?', type: 'score', maxScore: 4 },
+          { id: 'q2', text: 'Is the floor swept?', type: 'yes_no' },
+          { id: 'q3', text: 'Anything else?', type: 'text' },
+        ],
+      }),
+    ]);
+    renderWalk();
+    fireEvent.click(await screen.findByRole('button', { name: '0' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Record the check' }));
+
+    expect(screen.getByRole('alert').textContent).toBe('1 question is not answered yet.');
+    expect(serviceMocks.createAuditRun).not.toHaveBeenCalled();
+    const left = screen.getByRole('group', { name: 'Is the floor swept?' });
+    expect(left.contains(document.activeElement)).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'No' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Record the check' }));
+    await waitFor(() => expect(serviceMocks.createAuditRun).toHaveBeenCalledTimes(1));
+    expect(serviceMocks.createAuditRun.mock.calls[0][0].answers).toEqual([
+      { questionId: 'q1', value: 0 },
+      { questionId: 'q2', value: false },
+      { questionId: 'q3', value: '' },
+    ]);
+  });
+
   it('hands back the run the server stored', async () => {
     const onRecorded = vi.fn();
     serviceMocks.createAuditRun.mockResolvedValue({ id: 'run-1', score: 62, createdAt: 'x' });

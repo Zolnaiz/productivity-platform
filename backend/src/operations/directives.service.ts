@@ -179,7 +179,7 @@ export class DirectivesService {
         body: directive.dueDate ? `Due ${directive.dueDate}` : '',
         bodyKey: directive.dueDate ? 'raised.dueOn' : undefined,
         bodyParams: directive.dueDate ? { date: String(directive.dueDate).slice(0, 10) } : undefined,
-        link: '/home',
+        link: '/dashboard',
         sourceType: 'directive',
         sourceId: `${directive.id}:${titleKey}`,
       });

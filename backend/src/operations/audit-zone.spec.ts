@@ -1,5 +1,6 @@
 /** Unit test for audit-zone.ts: audit runs update the zone they audited. */
 import { OperationsService } from './operations.service';
+import { withLockedRow } from '../../test/support/locked-row';
 
 const createRepository = () => ({
   find: jest.fn(),
@@ -14,7 +15,8 @@ const createService = () => {
 
   const repositories = {
     projects: createRepository(),
-    tasks: createRepository(),
+    // No fix is open for any area unless a test says so.
+    tasks: { ...createRepository(), find: jest.fn(async (): Promise<any[]> => []) },
     workLogs: createRepository(),
     timeEntries: createRepository(),
     // A run is refused unless its checklist exists, so the checklist is found by default.
@@ -24,9 +26,9 @@ const createService = () => {
     assessmentResponses: createRepository(),
     expenses: createRepository(),
     dailyGoals: createRepository(),
-    fiveSLayouts: createRepository(),
+    fiveSLayouts: withLockedRow(createRepository()),
     departments: createRepository(),
-    guidelines: createRepository(),
+    guidelines: withLockedRow(createRepository()),
     layoutVersions: createRepository(),
   };
 
@@ -383,6 +385,22 @@ describe('a failing audit raises the work it calls for', () => {
     expect(saved.score).toBe(20);
     expect(repositories.tasks.save).toHaveBeenCalledTimes(1);
     expect(repositories.tasks.save.mock.calls[0][0].priority).toBe('high');
+  });
+
+  it('neither paints the area nor raises work from a checklist that measures nothing', async () => {
+    // Checklists with only written answers can no longer be made, but some were: each walk was a 0 % and an urgent task.
+    const { service, repositories } = createService();
+    repositories.auditTemplates.findOne.mockResolvedValue({
+      id: 't-1',
+      questions: [{ id: 'q1', text: 'What did you see?', type: 'text' }],
+    } as never);
+    repositories.fiveSLayouts.find.mockResolvedValue([layoutWith([zone()])]);
+    withRunId(repositories);
+
+    await service.createAuditRun(failingRun({ score: 0, answers: [{ questionId: 'q1', value: 'Tidy' }] }) as any, user);
+
+    expect(repositories.fiveSLayouts.save).not.toHaveBeenCalled();
+    expect(repositories.tasks.save).not.toHaveBeenCalled();
   });
 
   it('still records the audit when the follow-up cannot be raised', async () => {

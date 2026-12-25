@@ -59,6 +59,8 @@ const managerRoles = ['manager', 'admin', 'organization_admin', 'super_admin'];
 /** Whether this person runs other people's work, and so reads the organization's figures. */
 export const runsOthersWork = (userRoles: readonly string[]) => managerRoles.some((role) => userRoles.includes(role));
 const ownerRoles = ['super_admin'];
+// Everybody but a viewer, whom the server refuses these pages: their own hours, goals, week, requests and expenses.
+const staffRoles = ['user', ...managerRoles];
 
 export const sections: NavSection[] = [
   {
@@ -68,7 +70,7 @@ export const sections: NavSection[] = [
     icon: Sun,
     pages: [
       { path: '/dashboard', labelKey: 'nav.today' },
-      { path: '/goals', labelKey: 'nav.goals' },
+      { path: '/goals', labelKey: 'nav.goals', roles: staffRoles },
       { path: '/calendar', labelKey: 'nav.calendar' },
       { path: '/notes', labelKey: 'nav.notes' },
       { path: '/badges', labelKey: 'nav.badges' },
@@ -95,8 +97,8 @@ export const sections: NavSection[] = [
       { path: '/tasks', labelKey: 'nav.tasks' },
       { path: '/projects', labelKey: 'nav.projects' },
       { path: '/plan', labelKey: 'nav.monthPlan' },
-      { path: '/work-logs', labelKey: 'nav.workLogs' },
-      { path: '/weekly', labelKey: 'nav.weekly' },
+      { path: '/work-logs', labelKey: 'nav.workLogs', roles: staffRoles },
+      { path: '/weekly', labelKey: 'nav.weekly', roles: staffRoles },
     ],
   },
   {
@@ -139,7 +141,7 @@ export const sections: NavSection[] = [
     pages: [
       { path: '/notifications', labelKey: 'nav.notifications' },
       // Requests and decisions (M1); the ones waiting for me also show in the action centre.
-      { path: '/requests', labelKey: 'nav.requests' },
+      { path: '/requests', labelKey: 'nav.requests', roles: staffRoles },
     ],
   },
   {
@@ -155,7 +157,7 @@ export const sections: NavSection[] = [
       { path: '/hr-analytics', labelKey: 'nav.hrAnalytics', roles: managerRoles },
       // Monitoring and evaluation: pillars, indicators, targets, forecasts; productivity by department (M&E).
       { path: '/monitoring', labelKey: 'nav.monitoring', roles: managerRoles },
-      { path: '/expenses', labelKey: 'nav.expenses' },
+      { path: '/expenses', labelKey: 'nav.expenses', roles: staffRoles },
     ],
   },
   {

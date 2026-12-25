@@ -151,6 +151,22 @@ const api = axios.create({
   timeout: 30000,
 });
 
+/** How long to wait before sending again a request whose answer was lost. */
+export const NETWORK_RETRY_DELAY_MS = 1000;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Whether the server said the session is over.
+ *
+ * Only that signs a person out. A gateway answering for a server that is being restarted, a request to slow down, a
+ * dropped connection - none of them says anything about the session, and all of them pass.
+ */
+export const isSessionOver = (error: unknown) => {
+  const status = (error as { response?: { status?: number } } | undefined)?.response?.status;
+  return status !== undefined && status >= 400 && status < 500 && ![408, 425, 429].includes(status);
+};
+
 /** The refresh under way, which every caller that needs one waits for. */
 let refreshing: Promise<string> | null = null;
 
@@ -165,13 +181,21 @@ let refreshing: Promise<string> | null = null;
  * A browser signed in before the cookie existed still holds its refresh token
  * in storage: it is sent once, the server answers with the cookie, and the
  * stored copy is removed.
+ *
+ * Asked once more when the server did not really answer; see [isSessionOver].
  */
 export const refreshSession = (): Promise<string> =>
   (refreshing ??= (async () => {
     const legacy = localStorage.getItem('refreshToken');
-    const response = await axios.post(`${API_BASE_URL}/auth/refresh`, legacy ? { refreshToken: legacy } : {}, {
-      headers: SESSION_COOKIE_HEADER,
-      withCredentials: true,
+    const ask = () =>
+      axios.post(`${API_BASE_URL}/auth/refresh`, legacy ? { refreshToken: legacy } : {}, {
+        headers: SESSION_COOKIE_HEADER,
+        withCredentials: true,
+      });
+    const response = await ask().catch(async (error) => {
+      if (isSessionOver(error)) throw error;
+      await wait(NETWORK_RETRY_DELAY_MS);
+      return ask();
     });
     const { token } = normalizeTokenResponse(response.data);
 
@@ -218,9 +242,6 @@ api.interceptors.request.use(
 const isAuthChallengeUrl = (url?: string) =>
   Boolean(url && /\/auth\/(login|register|refresh|forgot-password|reset-password)$/.test(url));
 
-/** How long to wait before sending again a request whose answer was lost. */
-export const NETWORK_RETRY_DELAY_MS = 1000;
-
 /**
  * Whether a request whose answer never came may simply be sent again: reading (GET), replacing (PUT) and a POST
  * with its Idempotency-Key are the same however often they arrive. A PATCH or DELETE is not retried: its second
@@ -240,7 +261,7 @@ api.interceptors.response.use(
     // No answer at all - the connection dropped or timed out - is sent once more, a moment later, when that is safe.
     if (originalRequest && !error.response && !axios.isCancel(error) && !originalRequest._resent && mayResend(originalRequest)) {
       originalRequest._resent = true;
-      await new Promise((resolve) => setTimeout(resolve, NETWORK_RETRY_DELAY_MS));
+      await wait(NETWORK_RETRY_DELAY_MS);
       return api(originalRequest);
     }
 
@@ -258,10 +279,12 @@ api.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${token}`;
         return api(originalRequest);
       } catch (refreshError) {
-        // Refresh token бас хүчингүй бол нэвтрэх хуудас руу шилжих
-        clearSession();
-        
-        window.location.href = '/login';
+        // Refresh token бас хүчингүй бол нэвтрэх хуудас руу шилжих. Not when the server merely did not answer: this
+        // request fails, the page says so, and the next one asks again.
+        if (isSessionOver(refreshError)) {
+          clearSession();
+          window.location.href = '/login';
+        }
         return Promise.reject(refreshError);
       }
     }

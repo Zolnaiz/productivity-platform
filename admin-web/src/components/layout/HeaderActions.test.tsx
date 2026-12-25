@@ -13,7 +13,7 @@ const authState = vi.hoisted(() => ({
 const unreadCount = vi.hoisted(() => vi.fn());
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => authState }));
-vi.mock('../../services/notification.service', () => ({ notificationService: { unreadCount } }));
+vi.mock('../../services/notification.service', () => ({ notificationService: { unreadCount, onRead: () => () => undefined } }));
 
 const renderActions = () =>
   render(

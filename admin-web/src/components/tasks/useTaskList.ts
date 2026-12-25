@@ -62,7 +62,8 @@ export const useTaskList = (canAssign: boolean, me?: string) => {
     [],
   );
 
-  const create = async (fields: TaskDraft) => {
+  /** False when the server did not take it and there is nothing else to offer: the form then comes back as it was typed. */
+  const create = async (fields: TaskDraft): Promise<boolean> => {
     setError(null);
     const id = `local-${Date.now()}`;
     const placeholder: WorkTask = {
@@ -86,14 +87,16 @@ export const useTaskList = (canAssign: boolean, me?: string) => {
       change(id, saved);
       setMade((current) => current.map((one) => (one === id ? saved.id : one)));
       if (wasAskedFor(saved)) setNotice(t('tasks.requestSent'));
+      return true;
     } catch (createError) {
       setTasks((current) => current.filter((task) => task.id !== id));
       if (errorCodeOf(createError) === 'ASSIGNMENT_OVER_LIMIT') {
         setError(apiErrorMessage(createError, t));
         setOverLimit(fields);
-      } else {
-        setError(t('tasks.saveFailed'));
+        return true;
       }
+      setError(`${t('tasks.saveFailed')} ${apiErrorMessage(createError, t)}`);
+      return false;
     }
   };
 
@@ -178,6 +181,7 @@ export const useTaskList = (canAssign: boolean, me?: string) => {
     tasks, members, projects, unit, made, loading,
     error, notice, overLimit: Boolean(overLimit),
     clearNotice: () => setNotice(null),
+    clearError: () => setError(null),
     create, askAdministrator, update, move, handIn, reviewed, remove,
   };
 };

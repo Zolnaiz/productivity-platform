@@ -26,6 +26,7 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { clearRefreshCookie, deliverSession, readRefreshCookie } from './session-cookie';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
+import { LimitSignIns } from '../shared/guards/client-throttler.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -58,8 +59,7 @@ export class AuthController {
     return deliverSession(req, res, await this.authService.register(registerDto), this.secureCookies);
   }
 
-  // Per client: slows password guessing to ten tries a minute.
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @LimitSignIns()
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
@@ -67,7 +67,13 @@ export class AuthController {
     return deliverSession(req, res, await this.authService.login(loginDto), this.secureCookies);
   }
 
-  /** The refresh token comes in the body (the phone) or the HttpOnly cookie (the browser). */
+  /**
+   * The refresh token comes in the body (the phone) or the HttpOnly cookie (the browser).
+   *
+   * Every page that is opened or reloaded asks once, with no access token yet to say whose it is, so this is counted
+   * for a whole office at one address.
+   */
+  @Throttle({ default: { limit: 1200, ttl: 60_000 } })
   @Public()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)

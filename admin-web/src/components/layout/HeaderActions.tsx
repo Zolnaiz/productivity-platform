@@ -12,7 +12,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Bell, ChevronDown, HelpCircle, LogOut, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
-import { notificationService } from '../../services/notification.service';
+import { useUnreadCount } from '../../hooks/useUnreadCount';
 import { initialsOf } from '../common/initials';
 import LanguageToggle from './LanguageToggle';
 import ThemeToggle from './ThemeToggle';
@@ -29,20 +29,9 @@ const HeaderActions: React.FC = () => {
    * shows nothing rather than a zero: a count that is wrong is worse than a
    * count that is absent.
    */
-  const [unread, setUnread] = useState(0);
+  const unread = useUnreadCount();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let active = true;
-    notificationService
-      .unreadCount()
-      .then((result) => active && setUnread(result.unread))
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
 
   // The menu closes on a click outside it and on Escape, as menus do.
   useEffect(() => {

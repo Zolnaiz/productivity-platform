@@ -287,10 +287,12 @@ void main() {
     expect(adapter.requests.where((r) => r.path == '/five-s-layouts').length, 2);
   });
 
-  testWidgets('puts the findings onto the open fix, or a new one when chosen', (tester) async {
-    for (final onto in [true, false]) {
-      final (api, adapter) = await _server(
-          openFix: {'open': true, 'assignee': 'Bat Dorj', 'dueDate': '2026-10-02'});
+  testWidgets('says which work the findings go onto: the open fix, or a new task when there is none', (tester) async {
+    for (final (fix, told) in [
+      ({'open': true, 'assignee': 'Bat Dorj', 'dueDate': '2026-10-02'}, 'Bat Dorj, Due 2026-10-02'),
+      (<String, dynamic>{'open': false}, 'A new task is raised'),
+    ]) {
+      final (api, _) = await _server(openFix: fix);
       await _pump(tester, api);
       await _openWalk(tester);
       await tester.tap(find.byKey(const Key('answer-q1-1')));
@@ -299,16 +301,7 @@ void main() {
       await _next(tester);
       await _next(tester);
 
-      expect(find.text('Bat Dorj, Due 2026-10-02'), findsOneWidget);
-      if (!onto) {
-        await tester.ensureVisible(find.byKey(const Key('fix-new')));
-        await tester.tap(find.byKey(const Key('fix-new')));
-        await tester.pump();
-      }
-      await tester.tap(find.byKey(const Key('audit-save')));
-      await tester.pumpAndSettle();
-
-      expect(_posted(adapter)['fix'], onto ? 'open' : null);
+      expect(find.descendant(of: find.byKey(const Key('fix-target')), matching: find.text(told)), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     }
   });

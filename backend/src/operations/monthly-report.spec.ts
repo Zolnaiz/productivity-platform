@@ -63,6 +63,18 @@ describe('what a month says was finished', () => {
     expect(report(all, '2026-03').kpis.completionRate).toBe(100);
   });
 
+  it('names each project with the progress its tasks show, as the month’s average already does', () => {
+    const all = organization({
+      projects: [{ id: 'p1', name: 'Line 1', progress: 0 }],
+      tasks: [
+        { id: 't1', projectId: 'p1', status: 'done', dueDate: '2026-03-10', completedAt: '2026-03-09T03:00:00Z' },
+        { id: 't2', projectId: 'p1', status: 'done', dueDate: '2026-03-11', completedAt: '2026-03-10T03:00:00Z' },
+      ],
+    });
+
+    expect(report(all, '2026-03').projects.map((project) => project.progress)).toEqual([100]);
+  });
+
   it('shows an employee only their own part of the month', () => {
     const theirs = { id: 'theirs', assigneeId: 'u2', status: 'done', dueDate: '2026-04-10', completedAt: '2026-04-09' };
     const all = organization({ tasks: [late, theirs], workLogs: [{ userId: 'u2', logDate: '2026-04-09', hours: 3 }] });

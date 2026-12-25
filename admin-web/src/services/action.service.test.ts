@@ -2,13 +2,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { actionService } from './action.service';
 
-const sources = vi.hoisted(() => ({ tasks: vi.fn(), runs: vi.fn() }));
+const sources = vi.hoisted(() => ({ tasks: vi.fn(), runs: vi.fn(), expenses: vi.fn() }));
 vi.mock('./operations.service', () => ({
   operationsService: { getProjects: vi.fn().mockResolvedValue([]), getTasks: sources.tasks, getAuditRuns: sources.runs },
 }));
 vi.mock('./requests.service', () => ({ requestsService: { list: vi.fn().mockResolvedValue({ mine: [], toMe: [], waitingForMe: 0 }) } }));
 vi.mock('./assessment.service', () => ({ assessmentService: { getResponses: vi.fn().mockResolvedValue([]) } }));
-vi.mock('./finance.service', () => ({ financeService: { getExpenses: vi.fn().mockResolvedValue([]) } }));
+vi.mock('./finance.service', () => ({ financeService: { getExpenses: sources.expenses } }));
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 const task = (over: Record<string, unknown>) => ({
@@ -18,6 +18,7 @@ const task = (over: Record<string, unknown>) => ({
 describe('actionService checks', () => {
   it('asks for action on the last check of an area only: a later one that passed has settled the earlier', async () => {
     sources.tasks.mockResolvedValue([]);
+    sources.expenses.mockResolvedValue([]);
     sources.runs.mockResolvedValue([
       { id: 'a-old', zoneId: 'a', score: 60, createdAt: daysAgo(14) },
       { id: 'a-new', zoneId: 'a', score: 90, createdAt: daysAgo(7) },
@@ -37,6 +38,7 @@ describe('actionService checks', () => {
 describe('actionService review items', () => {
   beforeEach(() => {
     sources.runs.mockResolvedValue([]);
+    sources.expenses.mockResolvedValue([]);
     sources.tasks.mockResolvedValue([
       task({ id: 'fresh', reviewStatus: 'submitted', submittedAt: daysAgo(0) }),
       task({ id: 'stale', reviewStatus: 'submitted', submittedAt: daysAgo(3) }),
@@ -62,5 +64,27 @@ describe('actionService review items', () => {
     const items = await actionService.getActionItems({ id: 'ana' });
     const returned = items.find((item) => item.id === 'returned-back');
     expect(returned).toMatchObject({ type: 'review', priority: 'high', meta: 'Label the breakers' });
+  });
+});
+
+describe('actionService for somebody who may not read every list', () => {
+  const refused = { response: { status: 403, data: { errorCode: 'ACCESS_DENIED' } } };
+
+  beforeEach(() => {
+    sources.tasks.mockResolvedValue([task({ id: 'open' })]);
+  });
+
+  it('lists what a viewer may read: expenses are not theirs, their page still opens', async () => {
+    sources.expenses.mockRejectedValue(refused);
+
+    const items = await actionService.getActionItems({ id: 'viewer' });
+
+    expect(items.map((item) => item.id)).toEqual(['task-open']);
+  });
+
+  it('still fails when the server does, so the page can say so', async () => {
+    sources.expenses.mockRejectedValue({ response: { status: 500 } });
+
+    await expect(actionService.getActionItems({ id: 'viewer' })).rejects.toBeTruthy();
   });
 });

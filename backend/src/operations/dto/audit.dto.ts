@@ -78,11 +78,6 @@ export class CreateAuditRunDto extends OrganizationScopedDto {
   @IsUUID('4')
   id?: string;
 
-  /** Where the findings go: onto the fix already open for the area, or a new one (the default). */
-  @IsOptional()
-  @IsIn(['open', 'new'])
-  fix?: 'open' | 'new';
-
   @IsUUID()
   templateId: string;
 

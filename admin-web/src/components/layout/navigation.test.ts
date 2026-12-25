@@ -65,6 +65,16 @@ describe('the menu', () => {
     expect(pathsOf('support')).toEqual(['/help', '/feedback', '/usability']);
   });
 
+  it('leaves out of a viewer’s menu the pages the server would refuse them', () => {
+    const paths = visibleSections(['viewer']).flatMap((section) => section.pages.map((page) => page.path));
+    // goals:read, worklogs:read, checkins:write, requests:use and expenses:read start at an employee (roles.ts).
+    ['/goals', '/work-logs', '/weekly', '/requests', '/expenses'].forEach((path) => {
+      expect(paths).not.toContain(path);
+      expect(visibleSections(['user']).flatMap((section) => section.pages.map((page) => page.path))).toContain(path);
+    });
+    expect(paths).toEqual(expect.arrayContaining(['/dashboard', '/tasks', '/projects', '/fives', '/reports']));
+  });
+
   it('gives a manager the team pages; staff do not see them', () => {
     const paths = (roles: string[]) => visibleSections(roles).flatMap((section) => section.pages.map((page) => page.path));
     expect(paths(['manager'])).toEqual(expect.arrayContaining(['/huddle', '/gemba', '/progress', '/plan', '/projects']));

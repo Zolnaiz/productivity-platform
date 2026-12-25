@@ -2,7 +2,7 @@
  * Unit test for AuditTemplatesPage.tsx: walking a checklist at a desk - the score as it is answered, the layer that
  * opens its own checklist, what is sent and said on submit, the follow-up for a failing run, and the library filters.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AuditTemplatesPage from './AuditTemplatesPage';
 
@@ -53,6 +53,10 @@ const floor = {
   questions: [{ id: 'f1', text: 'Are the walkways clear?', type: 'yes_no' }],
 };
 
+/** Answers a question by its button, as on the phone. */
+const answer = (question: string, value: string) =>
+  fireEvent.click(within(screen.getByRole('group', { name: question })).getByRole('button', { name: value }));
+
 const renderPage = async () => {
   render(<AuditTemplatesPage />);
   await screen.findByRole('option', { name: 'Office 5S' });
@@ -90,12 +94,11 @@ describe('AuditTemplatesPage', () => {
     await renderPage();
     expect(screen.getByText('0%')).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Is the desk clear?'), { target: { value: 'yes' } });
-    fireEvent.change(screen.getByLabelText('How well are things labelled?'), { target: { value: '2' } });
+    answer('Is the desk clear?', 'Yes');
+    answer('How well are things labelled?', '2');
 
     // (1 + 2) of (1 + 4) possible; the free-text answer carries no points.
     expect(screen.getByText('60%')).toBeTruthy();
-    expect(screen.getByText('Score: 2/4')).toBeTruthy();
   });
 
   it('opens the checklist a layer names when that layer is chosen', async () => {
@@ -104,7 +107,7 @@ describe('AuditTemplatesPage', () => {
     fireEvent.change(screen.getByLabelText('Audit layer'), { target: { value: '2' } });
 
     expect((screen.getByLabelText('Template') as HTMLSelectElement).value).toBe('floor');
-    expect(screen.getByText('Are the walkways clear?')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Are the walkways clear?' })).toBeTruthy();
   });
 
   it('sends a run for a zone and its layer, and says the area map was updated when it passes', async () => {
@@ -112,8 +115,8 @@ describe('AuditTemplatesPage', () => {
 
     fireEvent.change(screen.getByLabelText('Audit layer'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('5S zone'), { target: { value: 'z1' } });
-    fireEvent.change(screen.getByLabelText('Is the desk clear?'), { target: { value: 'yes' } });
-    fireEvent.change(screen.getByLabelText('How well are things labelled?'), { target: { value: '4' } });
+    answer('Is the desk clear?', 'Yes');
+    answer('How well are things labelled?', '4');
     fireEvent.click(screen.getByRole('button', { name: 'Submit audit' }));
 
     await waitFor(() => expect(mocks.createAuditRun).toHaveBeenCalled());
@@ -131,6 +134,8 @@ describe('AuditTemplatesPage', () => {
   it('says corrective work was raised when a run fails, and offers to chase it again from the list', async () => {
     await renderPage();
 
+    answer('Is the desk clear?', 'No');
+    answer('How well are things labelled?', '0');
     fireEvent.click(screen.getByRole('button', { name: 'Submit audit' }));
 
     expect(await screen.findByText('Corrective action task created for Office 5S.')).toBeTruthy();
@@ -138,10 +143,23 @@ describe('AuditTemplatesPage', () => {
     await waitFor(() => expect(mocks.raiseAuditFollowUp).toHaveBeenCalled());
   });
 
+  it('answers nothing for the person, and sends nothing until they have', async () => {
+    // The sliders stood at 0 and the choices at "No", which read as answers: an untouched form went in as 0 %.
+    await renderPage();
+    expect(screen.queryAllByRole('button', { pressed: true })).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit audit' }));
+
+    expect(screen.getByRole('alert').textContent).toBe('2 questions are not answered yet.');
+    expect(mocks.createAuditRun).not.toHaveBeenCalled();
+  });
+
   it('takes a run that the server refused back out of the list', async () => {
     mocks.createAuditRun.mockRejectedValue(new Error('refused'));
     await renderPage();
 
+    answer('Is the desk clear?', 'Yes');
+    answer('How well are things labelled?', '4');
     fireEvent.click(screen.getByRole('button', { name: 'Submit audit' }));
 
     await waitFor(() => expect(mocks.createAuditRun).toHaveBeenCalled());

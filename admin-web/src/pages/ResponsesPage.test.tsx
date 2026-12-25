@@ -14,7 +14,10 @@ const mocks = vi.hoisted(() => ({
   createTask: vi.fn(),
 }));
 
-const auth = vi.hoisted(() => ({ value: { user: { id: 'me', name: 'Saraa B' } } }));
+const auth = vi.hoisted(() => ({
+  permissions: new Set<string>(),
+  value: { user: { id: 'me', name: 'Saraa B' }, hasPermission: (permission: string) => auth.permissions.has(permission) },
+}));
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth.value }));
 vi.mock('../services/assessment.service', () => ({
   assessmentService: {
@@ -55,11 +58,14 @@ const response = (over: Record<string, unknown> = {}) => ({
 // The figure under a card's label; "Responses" is also the page's heading, which is not a <div>.
 const figure = (label: string) =>
   screen.getAllByText(label).find((element) => element.tagName === 'DIV')?.nextElementSibling?.textContent;
+const answer = (question: string, value: string) =>
+  fireEvent.click(within(screen.getByRole('group', { name: question })).getByRole('button', { name: value }));
 const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement;
 
 describe('ResponsesPage', () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
+    auth.permissions = new Set(['audits:update', 'tasks:create']);
     mocks.getResponses.mockResolvedValue([]);
     // The draft is listed first; the form still opens on the published one.
     mocks.getTemplates.mockResolvedValue([draft, safety]);
@@ -69,21 +75,22 @@ describe('ResponsesPage', () => {
   it('opens the form on a published checklist, filled in as the person signed in', async () => {
     render(<ResponsesPage />);
 
-    expect(await screen.findByText('Guards in place?')).toBeTruthy();
+    expect(await screen.findByRole('group', { name: 'Guards in place?' })).toBeTruthy();
     expect((screen.getByLabelText('Template') as HTMLSelectElement).value).toBe('safety');
-    expect((screen.getByLabelText('Respondent') as HTMLInputElement).value).toBe('Saraa B');
+    // Said, not asked: the server signs the answers with the account's own name.
+    expect(screen.getByText('Saraa B')).toBeTruthy();
+    expect(screen.queryByLabelText('Respondent')).toBeNull();
     expect((screen.getByLabelText('Department') as HTMLInputElement).value).toBe('');
   });
 
   it('scores the answers and sends them in the shape each question takes', async () => {
     mocks.createResponse.mockImplementation(async (payload) => ({ id: 'new', ...payload }));
     render(<ResponsesPage />);
-    await screen.findByText('Guards in place?');
+    await screen.findByRole('group', { name: 'Guards in place?' });
 
-    fireEvent.change(screen.getByLabelText('Guards in place?'), { target: { value: 'yes' } });
-    fireEvent.change(screen.getByLabelText('Housekeeping'), { target: { value: '3' } });
+    answer('Guards in place?', 'Yes');
+    answer('Housekeeping', '3');
     fireEvent.change(screen.getByLabelText('Comments'), { target: { value: 'Ladder by door 2' } });
-    expect(screen.getByText('Score: 3/4')).toBeTruthy();
     expect(screen.getAllByText('80%').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'Submit response' }));
@@ -104,6 +111,29 @@ describe('ResponsesPage', () => {
     });
     expect(await screen.findByText('Response submitted with a 80% score.')).toBeTruthy();
     expect(figure('Responses')).toBe('1');
+  });
+
+  it('sends nothing while a question is unanswered, and says how many are', async () => {
+    render(<ResponsesPage />);
+    await screen.findByRole('group', { name: 'Guards in place?' });
+
+    answer('Housekeeping', '0');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit response' }));
+
+    expect(screen.getByRole('alert').textContent).toBe('1 question is not answered yet.');
+    expect(mocks.createResponse).not.toHaveBeenCalled();
+  });
+
+  it('shows the score the server gave, and when it was sent as a local day and time', async () => {
+    mocks.createResponse.mockResolvedValue(response({ id: 'new', respondent: 'Saraa B', score: 75, submittedAt: new Date(2026, 11, 23, 17, 5).toISOString() }));
+    render(<ResponsesPage />);
+    await screen.findByRole('group', { name: 'Guards in place?' });
+    answer('Guards in place?', 'Yes');
+    answer('Housekeeping', '4');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit response' }));
+
+    expect(await screen.findByText('Response submitted with a 75% score.')).toBeTruthy();
+    expect(screen.getByText('2026-12-23 17:05')).toBeTruthy();
   });
 
   it('counts the queue and narrows it by status or by department', async () => {
@@ -128,6 +158,16 @@ describe('ResponsesPage', () => {
 
     fireEvent.change(filter, { target: { value: 'rejected' } });
     expect(screen.getByText('No responses match this filter')).toBeTruthy();
+  });
+
+  it('offers reviewing and raising work only to people who may', async () => {
+    // An employee saw "Mark reviewed" and "Reject" on every row, and each of them was refused.
+    auth.permissions = new Set();
+    mocks.getResponses.mockResolvedValue([response()]);
+    render(<ResponsesPage />);
+    await screen.findByText('Bold T');
+
+    expect(within(rowOf('Bold T')).queryAllByRole('button')).toEqual([]);
   });
 
   it('marks a response reviewed, after which it is no longer offered', async () => {

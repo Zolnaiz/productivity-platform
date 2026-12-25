@@ -11,6 +11,7 @@ import { summarisePeople } from '../components/reports/monthlyPeople';
 import { completionMonth } from '../components/reports/taskCompletion';
 import { useAuth } from '../contexts/AuthContext';
 import { assessmentService } from '../services/assessment.service';
+import { ifAllowed } from '../services/ifAllowed';
 import { operationsService } from '../services/operations.service';
 import { productivityService } from '../services/productivity.service';
 import { AssessmentResponse } from '../types/assessment.types';
@@ -56,11 +57,11 @@ const ProfilePage: React.FC = () => {
   useEffect(() => {
     Promise.all([
       operationsService.getTasks(),
-      operationsService.getWorkLogs(),
-      operationsService.getTimeEntries(),
+      ifAllowed(operationsService.getWorkLogs()),
+      ifAllowed(operationsService.getTimeEntries()),
       operationsService.getAuditRuns(),
       assessmentService.getResponses(),
-      productivityService.getGoals(),
+      ifAllowed(productivityService.getGoals()),
       productivityService.getFocusSessions(),
       productivityService.getBadges(),
     ])

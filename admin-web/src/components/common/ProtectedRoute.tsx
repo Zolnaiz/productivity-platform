@@ -5,6 +5,7 @@ import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import Loading from './Loading';
+import ServerAway from './ServerAway';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -34,7 +35,7 @@ interface ProtectedRouteProps {
  */
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, permission, roles }) => {
   const location = useLocation();
-  const { isAuthenticated, isLoading, user, hasPermission, knowsPermissions } = useAuth();
+  const { isAuthenticated, isLoading, serverAway, user, hasPermission, knowsPermissions } = useAuth();
 
   if (isLoading) {
     return (
@@ -42,6 +43,10 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, permission, r
         <Loading size="lg" />
       </div>
     );
+  }
+
+  if (serverAway) {
+    return <ServerAway />;
   }
 
   if (!isAuthenticated) {

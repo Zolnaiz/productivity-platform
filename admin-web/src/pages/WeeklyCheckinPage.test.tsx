@@ -25,6 +25,7 @@ vi.mock('../services/people.service', () => ({ peopleService: { getMembers: mock
 describe('my week', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
     vi.useFakeTimers({ toFake: ['Date'] });
     // Friday 2 October 2026: the week of Monday 28 September.
     vi.setSystemTime(new Date(2026, 9, 2, 16, 0));
@@ -72,6 +73,81 @@ describe('my week', () => {
         shareFeeling: false,
       }),
     );
+  });
+
+  describe('what is typed and not saved yet', () => {
+    const plans = () => screen.getByRole('textbox', { name: 'Next week' }) as HTMLTextAreaElement;
+    const ready = () => waitFor(() => expect(plans().disabled).toBe(false));
+
+    it('is still there after another page was opened, says so, and can be thrown away', async () => {
+      mocks.getMine.mockResolvedValue({ userId: 'u1', week: '2026-09-28', progress: 'Saved before', plans: 'Saved plan', problems: '', updatedAt: '2026-10-01T08:00:00Z' });
+      const { unmount } = render(<WeeklyCheckinPage />);
+      await ready();
+      fireEvent.change(plans(), { target: { value: 'Move the racking' } });
+      unmount();
+
+      render(<WeeklyCheckinPage />);
+      await ready();
+      expect(plans().value).toBe('Move the racking');
+      expect(screen.getByRole('status').textContent).toContain('not saved yet');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Go back to what was saved' }));
+      expect(plans().value).toBe('Saved plan');
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('stays with the week it was typed for', async () => {
+      render(<WeeklyCheckinPage />);
+      await ready();
+      fireEvent.change(plans(), { target: { value: 'Move the racking' } });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+      await waitFor(() => expect(mocks.getMine).toHaveBeenLastCalledWith('2026-09-21'));
+      await ready();
+      expect(plans().value).toBe('');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+      await waitFor(() => expect(plans().value).toBe('Move the racking'));
+    });
+
+    it('is forgotten once it is saved, and kept when it is not', async () => {
+      mocks.saveMine.mockRejectedValueOnce(new Error('offline'));
+      const { unmount } = render(<WeeklyCheckinPage />);
+      await ready();
+      fireEvent.change(plans(), { target: { value: 'Move the racking' } });
+      fireEvent.submit(screen.getByTestId('checkin-form'));
+      await waitFor(() => expect(mocks.saveMine).toHaveBeenCalledTimes(1));
+      expect(sessionStorage.length).toBe(1);
+
+      mocks.saveMine.mockResolvedValue({ userId: 'u1', week: '2026-09-28', progress: '', plans: 'Move the racking', problems: '', updatedAt: '2026-10-02T08:00:00Z' });
+      fireEvent.submit(screen.getByTestId('checkin-form'));
+      await waitFor(() => expect(sessionStorage.length).toBe(0));
+      unmount();
+    });
+
+    it('asks before the tab is closed over it', async () => {
+      render(<WeeklyCheckinPage />);
+      await ready();
+      const leave = () => {
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      expect(leave()).toBe(false);
+
+      fireEvent.change(plans(), { target: { value: 'Move the racking' } });
+      expect(leave()).toBe(true);
+    });
+  });
+
+  it('does not open an empty form over a week it could not read', async () => {
+    // Typed into and saved, the empty form replaced everything written before.
+    mocks.getMine.mockRejectedValueOnce(new Error('offline'));
+    render(<WeeklyCheckinPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(mocks.getMine).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect((screen.getByRole('textbox', { name: 'Next week' }) as HTMLTextAreaElement).disabled).toBe(false));
   });
 
   it('shows a manager the team’s problems first, and who has not written', async () => {

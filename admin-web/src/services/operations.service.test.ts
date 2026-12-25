@@ -460,6 +460,17 @@ describe('submitting an audit updates the zone, in demo mode', () => {
     expect(zone().lastAuditScore).toBeUndefined();
   });
 
+  it('raises one fix for an area that keeps failing, as the server does', async () => {
+    const service = await load();
+    const fixes = async () => (await service.getTasks()).filter((task) => task.sourceType === 'audit_run' && task.status !== 'done');
+    const before = (await fixes()).length;
+
+    await submit(40);
+    await submit(35);
+
+    expect((await fixes()).length).toBe(before + 1);
+  });
+
   it('still records the audit when its zone has gone from the plan', async () => {
     const run = await submit(70, { zoneId: 'deleted-zone' });
 

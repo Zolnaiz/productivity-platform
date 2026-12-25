@@ -5,6 +5,7 @@
 import { Type } from 'class-transformer';
 import { IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsNumber, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { UserRole } from '../../shared/constants';
+import { PLAN_PARTS, PlanChanges } from '../layout-merge';
 import { EmptyIsAbsent, OrganizationScopedDto } from './shared.dto';
 
 class FiveSRedTagDto {
@@ -413,9 +414,52 @@ export class CreateFiveSLayoutDto extends OrganizationScopedDto {
   floor?: string;
 }
 
+class ZoneFieldsDto {
+  @IsString()
+  id: string;
+
+  @IsArray()
+  @IsString({ each: true })
+  fields: string[];
+}
+
+/** What one plan save changed, by id and field name (layout-merge.ts). */
+export class PlanChangesDto implements PlanChanges {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ZoneFieldsDto)
+  zones: ZoneFieldsDto[];
+
+  @IsArray()
+  @IsString({ each: true })
+  removedZones: string[];
+
+  @IsArray()
+  @IsString({ each: true })
+  redTags: string[];
+
+  @IsArray()
+  @IsString({ each: true })
+  removedRedTags: string[];
+
+  @IsArray()
+  @IsIn(PLAN_PARTS, { each: true })
+  parts: string[];
+}
+
 export class UpsertFiveSLayoutDto extends OrganizationScopedDto {
   @IsString()
   name: string;
+
+  /**
+   * What this save changed against the copy it was made from. Only that is
+   * written, so two people with the plan open do not undo each other. Absent
+   * from an older client: the plan is then taken whole, as before.
+   */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PlanChangesDto)
+  changes?: PlanChangesDto;
 
   /**
    * When the plan being saved was read. What the floor wrote since - a red tag

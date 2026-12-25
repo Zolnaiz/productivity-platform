@@ -355,6 +355,81 @@ describe('fiveSLayoutService demo storage', () => {
     expect(apiMocks.patch.mock.calls[0][1]).toMatchObject({ baseUpdatedAt: '2026-09-28T02:00:00.000Z' });
   });
 
+  describe('two people with the plan open', () => {
+    const serverPlan = (over: Record<string, unknown> = {}) => ({
+      id: 'plan-1', name: 'Ground', site: 'Plant', scale: '1', objects: [], updatedAt: '2026-12-23T01:00:00.000Z',
+      zones: [
+        { id: 'a', code: 'A01', name: 'Reception', x: 0, y: 0, width: 10, height: 10 },
+        { id: 'b', code: 'A02', name: 'Storage', x: 20, y: 0, width: 10, height: 10 },
+      ],
+      ...over,
+    });
+    const changesOf = (call: number) => apiMocks.patch.mock.calls[call][1].changes;
+    const rename = (plan: any, id: string, name: string) => ({
+      ...plan,
+      zones: plan.zones.map((zone: any) => (zone.id === id ? { ...zone, name } : zone)),
+    });
+
+    it('says what this copy changed, so the server leaves the rest as others left it', async () => {
+      await signInWithToken();
+      apiMocks.get.mockResolvedValue([serverPlan()]);
+      apiMocks.patch.mockImplementation(async (_path: string, body: any) => serverPlan({ zones: body.zones }));
+      const { fiveSLayoutService } = await import('./fiveSLayout.service');
+      const [plan] = await fiveSLayoutService.getPlans();
+
+      await fiveSLayoutService.savePlan(rename(plan, 'b', 'Main storage'));
+
+      expect(changesOf(0)).toEqual({
+        zones: [{ id: 'b', fields: ['name'] }], removedZones: [], redTags: [], removedRedTags: [], parts: [],
+      });
+    });
+
+    it('after a save, says only what changed since that save', async () => {
+      // The editor keeps its own copy and saves it again and again. Named each time, an area renamed an hour ago would
+      // be written back over whoever renamed it since.
+      await signInWithToken();
+      apiMocks.get.mockResolvedValue([serverPlan()]);
+      apiMocks.patch.mockImplementation(async (_path: string, body: any) => serverPlan({ zones: body.zones, updatedAt: '2026-12-23T01:05:00.000Z' }));
+      const { fiveSLayoutService } = await import('./fiveSLayout.service');
+      const [plan] = await fiveSLayoutService.getPlans();
+      const first = rename(plan, 'a', 'Front desk');
+
+      await fiveSLayoutService.savePlan(first);
+      await fiveSLayoutService.savePlan(rename(first, 'b', 'Main storage'));
+      expect(changesOf(1).zones).toEqual([{ id: 'b', fields: ['name'] }]);
+
+      // Undo hands back the older copy: that is a change too.
+      await fiveSLayoutService.savePlan(first);
+      expect(changesOf(2).zones).toEqual([{ id: 'b', fields: ['name'] }]);
+      expect(apiMocks.patch.mock.calls[2][1].zones[1].name).toBe('Storage');
+    });
+
+    it('sends again what a failed save did not deliver', async () => {
+      await signInWithToken();
+      apiMocks.get.mockResolvedValue([serverPlan()]);
+      const { fiveSLayoutService } = await import('./fiveSLayout.service');
+      const [plan] = await fiveSLayoutService.getPlans();
+      const first = rename(plan, 'a', 'Front desk');
+
+      apiMocks.patch.mockRejectedValueOnce(new Error('offline'));
+      await expect(fiveSLayoutService.savePlan(first)).rejects.toThrow('offline');
+      apiMocks.patch.mockImplementation(async (_path: string, body: any) => serverPlan({ zones: body.zones }));
+      await fiveSLayoutService.savePlan(rename(first, 'b', 'Main storage'));
+
+      expect(changesOf(1).zones.map((zone: any) => zone.id)).toEqual(['a', 'b']);
+    });
+
+    it('takes an imported plan whole, because no copy of it was read here', async () => {
+      await signInWithToken();
+      apiMocks.patch.mockResolvedValue(serverPlan());
+      const { fiveSLayoutService } = await import('./fiveSLayout.service');
+
+      await fiveSLayoutService.savePlan({ ...serverPlan(), readAt: '2026-01-01T00:00:00.000Z' } as any);
+
+      expect(apiMocks.patch.mock.calls[0][1]).not.toHaveProperty('changes');
+    });
+  });
+
   it('sends the walls, the openings and the scale', async () => {
     // These were left out of the payload for as long as walls existed, so a
     // plan drawn against a real backend was complete on screen and empty again

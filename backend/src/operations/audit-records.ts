@@ -10,7 +10,7 @@ import { In, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { CHECKS_SINCE_DAYS, standingOf } from './area-standing';
 import { findingLines, linesToAdd } from './audit-findings';
-import { scoreFromAnswers } from './audit-score';
+import { measuresAnything, scoreFromAnswers, unanswered } from './audit-score';
 import { AuditRun } from './entities/audit-run.entity';
 import { AuditTemplate } from './entities/audit-template.entity';
 import { TaskChecklistItem } from './entities/checklist-item.entity';
@@ -23,6 +23,7 @@ import { OrganizationScope } from './organization-scope';
 import { nextPosition } from './project-plan';
 import { todayIn } from './task-completion';
 import { addDays } from './leave';
+import { changeOne } from '../shared/concurrency/change-one';
 
 type CurrentUser = { id?: string; role?: string; organizationId?: string };
 
@@ -67,8 +68,11 @@ export class AuditRecords {
     });
   }
 
-  createAuditTemplate(payload: Partial<AuditTemplate>, user: CurrentUser) {
+  async createAuditTemplate(payload: Partial<AuditTemplate>, user: CurrentUser) {
     const { auditTemplates, scope } = this.deps;
+    // Walked with written answers alone, an area scored 0 % and got an urgent task, whatever was written.
+    if (!measuresAnything(payload.questions)) throw apiError(ErrorCode.ChecklistNotScored);
+
     const template = auditTemplates.create({
       ...payload,
       organizationId: scope.resolveOrganizationId(user, payload.organizationId),
@@ -144,7 +148,7 @@ export class AuditRecords {
   }
 
   /**
-   * Who is putting an area right and by when, for the end of a check on the phone: the findings can go onto that work.
+   * Who is putting an area right and by when, for the end of a check on the phone: the findings go onto that work.
    * Told to whoever may check the area, without a link: the task itself may not be theirs to open.
    */
   async openFixOf(zoneId: string, user: CurrentUser) {
@@ -158,7 +162,7 @@ export class AuditRecords {
     };
   }
 
-  async createAuditRun({ fix, ...payload }: Partial<AuditRun> & { fix?: 'open' | 'new' }, user: CurrentUser) {
+  async createAuditRun(payload: Partial<AuditRun>, user: CurrentUser) {
     const { auditTemplates, auditRuns, scope } = this.deps;
     // Saving under an id in use would write over that run, whoever's it is.
     if (payload.id && (await auditRuns.findOne({ where: { id: payload.id }, withDeleted: true }))) {
@@ -174,6 +178,18 @@ export class AuditRecords {
       throw apiError(ErrorCode.ResourceNotFound, 'AuditTemplate');
     }
 
+    const answers = payload.answers || [];
+    // An unanswered question used to count as nought: a checklist sent by accident recorded 0 %, painted the area red
+    // and raised urgent work. A draft may be half done.
+    if (payload.status && payload.status !== 'draft' && unanswered(template.questions, answers).length) {
+      throw apiError(ErrorCode.QuestionsUnanswered);
+    }
+    // Every question marked as not applying measures nothing: kept, it would stand as a check that scored 0 %.
+    const left = new Set(answers.filter((answer) => answer.notApplicable).map((answer) => answer.questionId));
+    if (left.size && payload.status !== 'draft' && !measuresAnything(template.questions?.filter(({ id }) => !left.has(id)))) {
+      throw apiError(ErrorCode.ChecklistNotScored);
+    }
+
     // The drawing this was walked against, decided before the run is written
     // rather than matched to one afterwards by somebody's memory.
     const version = await this.versionWalkedAgainst(payload, user);
@@ -181,13 +197,13 @@ export class AuditRecords {
     // The score that decides corrective work and goes into K3 is the server's,
     // worked out from the answers; one sent by the client stands only for a
     // checklist that has nothing to score.
-    const answers = payload.answers || [];
     const score = scoreFromAnswers(template.questions, answers) ?? payload.score;
 
     const run = auditRuns.create({
       ...payload,
       organizationId: scope.resolveOrganizationId(user, payload.organizationId),
-      auditorId: payload.auditorId || user?.id,
+      // Whoever is signed in walked it. An id sent along could have been anybody's.
+      auditorId: user?.id ?? payload.auditorId,
       answers,
       score,
       layoutVersionId: version?.id,
@@ -195,8 +211,11 @@ export class AuditRecords {
     });
 
     const saved = await auditRuns.save(run);
+    // A checklist from before ChecklistNotScored that measures nothing says nothing about the area.
+    if (template.questions?.length && !measuresAnything(template.questions)) return saved;
+
     await this.applyAuditScoreToZone(saved, user);
-    await this.raiseCorrectiveWork(saved, user, template, fix);
+    await this.raiseCorrectiveWork(saved, user, template);
 
     return saved;
   }
@@ -246,9 +265,9 @@ export class AuditRecords {
    * follow-up failing, so a failure here is logged rather than thrown: losing
    * the run because a task could not be raised would lose the measurement too.
    */
-  private async raiseCorrectiveWork(run: AuditRun, user: CurrentUser, template: AuditTemplate, fix?: 'open' | 'new') {
+  private async raiseCorrectiveWork(run: AuditRun, user: CurrentUser, template: AuditTemplate) {
     try {
-      await this.correctiveWorkFor(run, user, template, fix);
+      await this.correctiveWorkFor(run, user, template);
     } catch {
       // Deliberately swallowed: see above.
     }
@@ -292,17 +311,19 @@ export class AuditRecords {
   }
 
   /**
-   * The findings go onto the fix already open for the area when the person asked for that and there is one; otherwise
-   * a new task is raised. Either way the task lists what fell short.
+   * The findings go onto the fix already open for the area; where there is none a new task is raised. Either way the
+   * task lists what fell short.
    */
-  private async correctiveWorkFor(run: AuditRun, user: CurrentUser, template: AuditTemplate | null, fix?: 'open' | 'new') {
+  private async correctiveWorkFor(run: AuditRun, user: CurrentUser, template: AuditTemplate | null) {
     const score = Number(run.score) || 0;
 
     if (run.status === 'draft' || score >= PASSING_SCORE) {
       return null;
     }
 
-    const open = fix === 'open' && run.zoneId ? (await this.openFixes(user)).get(run.zoneId) : undefined;
+    // One fix at a time for an area. Walked every day while it waits to be put right, it got the same task again
+    // every day; what the new walk found goes onto the open one instead.
+    const open = run.zoneId ? (await this.openFixes(user)).get(run.zoneId) : undefined;
     if (open) {
       await this.listFindings(open.id, run, template, user);
       return open;
@@ -371,48 +392,43 @@ export class AuditRecords {
 
     // The plan holding this zone, which is not necessarily the first one: an
     // audit of a zone on the second floor has to repaint the second floor.
-    const layout = await this.deps.fiveS.layoutHolding(user, (candidate) =>
+    const holding = await this.deps.fiveS.layoutHolding(user, (candidate) =>
       (candidate.zones ?? []).some((zone) => zone.id === run.zoneId),
     );
 
-    if (!layout) {
+    if (!holding) {
       return;
     }
 
     const auditedAt = (run.createdAt ?? new Date()).toISOString();
-    let matched = false;
+    const score = Number(run.score) || 0;
 
-    const zones = layout.zones.map((zone) => {
-      if (zone.id !== run.zoneId) {
-        return zone;
-      }
+    await changeOne(this.deps.fiveSLayouts, { id: holding.id }, (layout) => {
+      // Taken off the plan since: nothing to paint.
+      if (!(layout.zones ?? []).some((zone) => zone.id === run.zoneId)) return false;
 
-      matched = true;
-      const score = Number(run.score) || 0;
+      layout.zones = layout.zones.map((zone) => {
+        if (zone.id !== run.zoneId) {
+          return zone;
+        }
 
-      // A layered audit resets its own tier's clock as well as the zone's
-      // overall condition, because the tiers run independently.
-      const tierAudits = run.tier
-        ? { ...(zone.tierAudits ?? {}), [String(run.tier)]: { lastAuditAt: auditedAt, lastAuditScore: score } }
-        : zone.tierAudits;
+        // A layered audit resets its own tier's clock as well as the zone's
+        // overall condition, because the tiers run independently.
+        const tierAudits = run.tier
+          ? { ...(zone.tierAudits ?? {}), [String(run.tier)]: { lastAuditAt: auditedAt, lastAuditScore: score } }
+          : zone.tierAudits;
 
-      return {
-        ...zone,
-        ...(tierAudits ? { tierAudits } : {}),
-        lastAuditScore: score,
-        lastAuditAt: auditedAt,
-        // The first score a zone receives becomes its baseline, so later
-        // improvement is measurable rather than merely visible.
-        baselineScore: zone.baselineScore ?? score,
-        baselineAt: zone.baselineAt ?? auditedAt,
-      };
+        return {
+          ...zone,
+          ...(tierAudits ? { tierAudits } : {}),
+          lastAuditScore: score,
+          lastAuditAt: auditedAt,
+          // The first score a zone receives becomes its baseline, so later
+          // improvement is measurable rather than merely visible.
+          baselineScore: zone.baselineScore ?? score,
+          baselineAt: zone.baselineAt ?? auditedAt,
+        };
+      });
     });
-
-    if (!matched) {
-      return;
-    }
-
-    layout.zones = zones;
-    await this.deps.fiveSLayouts.save(layout);
   }
 }

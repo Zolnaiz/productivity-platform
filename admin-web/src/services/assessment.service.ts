@@ -144,9 +144,11 @@ export const assessmentService = {
       () => get('/assessment-responses'),
       () => read<AssessmentResponse>('responses'),
     ),
+  /** Who answered, when and what it scored are the server's to say; those three are kept only by the demo. */
   createResponse: (data: Omit<AssessmentResponse, 'id'>) => {
     if (!isDemoMode()) {
-      return post<AssessmentResponse>('/assessment-responses', data);
+      const { templateId, department, status, answers } = data;
+      return post<AssessmentResponse>('/assessment-responses', { templateId, department, status, answers });
     }
 
     const item: AssessmentResponse = { ...data, id: localId('local-response') };

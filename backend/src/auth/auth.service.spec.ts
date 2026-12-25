@@ -204,6 +204,25 @@ describe('AuthService', () => {
     });
   });
 
+  it('does not call a session expired because the database did not answer', async () => {
+    // Clients sign a person out on AUTH_SESSION_EXPIRED: one dropped database connection signed out everybody whose
+    // hour happened to be up. A server error is waited out instead.
+    jwtService.verify.mockReturnValue({ sub: 'user-1' });
+    usersService.findById.mockRejectedValue(new Error('Connection terminated unexpectedly'));
+
+    await expect(service.refreshToken('good-refresh')).rejects.toThrow('Connection terminated unexpectedly');
+  });
+
+  it('refuses a refresh token that does not verify', async () => {
+    jwtService.verify.mockImplementation(() => {
+      throw new Error('jwt expired');
+    });
+
+    await expect(service.refreshToken('expired-refresh')).rejects.toMatchObject({
+      response: expect.objectContaining({ errorCode: 'AUTH_SESSION_EXPIRED' }),
+    });
+  });
+
   it('takes a token from before versions existed while the account is on the first', async () => {
     jwtService.verify.mockReturnValue({ sub: 'user-1' });
     usersService.findById.mockResolvedValue({ ...mockUser, tokenVersion: 0 });

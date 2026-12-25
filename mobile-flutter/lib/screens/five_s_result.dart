@@ -8,8 +8,9 @@ import '../utils/phase_one_strings.dart';
 /// The end of a check (five_s_walk_screen.dart): the score against the
 /// standard and the last one, what fell short, and which work it goes onto.
 /// Confirming records the check; the server decides from the score whether
-/// there is work to raise (backend operations/audit-records.ts), so nothing
-/// is asked about it when the area reached its standard.
+/// there is work to raise, and puts it onto the fix already open for the area
+/// when there is one (backend operations/audit-records.ts). The screen says
+/// which it will be.
 class FiveSResultView extends StatefulWidget {
   const FiveSResultView({
     super.key,
@@ -30,7 +31,7 @@ class FiveSResultView extends StatefulWidget {
 
   /// Back to one question, from its line or from what is still unanswered.
   final ValueChanged<AuditQuestion> onQuestion;
-  final ValueChanged<bool> onConfirm;
+  final VoidCallback onConfirm;
 
   @override
   State<FiveSResultView> createState() => _FiveSResultViewState();
@@ -38,7 +39,6 @@ class FiveSResultView extends StatefulWidget {
 
 class _FiveSResultViewState extends State<FiveSResultView> {
   late final Future<({bool open, String? assignee, String? dueDate})?> _fix;
-  bool _onto = true;
 
   @override
   void initState() {
@@ -70,10 +70,6 @@ class _FiveSResultViewState extends State<FiveSResultView> {
       future: _fix,
       builder: (context, snapshot) {
         final fix = snapshot.data;
-        // Unread is unknown: offered, and the server looks when it arrives.
-        final mayBeOpen =
-            snapshot.connectionState == ConnectionState.done &&
-                (fix == null || fix.open);
         final raises = open.isEmpty && below && short.isNotEmpty;
         return Scaffold(
           appBar: AppBar(title: Text(widget.zone.location)),
@@ -124,35 +120,26 @@ class _FiveSResultViewState extends State<FiveSResultView> {
                     style: theme.textTheme.titleSmall),
                 onTap: () => widget.onQuestion(question),
               ),
-            if (raises && mayBeOpen) ...[
+            if (raises && snapshot.connectionState == ConnectionState.done) ...[
               const SizedBox(height: 16),
               Text(strings.text('whoFixes'),
                   style: theme.textTheme.titleMedium),
-              RadioGroup<bool>(
-                groupValue: _onto,
-                onChanged: (value) => setState(() => _onto = value ?? true),
-                child: Column(children: [
-                  RadioListTile<bool>(
-                    key: const Key('fix-open'),
-                    contentPadding: EdgeInsets.zero,
-                    value: true,
-                    title: Text(strings.text('ontoOpenFix')),
-                    subtitle: Text(fix == null
-                        ? strings.text('ontoOpenFixOffline')
+              ListTile(
+                key: const Key('fix-target'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.build_outlined),
+                // Not read, as without signal: the server looks when it arrives.
+                title: Text(strings.text(
+                    fix == null || fix.open ? 'ontoOpenFix' : 'newFix')),
+                subtitle: Text(fix == null
+                    ? strings.text('ontoOpenFixOffline')
+                    : !fix.open
+                        ? strings.text('newFixAbout')
                         : [
                             fix.assignee ?? '',
                             if (fix.dueDate != null)
                               strings.dueOn(fix.dueDate!.split('T').first)
                           ].where((part) => part.isNotEmpty).join(', ')),
-                  ),
-                  RadioListTile<bool>(
-                    key: const Key('fix-new'),
-                    contentPadding: EdgeInsets.zero,
-                    value: false,
-                    title: Text(strings.text('newFix')),
-                    subtitle: Text(strings.text('newFixAbout')),
-                  ),
-                ]),
               ),
             ],
           ]),
@@ -162,7 +149,7 @@ class _FiveSResultViewState extends State<FiveSResultView> {
               key: const Key('audit-save'),
               onPressed: saving || open.isNotEmpty
                   ? null
-                  : () => widget.onConfirm(raises && mayBeOpen && _onto),
+                  : widget.onConfirm,
               child: Text(raises
                   ? strings.confirmFindings(short.length)
                   : strings.text('saveAudit')),

@@ -2,14 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
-import Input from '../components/common/Input';
 import Select from '../components/common/Select';
 import { fiveSLayoutService } from '../services/fiveSLayout.service';
 import { operationsService } from '../services/operations.service';
 import { AuditRun, AuditTemplate } from '../types/operations.types';
 import { AuditTier, FiveSZone } from '../types/fiveS.types';
 import { readAuditTiers } from '../components/fives/tierRules';
-import { AuditAnswers, answersForRun, scoreAnswers } from '../components/fives/auditAnswers';
+import { AuditAnswers, answersForRun, scoreAnswers, unansweredQuestions } from '../components/fives/auditAnswers';
+import ChecklistQuestions, { goToQuestion } from '../components/common/ChecklistQuestions';
 import { useSaveFailure } from '../hooks/useSaveFailure';
 import FiveSTemplateLibrary from '../components/fives/FiveSTemplateLibrary';
 import { useAuth } from '../contexts/AuthContext';
@@ -37,6 +37,8 @@ const AuditTemplatesPage: React.FC = () => {
   const [tiers, setTiers] = useState<AuditTier[]>([]);
   const [tier, setTier] = useState('');
   const [answers, setAnswers] = useState<AuditAnswers>({});
+  // Set by sending too early, and cleared by a different checklist.
+  const [missing, setMissing] = useState<string[]>([]);
   const [actionMessage, setActionMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +88,7 @@ const AuditTemplatesPage: React.FC = () => {
     if (wanted && templates.some((template) => template.id === wanted)) {
       setSelectedTemplateId(wanted);
       setAnswers({});
+      setMissing([]);
     }
   }, [tier, tiers, templates]);
 
@@ -112,6 +115,7 @@ const AuditTemplatesPage: React.FC = () => {
   // The same arithmetic the phone uses, so a walk scores the same whether it
   // was recorded at a desk or standing in the area.
   const score = useMemo(() => scoreAnswers(selectedTemplate, answers), [answers, selectedTemplate]);
+  const left = unansweredQuestions(selectedTemplate, answers).filter((question) => missing.includes(question.id)).length;
 
   /**
    * Chases a run whose area has not improved.
@@ -138,6 +142,13 @@ const AuditTemplatesPage: React.FC = () => {
   const submitAudit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedTemplate) return;
+
+    const unanswered = unansweredQuestions(selectedTemplate, answers).map((question) => question.id);
+    setMissing(unanswered);
+    if (unanswered.length) {
+      goToQuestion(unanswered[0]);
+      return;
+    }
 
     const zone = zones.find((item) => item.id === zoneId);
 
@@ -241,6 +252,7 @@ const AuditTemplatesPage: React.FC = () => {
                 onChange={(event) => {
                   setSelectedTemplateId(event.target.value);
                   setAnswers({});
+                  setMissing([]);
                 }}
               >
                 {templates.map((template) => (
@@ -285,55 +297,18 @@ const AuditTemplatesPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="space-y-3">
-              {selectedTemplate?.questions.map((question) => (
-                <div key={question.id} className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-                  <div className="font-medium text-gray-900 dark:text-white">{question.text}</div>
-                  {question.type === 'score' && (
-                    <div className="mt-3">
-                      <input
-                        className="w-full"
-                        type="range"
-                        aria-label={question.text}
-                        min="0"
-                        max={question.maxScore || 5}
-                        value={answers[question.id] || 0}
-                        onChange={(event) =>
-                          setAnswers((current) => ({ ...current, [question.id]: event.target.value }))
-                        }
-                      />
-                      <div className="mt-1 text-xs text-gray-500">
-                        {t('common.scoreOutOf', { score: answers[question.id] || 0, max: question.maxScore || 5 })}
-                      </div>
-                    </div>
-                  )}
-                  {question.type === 'yes_no' && (
-                    <Select
-                      className="mt-3"
-                      aria-label={question.text}
-                      value={answers[question.id] || 'no'}
-                      onChange={(event) =>
-                        setAnswers((current) => ({ ...current, [question.id]: event.target.value }))
-                      }
-                    >
-                      <option value="no">{t('auditTemplates.answerNo')}</option>
-                      <option value="yes">{t('auditTemplates.answerYes')}</option>
-                    </Select>
-                  )}
-                  {question.type === 'text' && (
-                    <Input
-                      className="mt-3"
-                      aria-label={question.text}
-                      value={answers[question.id] || ''}
-                      onChange={(event) =>
-                        setAnswers((current) => ({ ...current, [question.id]: event.target.value }))
-                      }
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
+            <ChecklistQuestions
+              questions={selectedTemplate?.questions ?? []}
+              answers={answers}
+              onAnswer={(questionId, value) => setAnswers((current) => ({ ...current, [questionId]: value }))}
+              missing={missing}
+            />
 
+            {left > 0 && (
+              <p role="alert" className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                {t('zone.auditUnanswered', { count: left })}
+              </p>
+            )}
             <Button disabled={!selectedTemplate || loading} type="submit">
               {t('auditTemplates.submitAudit')}
             </Button>
@@ -388,6 +363,7 @@ const AuditTemplatesPage: React.FC = () => {
                   onClick={() => {
                     setSelectedTemplateId(template.id);
                     setAnswers({});
+                    setMissing([]);
                   }}
                 >
                   <div className="font-medium text-gray-900 dark:text-white">{template.title}</div>

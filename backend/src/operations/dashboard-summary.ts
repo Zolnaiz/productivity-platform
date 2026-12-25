@@ -81,9 +81,11 @@ export const dashboardFigures = (records: DashboardRecords, user: Viewer) => {
       averageAssessmentScore: average(assessments.map((response) => Number(response.score || 0))),
     },
     recent: {
-      projects: latest(projects),
+      // By their tasks, as the average above: the typed figure read 0% beside a project the projects page had at 100%.
+      projects: latest(projects).map((project) => ({ ...project, progress: projectProgressPercent(project, tasks) })),
       tasks: latest(tasks),
       workLogs: latest(workLogs),
+      auditRuns: latest(auditRuns),
     },
   };
 };

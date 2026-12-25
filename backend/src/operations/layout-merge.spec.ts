@@ -1,5 +1,5 @@
 /** Unit test for layout-merge.ts: saving a plan the floor has written to meanwhile. */
-import { mergeFloorFacts } from './layout-merge';
+import { mergeFloorFacts, mergeZoneChanges } from './layout-merge';
 
 const opened = new Date('2026-09-28T02:00:00.000Z');
 
@@ -83,5 +83,102 @@ describe('saving a plan the floor has written to meanwhile', () => {
     const [merged] = mergeFloorFacts(stored, [zone({ redTags: [] })]);
 
     expect(merged.redTags).toEqual([]);
+  });
+});
+
+/**
+ * Two people fill in the area table at once: each opened it, each changed their own rows, each saved the whole table.
+ * The second save used to write the first person's rows back to what they had been. A client that says what it changed
+ * has only that written.
+ */
+describe('saving only what this person changed', () => {
+  const nothing = { zones: [], removedZones: [], redTags: [], removedRedTags: [], parts: [] };
+  const a = (over: Record<string, unknown> = {}) => ({ id: 'a', code: 'A01', name: 'Reception', ownerId: 'u1', ...over });
+  const b = (over: Record<string, unknown> = {}) => ({ id: 'b', code: 'A02', name: 'Storage', ownerId: 'u2', ...over });
+
+  it('leaves an area somebody else changed as they left it', () => {
+    const merged = mergeZoneChanges([a({ ownerId: 'u9' }), b()], [a(), b({ name: 'Main storage' })], {
+      ...nothing,
+      zones: [{ id: 'b', fields: ['name'] }],
+    });
+
+    expect(merged).toEqual([a({ ownerId: 'u9' }), b({ name: 'Main storage' })]);
+  });
+
+  it('puts two people’s changes to one area together', () => {
+    const [merged] = mergeZoneChanges([a({ ownerId: 'u9' })], [a({ standard: 'Clear floor' })], {
+      ...nothing,
+      zones: [{ id: 'a', fields: ['standard'] }],
+    });
+
+    expect(merged).toEqual(a({ ownerId: 'u9', standard: 'Clear floor' }));
+  });
+
+  it('clears a field this person emptied', () => {
+    const [merged] = mergeZoneChanges([a()], [{ id: 'a', code: 'A01', name: 'Reception' }], {
+      ...nothing,
+      zones: [{ id: 'a', fields: ['ownerId'] }],
+    });
+
+    expect(merged.ownerId).toBeUndefined();
+  });
+
+  it('keeps an area somebody else added, and does not bring back one they removed', () => {
+    const merged = mergeZoneChanges([b(), a({ id: 'c', code: 'A03' })], [a(), b({ name: 'Main storage' })], {
+      ...nothing,
+      zones: [{ id: 'b', fields: ['name'] }],
+    });
+
+    expect(merged.map((zone) => zone.id)).toEqual(['b', 'c']);
+  });
+
+  it('adds the area this person added and drops the one they removed', () => {
+    const merged = mergeZoneChanges([a({ ownerId: 'u9' }), b()], [b(), a({ id: 'c', code: 'A03' })], {
+      ...nothing,
+      zones: [{ id: 'c', fields: ['code', 'name', 'ownerId'] }],
+      removedZones: ['a'],
+    });
+
+    expect(merged.map((zone) => zone.id)).toEqual(['b', 'c']);
+  });
+
+  it('keeps what this person typed into an area that was removed meanwhile', () => {
+    const merged = mergeZoneChanges([b()], [a({ standard: 'Clear floor' }), b()], {
+      ...nothing,
+      zones: [{ id: 'a', fields: ['standard'] }],
+    });
+
+    expect(merged.map((zone) => zone.id)).toEqual(['a', 'b']);
+  });
+
+  it('keeps the tags others raised or changed, and drops only the one this person removed', () => {
+    const tag = (id: string, over: Record<string, unknown> = {}) => ({ id, title: id, status: 'open', ...over });
+    const stored = [a({ redTags: [tag('t1', { dueDate: '2026-12-30' }), tag('t2'), tag('t3'), tag('t-phone')] })];
+    const sent = [a({ redTags: [tag('t1'), tag('t3', { title: 'Broken chair' }), tag('t-new')] })];
+
+    const [merged] = mergeZoneChanges(stored, sent, {
+      ...nothing,
+      zones: [{ id: 'a', fields: ['redTags'] }],
+      redTags: ['t3', 't-new'],
+      removedRedTags: ['t2'],
+    });
+
+    expect(merged.redTags).toEqual([
+      tag('t1', { dueDate: '2026-12-30' }),
+      tag('t3', { title: 'Broken chair' }),
+      tag('t-new'),
+      tag('t-phone'),
+    ]);
+    expect(merged.redTagCount).toBe(4);
+  });
+
+  it('ignores a field name no area has', () => {
+    const [merged] = mergeZoneChanges([a()], [a()], {
+      ...nothing,
+      zones: [{ id: 'a', fields: ['__proto__', 'constructor', 'nonsense', 'id'] }],
+    });
+
+    expect(merged).toEqual(a());
+    expect(Object.keys(merged)).not.toEqual(expect.arrayContaining(['nonsense']));
   });
 });

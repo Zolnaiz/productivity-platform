@@ -28,10 +28,10 @@ vi.mock('../services/api', async () => ({
 const person = { id: 'u1', email: 'op@example.com', name: 'Operator', roles: ['user'] };
 
 const AuthProbe = () => {
-  const { isAuthenticated, isLoading, login, refreshUser, user } = useAuth();
+  const { isAuthenticated, isLoading, serverAway, login, refreshUser, user } = useAuth();
   return (
     <div>
-      <p>{isLoading ? 'loading' : isAuthenticated ? 'signed-in' : 'signed-out'}</p>
+      <p>{isLoading ? 'loading' : serverAway ? 'server-away' : isAuthenticated ? 'signed-in' : 'signed-out'}</p>
       <p>permissions: {user?.permissions?.join(',') ?? ''}</p>
       <button onClick={() => login({ email: person.email, password: 'secret' })}>sign in</button>
       <button onClick={() => refreshUser()}>refresh</button>
@@ -77,12 +77,38 @@ describe('AuthContext: where a session comes from', () => {
 
   it('ends signed out when the cookie can no longer restore the session', async () => {
     localStorage.setItem('user', JSON.stringify(person));
-    vi.mocked(refreshSession).mockRejectedValue(new Error('AUTH_SESSION_EXPIRED'));
+    vi.mocked(refreshSession).mockRejectedValue({ response: { status: 401, data: { errorCode: 'AUTH_SESSION_EXPIRED' } } });
 
     renderAuth();
 
     await waitFor(() => expect(screen.getByText('signed-out')).toBeTruthy());
     expect(localStorage.getItem('user')).toBeNull();
+  });
+
+  it('waits for a server that does not answer, and goes on by itself when it does', async () => {
+    // A page opened while the server restarts, or while the computer it runs on is asleep.
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 500 });
+    localStorage.setItem('user', JSON.stringify(person));
+    vi.mocked(refreshSession).mockRejectedValueOnce({ response: { status: 502 } }).mockResolvedValue('fresh');
+    vi.mocked(authService.getMe).mockResolvedValue(person as never);
+
+    renderAuth();
+
+    await waitFor(() => expect(screen.getByText('server-away')).toBeTruthy());
+    expect(localStorage.getItem('user')).not.toBeNull();
+    await waitFor(() => expect(screen.getByText('signed-in')).toBeTruthy(), { timeout: 8000 });
+    vi.useRealTimers();
+  });
+
+  it('keeps the profile it has when only the profile cannot be read', async () => {
+    localStorage.setItem('user', JSON.stringify(person));
+    vi.mocked(refreshSession).mockResolvedValue('fresh');
+    vi.mocked(authService.getMe).mockRejectedValue({ response: { status: 503 } });
+
+    renderAuth();
+
+    await waitFor(() => expect(screen.getByText('signed-in')).toBeTruthy());
+    expect(localStorage.getItem('user')).not.toBeNull();
   });
 
   it('takes a browser signed in by an earlier version onto the cookie, and forgets its stored token', async () => {

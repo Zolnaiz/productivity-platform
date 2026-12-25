@@ -137,7 +137,25 @@ export interface TaskReceipt {
   readAt: string | null;
 }
 
+/** Whoever shows how many are unread (hooks/useUnreadCount.ts), told when that has changed in this tab. */
+const readListeners = new Set<() => void>();
+
+const announceRead = <T>(result: T): T => {
+  readListeners.forEach((listener) => listener());
+
+  return result;
+};
+
 export const notificationService = {
+  /** Calls `listener` after something is marked read; answers with how to stop. */
+  onRead: (listener: () => void) => {
+    readListeners.add(listener);
+
+    return () => {
+      readListeners.delete(listener);
+    };
+  },
+
   /** My e-mail choices; the demo workspace sends no e-mail, so it has none. */
   emailChoices: (): Promise<EmailChoice[]> =>
     isDemoMode() ? Promise.resolve([]) : get<EmailChoice[]>('/notifications/preferences'),
@@ -165,7 +183,7 @@ export const notificationService = {
 
         return { id, read: true };
       },
-    ),
+    ).then(announceRead),
 
   markAllRead: () =>
     fallback<{ read: number }>(
@@ -176,5 +194,5 @@ export const notificationService = {
 
         return { read: unread };
       },
-    ),
+    ).then(announceRead),
 };

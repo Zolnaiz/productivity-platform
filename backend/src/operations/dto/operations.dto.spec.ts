@@ -92,6 +92,17 @@ describe('Operations DTO validation', () => {
     expect(errors.some((error) => error.property === 'date')).toBe(true);
   });
 
+  it('takes what a plan save changed, and refuses a part of the plan it does not know', async () => {
+    const plan = { name: 'Office map', site: 'HQ', scale: '1 square = 1 meter', zones: [], objects: [] };
+    const changes = { zones: [{ id: 'z1', fields: ['name'] }], removedZones: ['z2'], redTags: [], removedRedTags: [], parts: ['walls', 'name'] };
+
+    expect(await validate(plainToInstance(UpsertFiveSLayoutDto, { ...plan, changes }), { whitelist: true, forbidNonWhitelisted: true })).toEqual([]);
+    for (const wrong of [{ ...changes, parts: ['organizationId'] }, { ...changes, zones: [{ id: 'z1' }] }, { ...changes, removedZones: 'z2' }]) {
+      const errors = await validate(plainToInstance(UpsertFiveSLayoutDto, { ...plan, changes: wrong }));
+      expect(errors.map((error) => error.property)).toEqual(['changes']);
+    }
+  });
+
   it('takes back an audited zone as the server wrote it', async () => {
     // Recording an audit writes the first score and each layer's clock onto
     // the zone. The editor sends the zone back whole, and with these refused

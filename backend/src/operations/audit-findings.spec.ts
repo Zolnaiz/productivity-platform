@@ -65,25 +65,30 @@ describe('where the findings go', () => {
   };
   const openFix = { id: 'fix-1', sourceId: openRun, assigneeId: 'u9', dueDate: '2026-12-26' };
 
-  it('adds them to the fix already open for the area when asked to, whoever holds it', async () => {
+  it('adds them to the fix already open for the area whoever holds it', async () => {
     const { deps, records: audits } = records([openFix]);
-    await audits.createAuditRun({ ...payload, fix: 'open' }, user);
+    await audits.createAuditRun(payload, user);
 
     expect(deps.raiseTask).not.toHaveBeenCalled();
     expect(deps.checklist.save).toHaveBeenCalledWith([expect.objectContaining({ taskId: 'fix-1', text: 'Tools in place (1/5)', position: 5, createdBy: 'u1' })]);
-    // The request's own field is not a column of the run.
-    expect(deps.auditRuns.save.mock.calls[0][0]).not.toHaveProperty('fix');
   });
 
-  it.each([
-    ['none is open', [], 'open' as const],
-    ['a new one is asked for', [openFix], 'new' as const],
-  ])('raises a task that lists them when %s', async (_why, open, fix) => {
-    const { deps, records: audits } = records(open);
-    await audits.createAuditRun({ ...payload, fix }, user);
+  it('raises a task that lists them when none is open', async () => {
+    const { deps, records: audits } = records([]);
+    await audits.createAuditRun(payload, user);
 
     expect(deps.raiseTask).toHaveBeenCalledTimes(1);
     expect(deps.checklist.save).toHaveBeenCalledWith([expect.objectContaining({ taskId: 'new-task' })]);
+  });
+
+  it('takes a question that does not apply as answered, but not a walk where none does', async () => {
+    const { deps, records: audits } = records([]);
+    const aside = (questionId: string) => ({ questionId, value: '', notApplicable: true });
+    await audits.createAuditRun({ ...payload, answers: [{ questionId: 'q1', value: 5 }, aside('q2')] }, user);
+    expect(deps.auditRuns.save.mock.calls[0][0]).toMatchObject({ score: 100 });
+
+    await expect(audits.createAuditRun({ ...payload, answers: [aside('q1'), aside('q2')] }, user)).rejects.toMatchObject({ status: 400 });
+    expect(deps.auditRuns.save).toHaveBeenCalledTimes(1);
   });
 
   it('refuses an id that is in use rather than write over that check', async () => {

@@ -105,6 +105,8 @@ function App() {
                 }
               >
                 <Route path="dashboard" element={<OperationsDashboardPage />} />
+                {/* Where directive notifications pointed until their link was corrected; those already sent still do. */}
+                <Route path="home" element={<Navigate to="/dashboard" replace />} />
                 <Route path="projects" element={<ProjectsPage />} />
                 <Route path="projects/:id/plan" element={<ProjectPlanPage />} />
                 <Route path="organization" element={<OrganizationPage />} />

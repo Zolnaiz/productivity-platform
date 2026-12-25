@@ -214,7 +214,11 @@ const TasksPage: React.FC = () => {
             onChange={chooseView}
           />
           {canAssign && (
-            <Button icon={Plus} type="button" size="touch" onClick={() => startNew()}>
+            <Button icon={Plus} type="button" size="touch" onClick={() => {
+              // An error left from something else is not this form's.
+              list.clearError();
+              startNew();
+            }}>
               {t('tasks.addTask')}
             </Button>
           )}
@@ -239,7 +243,7 @@ const TasksPage: React.FC = () => {
           </button>
         </div>
       )}
-      {list.error && (
+      {list.error && !form && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-[15px] text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
           {list.error}
           {list.overLimit && (
@@ -329,13 +333,21 @@ const TasksPage: React.FC = () => {
       )}
 
       <Modal isOpen={Boolean(form)} onClose={() => setForm(null)} title={t('tasks.newTask')}>
+        {list.error && (
+          <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-[15px] text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
+            {list.error}
+          </p>
+        )}
         <NewTaskForm
           initial={form ?? {}}
           members={members}
           projects={projects}
           onSubmit={(draft) => {
             setForm(null);
-            void list.create(draft);
+            void list.create(draft).then((taken) => {
+              // Not taken: what was typed comes back, unless other work was started meanwhile.
+              if (!taken) setForm((current) => current ?? draft);
+            });
           }}
           onCancel={() => setForm(null)}
         />

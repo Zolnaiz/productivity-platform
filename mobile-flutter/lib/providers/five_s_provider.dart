@@ -196,11 +196,9 @@ class FiveSProvider extends ChangeNotifier {
     }
   }
 
-  /// Records the walk with its notes and photographs. [ontoOpenFix] puts what
-  /// it found onto the fix already open for the area, if there is one, rather
-  /// than raising a new one. Returns the score, and how many photographs could
-  /// neither be sent nor kept; null when the walk was not saved, so the
-  /// answers stay on screen to be sent again.
+  /// Records the walk with its notes and photographs. Returns the score, and
+  /// how many photographs could neither be sent nor kept; null when the walk
+  /// was not saved, so the answers stay on screen to be sent again.
   Future<({int score, int photosLost})?> submit({
     required FiveSZone zone,
     required AuditTemplate template,
@@ -208,7 +206,6 @@ class FiveSProvider extends ChangeNotifier {
     AuditTier? tier,
     Map<String, String> notes = const {},
     Map<String, List<({List<int> bytes, String name})>> photos = const {},
-    bool ontoOpenFix = false,
   }) async {
     final score = scoreAnswers(template, answers);
     saving = true;
@@ -226,7 +223,6 @@ class FiveSProvider extends ChangeNotifier {
       'score': score,
       'status': 'submitted',
       'answers': answersForRun(template, answers, notes),
-      if (ontoOpenFix) 'fix': 'open',
     };
     // A walk is recorded once however often it is sent: a second run would
     // move the area's score again and raise its follow-up work twice.

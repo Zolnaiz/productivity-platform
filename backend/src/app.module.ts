@@ -6,7 +6,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
@@ -21,6 +21,7 @@ import { AuditLogInterceptor } from './audit/audit-log.interceptor';
 import { IdempotencyModule } from './shared/idempotency/idempotency.module';
 import { IdempotencyInterceptor } from './shared/idempotency/idempotency.interceptor';
 import { envValidationSchema } from './shared/config/env.validation';
+import { ClientThrottlerGuard, throttlersFor } from './shared/guards/client-throttler.guard';
 import { MetricsService } from './shared/metrics/metrics.service';
 
 @Module({
@@ -34,12 +35,10 @@ import { MetricsService } from './shared/metrics/metrics.service';
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        throttlers: [
-          {
-            ttl: config.get<number>('RATE_LIMIT_TTL_MS', 60000),
-            limit: config.get<number>('RATE_LIMIT_LIMIT', 120),
-          },
-        ],
+        throttlers: throttlersFor({
+          ttl: config.get<number>('RATE_LIMIT_TTL_MS', 60000),
+          limit: config.get<number>('RATE_LIMIT_LIMIT', 120),
+        }),
       }),
     }),
     DatabaseModule,
@@ -60,7 +59,7 @@ import { MetricsService } from './shared/metrics/metrics.service';
     MetricsService,
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: ClientThrottlerGuard,
     },
     {
       // Before the audit trail, so a replayed write is not recorded twice.

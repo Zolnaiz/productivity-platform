@@ -210,13 +210,11 @@ const OperationsDashboardPage: React.FC = () => {
 
   const saveLayout = async (next: WidgetPlace[]) => setLayout(await dashboardLayoutService.save(next));
 
-  // My unit, and for a manager how many people are in it; everybody's when they belong to no unit.
+  // Whose day this is: a manager's figures are the whole organization's, everybody else's are their own, in their unit.
   const unit = day.cards?.find((card) => card.userId === userId)?.department;
-  const headcount = day.cards?.filter((card) => !unit || card.department?.id === unit.id).length;
-  const about = [
-    unit?.name,
-    manager && headcount ? t('dashboard.people', { count: headcount }) : undefined,
-  ].filter(Boolean).join(', ');
+  const about = manager
+    ? day.cards?.length && t('dashboard.wholeOrganization', { count: day.cards.length })
+    : unit?.name;
 
   const buttons = manager
     ? [

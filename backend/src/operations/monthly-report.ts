@@ -278,7 +278,7 @@ export const buildMonthlyReport = (
     completedTasks,
     workLogs: monthlyWorkLogs,
     timeEntries: monthlyTimeEntries,
-    projects: visibleProjects,
+    projects: visibleProjects.map((project) => ({ ...project, progress: progressOf(project) })),
     dailyGoals: monthlyDailyGoals,
     assessmentResponses: monthlyAssessmentResponses,
     expenses: monthlyExpenses,

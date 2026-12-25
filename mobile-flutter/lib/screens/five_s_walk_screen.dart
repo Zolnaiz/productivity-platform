@@ -110,7 +110,7 @@ class _FiveSWalkScreenState extends State<FiveSWalkScreen> {
     setState(() => (_photos[question.id] ??= []).add(photo));
   }
 
-  Future<void> _save(AuditTemplate template, bool ontoOpenFix) async {
+  Future<void> _save(AuditTemplate template) async {
     final strings = PhaseOneStrings(Localizations.localeOf(context));
     final fiveS = context.read<FiveSProvider>();
     final messenger = ScaffoldMessenger.of(context);
@@ -121,8 +121,7 @@ class _FiveSWalkScreenState extends State<FiveSWalkScreen> {
         answers: _answers,
         tier: _tier,
         notes: _notes,
-        photos: _photos,
-        ontoOpenFix: ontoOpenFix);
+        photos: _photos);
     if (recorded == null) {
       messenger.showSnackBar(SnackBar(
           content: Text(strings.error(fiveS.error ?? 'error.unknown'))));
@@ -205,7 +204,7 @@ class _FiveSWalkScreenState extends State<FiveSWalkScreen> {
           photos: _photos,
           onQuestion: (question) =>
               setState(() => _index = questions.indexOf(question)),
-          onConfirm: (ontoOpenFix) => _save(template, ontoOpenFix),
+          onConfirm: () => _save(template),
         ),
       );
     }

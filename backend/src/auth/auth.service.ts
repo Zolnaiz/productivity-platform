@@ -118,20 +118,24 @@ export class AuthService {
   }
 
   async refreshToken(refreshToken: string) {
+    const payload = this.verifyRefreshToken(refreshToken);
+    // Outside any catch: a database that does not answer is a server error the client waits out. Answered as an
+    // expired session, as it was, it signed out everybody whose hour was up at that moment.
+    const user = await this.usersService.findById(payload.sub);
+
+    // Issued before the last password change or reset: that session is over.
+    if (!user || !user.isActive || (payload.ver ?? 0) !== (user.tokenVersion ?? 0)) {
+      throw apiError(ErrorCode.AuthSessionExpired);
+    }
+
+    return this.buildAuthResponse(user);
+  }
+
+  private verifyRefreshToken(refreshToken: string): { sub: string; ver?: number } {
     try {
-      const payload = this.jwtService.verify(refreshToken, {
-        secret: this.refreshSecret(),
-      });
-
-      const user = await this.usersService.findById(payload.sub);
-      // Issued before the last password change or reset: that session is over.
-      if (!user || !user.isActive || (payload.ver ?? 0) !== (user.tokenVersion ?? 0)) {
-        throw apiError(ErrorCode.AuthSessionExpired);
-      }
-
-      return this.buildAuthResponse(user);
+      return this.jwtService.verify(refreshToken, { secret: this.refreshSecret() });
     } catch (error) {
-      this.logger.error(`Token refresh failed: ${error.message}`);
+      this.logger.warn(`Refresh token refused: ${error.message}`);
       throw apiError(ErrorCode.AuthSessionExpired);
     }
   }

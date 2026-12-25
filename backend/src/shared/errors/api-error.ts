@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   HttpException,
+  HttpStatus,
   InternalServerErrorException,
   NotFoundException,
   ServiceUnavailableException,
@@ -67,12 +68,22 @@ export const ErrorCode = {
   IdempotencyKeyReused: 'IDEMPOTENCY_KEY_REUSED',
   AiNotConfigured: 'AI_NOT_CONFIGURED',
   AiFailed: 'AI_FAILED',
+  QuestionsUnanswered: 'QUESTIONS_UNANSWERED',
+  ChecklistNotScored: 'CHECKLIST_NOT_SCORED',
+  TooManyRequests: 'TOO_MANY_REQUESTS',
   InternalError: 'INTERNAL_ERROR',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
 type HttpExceptionConstructor = new (body: Record<string, unknown>) => HttpException;
+
+/** Nest has no class of its own for 429. */
+class TooManyRequestsException extends HttpException {
+  constructor(body: Record<string, unknown>) {
+    super(body, HttpStatus.TOO_MANY_REQUESTS);
+  }
+}
 
 interface ErrorDefinition {
   /** Decides the HTTP status; Nest derives it from the class. */
@@ -264,6 +275,18 @@ const definitions: Record<ErrorCode, ErrorDefinition> = {
   [ErrorCode.AiFailed]: {
     exception: BadGatewayException,
     message: 'The AI service could not write a draft',
+  },
+  [ErrorCode.QuestionsUnanswered]: {
+    exception: BadRequestException,
+    message: 'Answer every question before sending',
+  },
+  [ErrorCode.ChecklistNotScored]: {
+    exception: BadRequestException,
+    message: 'A checklist needs at least one question answered with a score or a yes or no',
+  },
+  [ErrorCode.TooManyRequests]: {
+    exception: TooManyRequestsException,
+    message: 'Too many requests; wait a minute and try again',
   },
   [ErrorCode.InternalError]: {
     exception: InternalServerErrorException,
