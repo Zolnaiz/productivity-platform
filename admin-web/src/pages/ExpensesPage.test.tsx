@@ -139,4 +139,18 @@ describe('ExpensesPage', () => {
 
     expect(within(rowOf('Safety gloves')).queryByRole('button')).toBeNull();
   });
+
+  it('records one claim on a double press', async () => {
+    mocks.createExpense.mockImplementation(async (payload) => ({ id: 'new', submittedBy: 'me', ...payload }));
+    render(<ExpensesPage />);
+    await screen.findByText('No expenses submitted');
+
+    const title = screen.getByLabelText('Expense title') as HTMLInputElement;
+    fireEvent.change(title, { target: { value: 'Taxi' } });
+    fireEvent.submit(title.form!);
+    fireEvent.submit(title.form!);
+
+    expect(await screen.findByText('Taxi')).toBeTruthy();
+    expect(mocks.createExpense).toHaveBeenCalledTimes(1);
+  });
 });

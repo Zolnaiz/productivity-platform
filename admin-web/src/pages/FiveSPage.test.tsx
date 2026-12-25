@@ -16,7 +16,14 @@ vi.mock('../contexts/AuthContext', () => ({
 vi.mock('../components/fives/FiveSFloorPlanSetup', () => ({
   default: ({ section }: { section: string }) => <div data-testid="editor">{section}</div>,
 }));
-vi.mock('../components/fives/FiveSZoneTable', () => ({ default: () => <div data-testid="table" /> }));
+vi.mock('../components/fives/FiveSZoneTable', () => ({
+  default: ({ onUnsaved }: { onUnsaved: (unsaved: boolean) => void }) => (
+    <div data-testid="table">
+      <button type="button" onClick={() => onUnsaved(true)}>type</button>
+      <button type="button" onClick={() => onUnsaved(false)}>saved</button>
+    </div>
+  ),
+}));
 vi.mock('../components/fives/FiveSGuidelineRegisters', () => ({ default: () => <div data-testid="registers" /> }));
 
 const zone = (code: string, name: string, over: Record<string, unknown> = {}) => ({
@@ -163,6 +170,20 @@ describe('the 5S areas page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Table' }));
     expect(screen.getByTestId('editor')).toBe(editor);
     expect(editor.parentElement?.hidden).toBe(true);
+  });
+
+  it('keeps the table behind the other views while its rows are not saved', async () => {
+    open('/fives?view=table');
+    const table = screen.getByTestId('table');
+    fireEvent.click(within(table).getByText('type'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cards' }));
+    await screen.findAllByTestId('area-card');
+    expect(screen.getByTestId('table')).toBe(table);
+    expect(table.parentElement?.hidden).toBe(true);
+
+    fireEvent.click(within(table).getByText('saved'));
+    expect(screen.queryByTestId('table')).toBeNull();
   });
 
   it('keeps the owners and the registers on their own addresses, linked under the cards', async () => {

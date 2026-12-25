@@ -152,4 +152,45 @@ void main() {
     await settleUntil(tester, () => find.byKey(const Key('goals-error')).evaluate().isNotEmpty);
     expect(find.text('1 of 1 done'), findsOneWidget);
   });
+
+  testWidgets('a note that is not saved comes back as it was typed, with the reason', (tester) async {
+    var refuse = true;
+    final (api, adapter, _) = await makeApi((request) {
+      if (request.method == 'POST' && refuse) return jsonReply({'message': 'refused'}, status: 500);
+      if (request.method == 'POST') return jsonReply(envelope({'id': 'n1', 'title': 'Order gloves'}));
+      return jsonReply(envelope(<Object>[]));
+    });
+    await tester.pumpWidget(host(NotesScreen(api: api)));
+    await settleUntil(tester, () => find.text('No notes yet. Only you can see them.').evaluate().isNotEmpty);
+
+    await tester.tap(find.byKey(const Key('note-new')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('note-title')), 'Order gloves');
+    await tester.enterText(find.byKey(const Key('note-content')), 'Size L');
+    await tester.tap(find.byKey(const Key('note-save')));
+    await settleUntil(tester, () => find.byKey(const Key('note-not-saved')).evaluate().isNotEmpty);
+    expect(find.text('Order gloves'), findsOneWidget);
+    expect(find.text('Size L'), findsOneWidget);
+
+    await tester.pumpAndSettle();
+    refuse = false;
+    await tester.tap(find.byKey(const Key('note-save')));
+    await settleUntil(tester, () => adapter.requests.where((r) => r.method == 'POST').length == 2);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('note-title')), findsNothing);
+  });
+
+  testWidgets('a double tap adds a goal once', (tester) async {
+    final (api, adapter, _) = await makeApi((request) =>
+        jsonReply(envelope(request.method == 'POST' ? {'id': 'g1', 'title': 'Weld report'} : <Object>[])));
+    await tester.pumpWidget(host(GoalsScreen(api: api)));
+    await settleUntil(tester, () => find.text('No goals for today yet.').evaluate().isNotEmpty);
+
+    await tester.enterText(find.byKey(const Key('goal-title')), 'Weld report');
+    await tester.tap(find.byKey(const Key('goal-add')));
+    await tester.tap(find.byKey(const Key('goal-add')));
+    await settleUntil(tester, () => adapter.requests.any((r) => r.method == 'POST'));
+    await tester.pumpAndSettle();
+    expect(adapter.requests.where((r) => r.method == 'POST').length, 1);
+  });
 }

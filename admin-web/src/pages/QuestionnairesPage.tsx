@@ -19,6 +19,7 @@ import {
   AssessmentTemplate,
 } from "../types/assessment.types";
 import { useSaveFailure } from '../hooks/useSaveFailure';
+import { useOneSend } from "../hooks/useOneSend";
 
 type DraftQuestion = AssessmentQuestion;
 
@@ -101,6 +102,8 @@ const QuestionnairesPage: React.FC = () => {
           ),
     [filter, templates],
   );
+
+  const { sending, sendOnce } = useOneSend();
 
   const createTemplate = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -278,7 +281,7 @@ const QuestionnairesPage: React.FC = () => {
           title={t("assessments.builder")}
           subtitle={t("assessments.builderSubtitle")}
         >
-          <form onSubmit={createTemplate} className="space-y-4">
+          <form onSubmit={(event) => void sendOnce(() => createTemplate(event))} className="space-y-4">
             <div className="grid items-end gap-3 lg:grid-cols-4">
               <Input
                 className="lg:col-span-2"
@@ -400,7 +403,7 @@ const QuestionnairesPage: React.FC = () => {
               >
                 {t("assessments.addQuestion")}
               </Button>
-              <Button type="submit">{t("assessments.createTemplate")}</Button>
+              <Button type="submit" loading={sending}>{t("assessments.createTemplate")}</Button>
             </div>
           </form>
         </Card>

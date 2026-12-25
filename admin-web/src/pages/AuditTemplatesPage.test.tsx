@@ -75,7 +75,7 @@ describe('AuditTemplatesPage', () => {
         { tier: 2, name: 'Weekly floor walk', frequency: 'weekly', templateId: 'floor' },
       ],
     });
-    mocks.createAuditRun.mockResolvedValue({});
+    mocks.createAuditRun.mockImplementation(async (run) => ({ ...run, id: 'run-9' }));
     mocks.raiseAuditFollowUp.mockResolvedValue({});
   });
 
@@ -140,7 +140,8 @@ describe('AuditTemplatesPage', () => {
 
     expect(await screen.findByText('Corrective action task created for Office 5S.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Create corrective task' }));
-    await waitFor(() => expect(mocks.raiseAuditFollowUp).toHaveBeenCalled());
+    // By the server's id: a made-up one named no run, and the chase was refused.
+    await waitFor(() => expect(mocks.raiseAuditFollowUp).toHaveBeenCalledWith('run-9'));
   });
 
   it('answers nothing for the person, and sends nothing until they have', async () => {
@@ -154,7 +155,7 @@ describe('AuditTemplatesPage', () => {
     expect(mocks.createAuditRun).not.toHaveBeenCalled();
   });
 
-  it('takes a run that the server refused back out of the list', async () => {
+  it('does not list a run the server refused, and keeps its answers to send again', async () => {
     mocks.createAuditRun.mockRejectedValue(new Error('refused'));
     await renderPage();
 
@@ -163,7 +164,9 @@ describe('AuditTemplatesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit audit' }));
 
     await waitFor(() => expect(mocks.createAuditRun).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText('Audit runs').nextElementSibling?.textContent).toBe('0'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Submit audit' }).hasAttribute('disabled')).toBe(false));
+    expect(screen.getByText('Audit runs').nextElementSibling?.textContent).toBe('0');
+    expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(2);
     expect(screen.queryByText(/Corrective action task created/)).toBeNull();
   });
 

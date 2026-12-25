@@ -14,6 +14,7 @@ import Button from '../components/common/Button';
 import Card from '../components/common/Card';
 import Input from '../components/common/Input';
 import { useAuth } from '../contexts/AuthContext';
+import { useOneSend } from '../hooks/useOneSend';
 import { apiErrorMessage } from '../i18n/apiError';
 import { Credits, developmentService, Goal, LearningKind, Plan } from '../services/development.service';
 import { peopleService } from '../services/people.service';
@@ -48,15 +49,20 @@ const DevelopmentPage: React.FC = () => {
     if (isManager) peopleService.getMembers().then((rows) => setMembers(rows.filter((m) => m.isActive !== false))).catch(() => undefined);
   }, [isManager]);
 
-  const run = async (action: () => Promise<unknown>, said?: string) => {
+  const { sending, sendOnce } = useOneSend();
+
+  /** False when the server said no: a form then keeps what was typed. */
+  const run = async (action: () => Promise<unknown>, said?: string): Promise<boolean> => {
     setError(null);
     setNotice(null);
     try {
       await action();
       load();
       if (said) setNotice(said);
+      return true;
     } catch (failure) {
       setError(apiErrorMessage(failure, t));
+      return false;
     }
   };
 
@@ -177,12 +183,15 @@ const DevelopmentPage: React.FC = () => {
                 aria-label={t('development.spend')}
                 onSubmit={(event) => {
                   event.preventDefault();
-                  run(() => developmentService.spend(spend.title, Number(spend.amount), spend.reason), t('development.spendSent')).then(() => setSpend({ title: '', amount: '', reason: '' }));
+                  void sendOnce(async () => {
+                    const sent = await run(() => developmentService.spend(spend.title, Number(spend.amount), spend.reason), t('development.spendSent'));
+                    if (sent) setSpend({ title: '', amount: '', reason: '' });
+                  });
                 }}
               >
                 <Input label={t('development.spendOn')} value={spend.title} onChange={(e) => setSpend({ ...spend, title: e.target.value })} />
                 <Input label={t('development.amount')} type="number" min={1} value={spend.amount} onChange={(e) => setSpend({ ...spend, amount: e.target.value })} />
-                <Button type="submit" disabled={!spend.title.trim() || !(Number(spend.amount) > 0)}>{t('development.spend')}</Button>
+                <Button type="submit" loading={sending} disabled={!spend.title.trim() || !(Number(spend.amount) > 0)}>{t('development.spend')}</Button>
               </form>
             )}
             {isAdmin && (

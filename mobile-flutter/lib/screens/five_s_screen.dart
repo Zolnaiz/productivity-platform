@@ -300,8 +300,11 @@ class _FiveSZoneScreenState extends State<FiveSZoneScreen> {
     final saved = await fiveS.addRedTag(plan, zone,
         title: title, disposition: _disposition.text.trim());
     if (saved) {
-      _title.clear();
-      _disposition.clear();
+      // The area may have been closed while the tag was on its way; its fields are gone then.
+      if (mounted) {
+        _title.clear();
+        _disposition.clear();
+      }
       messenger.showSnackBar(SnackBar(
           content:
               Text(strings.text(fiveS.lastKept ? 'keptNow' : 'redTagSaved'))));

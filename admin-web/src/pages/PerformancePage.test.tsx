@@ -1,5 +1,5 @@
 /** Unit test for PerformancePage.tsx: the scorecard, the step of the review the viewer acts on, and 360°. */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PerformancePage from './PerformancePage';
@@ -69,5 +69,23 @@ describe('PerformancePage', () => {
     fireEvent.change(screen.getAllByLabelText('Strengths').at(-1)!, { target: { value: 'Helps everyone' } });
     fireEvent.click(screen.getByRole('button', { name: 'Give feedback' }));
     await waitFor(() => expect(service.giveFeedback).toHaveBeenCalledWith('col', expect.any(String), 'Helps everyone', ''));
+  });
+
+  it('keeps a review half written when a KPI beside it changes', async () => {
+    auth.permissions = ['people:update'];
+    service.review.mockResolvedValue({ ...loaded('manager'), review: { ...loaded('manager').review, userId: 'col' } });
+    service.updateKpi.mockResolvedValue({});
+    render(<MemoryRouter><PerformancePage /></MemoryRouter>);
+    await screen.findAllByRole('option', { name: 'Cola B' });
+    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'col' } });
+
+    const form = await screen.findByRole('form', { name: 'Write this step' });
+    const strengths = within(form).getByLabelText('Strengths') as HTMLTextAreaElement;
+    fireEvent.change(strengths, { target: { value: 'Teaches others' } });
+    const before = service.review.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+
+    await waitFor(() => expect(service.review.mock.calls.length).toBeGreaterThan(before));
+    await waitFor(() => expect(strengths.value).toBe('Teaches others'));
   });
 });

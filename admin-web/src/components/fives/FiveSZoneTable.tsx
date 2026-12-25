@@ -7,8 +7,10 @@ import { Download, ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Button from '../common/Button';
 import Card from '../common/Card';
+import ConfirmDialog from '../common/ConfirmDialog';
 import EmptyState from '../common/EmptyState';
 import { useAuth } from '../../contexts/AuthContext';
+import { useUnsavedWarning } from '../../hooks/useUnsavedWarning';
 import { apiErrorMessage } from '../../i18n/apiError';
 import { attachmentService } from '../../services/attachment.service';
 import { fiveSLayoutService } from '../../services/fiveSLayout.service';
@@ -40,12 +42,17 @@ const QrSquare: React.FC<{ text: string; label: string }> = ({ text, label }) =>
   );
 };
 
+interface FiveSZoneTableProps {
+  /** Told whether the rows differ from what is stored, so the page keeps the table while they do. */
+  onUnsaved?: (unsaved: boolean) => void;
+}
+
 /**
  * UC-19: 5S areas as a table - name, code, floor area, who answers for it,
  * the standard, a photo - with a QR code per row. The default way to set up
  * 5S; drawing a floor plan is optional and lives on its own tab.
  */
-const FiveSZoneTable: React.FC = () => {
+const FiveSZoneTable: React.FC<FiveSZoneTableProps> = ({ onUnsaved }) => {
   const { t } = useTranslation();
   const { hasPermission } = useAuth();
   const canEdit = hasPermission('zones:update');
@@ -57,10 +64,18 @@ const FiveSZoneTable: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pendingRemoval, setPendingRemoval] = useState<FiveSZone | null>(null);
+  /** The location asked for while this one still has unsaved rows. */
+  const [pendingPlanId, setPendingPlanId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const plan = plans.find((candidate) => candidate.id === planId);
+  // The saved plan replaces the rows, so what was typed while it was on its way would be lost.
+  const locked = !canEdit || saving;
+
+  useUnsavedWarning(dirty);
+  useEffect(() => onUnsaved?.(dirty), [dirty, onUnsaved]);
 
   useEffect(() => {
     Promise.all([fiveSLayoutService.getPlans(), peopleService.getMembers().catch(() => [] as TeamUser[])])
@@ -120,9 +135,9 @@ const FiveSZoneTable: React.FC = () => {
     setDirty(true);
   };
 
-  const remove = (zone: FiveSZone) => {
-    if (!window.confirm(t('fiveSTable.confirmRemove', { name: zone.name }))) return;
-    setZones((current) => current.filter((candidate) => candidate.id !== zone.id));
+  const remove = () => {
+    setZones((current) => current.filter((candidate) => candidate.id !== pendingRemoval?.id));
+    setPendingRemoval(null);
     setDirty(true);
   };
 
@@ -187,7 +202,8 @@ const FiveSZoneTable: React.FC = () => {
               aria-label={t('fiveSTable.plan')}
               className={cell}
               value={planId}
-              onChange={(event) => choosePlan(event.target.value)}
+              disabled={saving}
+              onChange={(event) => (dirty ? setPendingPlanId(event.target.value) : choosePlan(event.target.value))}
             >
               {plans.map((candidate) => (
                 <option key={candidate.id} value={candidate.id}>
@@ -198,7 +214,7 @@ const FiveSZoneTable: React.FC = () => {
           )}
           {canEdit && (
             <>
-              <Button type="button" variant="outline" icon={Plus} onClick={add}>
+              <Button type="button" variant="outline" icon={Plus} onClick={add} disabled={saving}>
                 {t('fiveSTable.add')}
               </Button>
               <Button type="button" onClick={save} disabled={!dirty || saving || hasProblems}>
@@ -237,7 +253,11 @@ const FiveSZoneTable: React.FC = () => {
                 <th className="px-2 py-2">{t('fiveSTable.standard')}</th>
                 <th className="px-2 py-2">{t('fiveSTable.photo')}</th>
                 <th className="px-2 py-2">{t('fiveSTable.qr')}</th>
-                {canEdit && <th className="px-2 py-2" />}
+                {canEdit && (
+                  <th className="px-2 py-2">
+                    <span className="sr-only">{t('fiveSRegisters.actions')}</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
@@ -253,7 +273,7 @@ const FiveSZoneTable: React.FC = () => {
                           aria-label={t('fiveSTable.codeOf', { name: zone.name })}
                           className={cell}
                           value={zone.code}
-                          disabled={!canEdit}
+                          disabled={locked}
                           onChange={(event) => edit(zone.id, { code: event.target.value })}
                         />
                       ) : (
@@ -275,7 +295,7 @@ const FiveSZoneTable: React.FC = () => {
                         aria-label={t('fiveSTable.nameOf', { code: zone.code })}
                         className={cell}
                         value={zone.name}
-                        disabled={!canEdit}
+                        disabled={locked}
                         onChange={(event) => edit(zone.id, { name: event.target.value })}
                       />
                       {rowProblems.map((problem) => (
@@ -301,7 +321,7 @@ const FiveSZoneTable: React.FC = () => {
                         min={0}
                         step="0.1"
                         value={zone.areaSquareMetres ?? ''}
-                        disabled={!canEdit}
+                        disabled={locked}
                         onChange={(event) =>
                           edit(zone.id, {
                             areaSquareMetres: event.target.value === '' ? undefined : Number(event.target.value),
@@ -314,7 +334,7 @@ const FiveSZoneTable: React.FC = () => {
                         aria-label={t('fiveSTable.ownerOf', { code: zone.code })}
                         className={cell}
                         value={zone.ownerId ?? ''}
-                        disabled={!canEdit}
+                        disabled={locked}
                         onChange={(event) => {
                           const person = people.find((candidate) => candidate.id === event.target.value);
                           edit(zone.id, {
@@ -337,7 +357,7 @@ const FiveSZoneTable: React.FC = () => {
                         className={cell}
                         rows={2}
                         value={zone.standard}
-                        disabled={!canEdit}
+                        disabled={locked}
                         onChange={(event) => edit(zone.id, { standard: event.target.value })}
                       />
                     </td>
@@ -389,7 +409,8 @@ const FiveSZoneTable: React.FC = () => {
                           type="button"
                           aria-label={t('fiveSTable.removeOf', { code: zone.code })}
                           className="rounded p-1 text-gray-500 hover:text-red-600"
-                          onClick={() => remove(zone)}
+                          disabled={saving}
+                          onClick={() => setPendingRemoval(zone)}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -402,6 +423,30 @@ const FiveSZoneTable: React.FC = () => {
           </table>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingRemoval)}
+        title={t('fiveSTable.removeTitle')}
+        message={t('fiveSTable.confirmRemove', { name: pendingRemoval?.name ?? '' })}
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
+        destructive
+        onConfirm={remove}
+        onCancel={() => setPendingRemoval(null)}
+      />
+      <ConfirmDialog
+        isOpen={pendingPlanId !== null}
+        title={t('fiveSTable.discardTitle')}
+        message={t('fiveSTable.discardBody', { name: plan?.name ?? '' })}
+        confirmLabel={t('fiveSTable.discard')}
+        cancelLabel={t('common.cancel')}
+        destructive
+        onConfirm={() => {
+          if (pendingPlanId) choosePlan(pendingPlanId);
+          setPendingPlanId(null);
+        }}
+        onCancel={() => setPendingPlanId(null)}
+      />
     </Card>
   );
 };

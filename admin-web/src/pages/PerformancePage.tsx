@@ -7,13 +7,14 @@
  * A manager (people:update) picks anybody, adds and verifies KPIs and writes the manager step; HR (org:update)
  * approves; everybody may write a 360° answer about a colleague. The server decides all of it (performance.ts).
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
 import Input from '../components/common/Input';
 import Textarea from '../components/common/Textarea';
 import { useAuth } from '../contexts/AuthContext';
+import { useOneSend } from '../hooks/useOneSend';
 import { apiErrorMessage } from '../i18n/apiError';
 import { peopleService } from '../services/people.service';
 import { FeedbackView, Kpi, performanceService, Review, Scorecard } from '../services/performance.service';
@@ -39,12 +40,20 @@ const PerformancePage: React.FC = () => {
   const [feedbackTo, setFeedbackTo] = useState({ userId: '', strengths: '', improvements: '' });
   const [notice, setNotice] = useState<string | null>(null);
 
+  const { sending, sendOnce } = useOneSend();
+  /** The step the form is filled in for: whose review, which period, which stage. */
+  const stepFor = useRef('');
+
   const load = useCallback(
     () =>
       performanceService
         .review(period, personId && personId !== user?.id ? personId : undefined)
         .then((loaded) => {
           setData(loaded);
+          // Read again after every change on the page: verifying a KPI must not clear a review half written.
+          const step = `${loaded.review.userId}|${loaded.review.period}|${loaded.review.stage}`;
+          if (stepFor.current === step) return;
+          stepFor.current = step;
           setStep({ rating: '', note: '', strengths: loaded.review.strengths ?? '', improvements: loaded.review.improvements ?? '', goals: loaded.review.goals ?? '' });
         })
         .catch((failure) => setError(apiErrorMessage(failure, t))),
@@ -62,15 +71,18 @@ const PerformancePage: React.FC = () => {
     return member ? memberName(member) : '-';
   };
 
-  const run = async (action: () => Promise<unknown>, said?: string) => {
+  /** False when the server said no: a form then keeps what was typed. */
+  const run = async (action: () => Promise<unknown>, said?: string): Promise<boolean> => {
     setError(null);
     setNotice(null);
     try {
       await action();
       await load();
       if (said) setNotice(said);
+      return true;
     } catch (failure) {
       setError(apiErrorMessage(failure, t));
+      return false;
     }
   };
 
@@ -156,7 +168,7 @@ const PerformancePage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="min-w-full text-left text-sm">
                 <thead className="text-xs uppercase text-gray-600 dark:text-gray-400">
-                  <tr>{(['kpi', 'target', 'actual', 'weight', 'achievement', ''] as const).map((key) => <th key={key} className="px-2 py-1 font-medium">{key ? t(`performance.columns.${key}`) : ''}</th>)}</tr>
+                  <tr>{(['kpi', 'target', 'actual', 'weight', 'achievement', ''] as const).map((key) => <th key={key} className="px-2 py-1 font-medium">{key ? t(`performance.columns.${key}`) : <span className="sr-only">{t('expenses.actions')}</span>}</th>)}</tr>
                 </thead>
                 <tbody>{card.kpis.map(kpiLine)}</tbody>
               </table>
@@ -170,10 +182,13 @@ const PerformancePage: React.FC = () => {
             aria-label={t('performance.addKpi')}
             onSubmit={(event) => {
               event.preventDefault();
-              run(
-                () => performanceService.addKpi(personId, { ...kpiDraft, period, target: kpiDraft.target === '' ? null : Number(kpiDraft.target), weight: Number(kpiDraft.weight) }),
-                t('performance.kpiAdded'),
-              ).then(() => setKpiDraft(emptyKpi));
+              void sendOnce(async () => {
+                const added = await run(
+                  () => performanceService.addKpi(personId, { ...kpiDraft, period, target: kpiDraft.target === '' ? null : Number(kpiDraft.target), weight: Number(kpiDraft.weight) }),
+                  t('performance.kpiAdded'),
+                );
+                if (added) setKpiDraft(emptyKpi);
+              });
             }}
           >
             <Input label={t('performance.kpiTitle')} value={kpiDraft.title} onChange={(e) => setKpiDraft({ ...kpiDraft, title: e.target.value })} />
@@ -191,7 +206,7 @@ const PerformancePage: React.FC = () => {
             </label>
             <Input label={t('performance.columns.target')} type="number" value={kpiDraft.target} onChange={(e) => setKpiDraft({ ...kpiDraft, target: e.target.value })} />
             <Input label={t('performance.columns.weight')} type="number" value={kpiDraft.weight} onChange={(e) => setKpiDraft({ ...kpiDraft, weight: e.target.value })} />
-            <div className="flex items-end"><Button type="submit" disabled={!kpiDraft.title.trim()}>{t('performance.addKpi')}</Button></div>
+            <div className="flex items-end"><Button type="submit" loading={sending} disabled={!kpiDraft.title.trim()}>{t('performance.addKpi')}</Button></div>
           </form>
         )}
       </Card>
@@ -213,7 +228,7 @@ const PerformancePage: React.FC = () => {
               aria-label={t('performance.writeStep')}
               onSubmit={(event) => {
                 event.preventDefault();
-                run(() => performanceService.writeReview(personId, period, { ...step, rating: step.rating ? Number(step.rating) : undefined, submit: true }), t('performance.sent'));
+                void sendOnce(() => run(() => performanceService.writeReview(personId, period, { ...step, rating: step.rating ? Number(step.rating) : undefined, submit: true }), t('performance.sent')));
               }}
             >
               <label className="block text-sm text-gray-700 dark:text-gray-300">
@@ -231,17 +246,17 @@ const PerformancePage: React.FC = () => {
                   <Textarea label={t('performance.goals')} rows={2} value={step.goals} onChange={(e) => setStep({ ...step, goals: e.target.value })} />
                 </>
               )}
-              <Button type="submit">{review.stage === 'hr' ? t('performance.approve') : t('performance.submit')}</Button>
+              <Button type="submit" loading={sending}>{review.stage === 'hr' ? t('performance.approve') : t('performance.submit')}</Button>
             </form>
           )}
 
           {review.stage === 'approved' && isSelf && !review.acknowledgedAt && (
-            <form className="mt-4 space-y-2" onSubmit={(event) => { event.preventDefault(); run(() => performanceService.acknowledge(period, ack.comment, ack.disputed), t('performance.acknowledged')); }}>
+            <form className="mt-4 space-y-2" onSubmit={(event) => { event.preventDefault(); void sendOnce(() => run(() => performanceService.acknowledge(period, ack.comment, ack.disputed), t('performance.acknowledged'))); }}>
               <Textarea label={t('performance.comment')} rows={2} value={ack.comment} onChange={(e) => setAck({ ...ack, comment: e.target.value })} />
               <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                 <input type="checkbox" checked={ack.disputed} onChange={(e) => setAck({ ...ack, disputed: e.target.checked })} /> {t('performance.dispute')}
               </label>
-              <Button type="submit">{t('performance.acknowledge')}</Button>
+              <Button type="submit" loading={sending}>{t('performance.acknowledge')}</Button>
             </form>
           )}
           {review.acknowledgedAt && (
@@ -271,9 +286,10 @@ const PerformancePage: React.FC = () => {
             aria-label={t('performance.give360')}
             onSubmit={(event) => {
               event.preventDefault();
-              run(() => performanceService.giveFeedback(feedbackTo.userId, period, feedbackTo.strengths, feedbackTo.improvements), t('performance.feedbackSaved')).then(() =>
-                setFeedbackTo({ userId: '', strengths: '', improvements: '' }),
-              );
+              void sendOnce(async () => {
+                const given = await run(() => performanceService.giveFeedback(feedbackTo.userId, period, feedbackTo.strengths, feedbackTo.improvements), t('performance.feedbackSaved'));
+                if (given) setFeedbackTo({ userId: '', strengths: '', improvements: '' });
+              });
             }}
           >
             <label className="text-sm text-gray-700 dark:text-gray-300">
@@ -285,7 +301,7 @@ const PerformancePage: React.FC = () => {
             </label>
             <Input label={t('performance.strengths')} value={feedbackTo.strengths} onChange={(e) => setFeedbackTo({ ...feedbackTo, strengths: e.target.value })} />
             <Input label={t('performance.improvements')} value={feedbackTo.improvements} onChange={(e) => setFeedbackTo({ ...feedbackTo, improvements: e.target.value })} />
-            <div><Button type="submit" disabled={!feedbackTo.userId || (!feedbackTo.strengths.trim() && !feedbackTo.improvements.trim())}>{t('performance.give360')}</Button></div>
+            <div><Button type="submit" loading={sending} disabled={!feedbackTo.userId || (!feedbackTo.strengths.trim() && !feedbackTo.improvements.trim())}>{t('performance.give360')}</Button></div>
           </form>
         </Card>
       )}

@@ -45,4 +45,18 @@ describe('DevelopmentPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask to spend' }));
     await waitFor(() => expect(service.spend).toHaveBeenCalledWith('Book', 10, ''));
   });
+
+  it('spends once on a double press, and keeps what was typed when it is refused', async () => {
+    service.spend.mockRejectedValue(new Error('refused'));
+    render(<MemoryRouter><DevelopmentPage /></MemoryRouter>);
+    const what = (await screen.findByLabelText('On what')) as HTMLInputElement;
+    fireEvent.change(what, { target: { value: 'Book' } });
+    fireEvent.change(screen.getByLabelText('Credits'), { target: { value: '10' } });
+    fireEvent.submit(what.form!);
+    fireEvent.submit(what.form!);
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(service.spend).toHaveBeenCalledTimes(1);
+    expect(what.value).toBe('Book');
+  });
 });

@@ -42,6 +42,9 @@ const FiveSPage: React.FC = () => {
   const filter = AREA_FILTERS.find((key) => key === searchParams.get('show')) ?? null;
   const areas = useAreas(view === 'cards');
   const [scanning, setScanning] = useState(false);
+  // Rows typed in the table and not saved yet: a look at another view must not lose them. Once saved, the table is made
+  // again each time, so it shows what the map changed.
+  const [tableUnsaved, setTableUnsaved] = useState(false);
 
   // The editor is heavy, so it is made only when it is first asked for - and kept from then on, so its undo steps and
   // a drawing not saved yet survive a look at the other views.
@@ -147,7 +150,11 @@ const FiveSPage: React.FC = () => {
           </nav>
         </>
       )}
-      {view === 'table' && <FiveSZoneTable />}
+      {(view === 'table' || tableUnsaved) && (
+        <div hidden={view !== 'table'}>
+          <FiveSZoneTable onUnsaved={setTableUnsaved} />
+        </div>
+      )}
       {(drawn || drawing) && (
         <div hidden={!drawing} className="space-y-6">
           <FiveSFloorPlanSetup section={view === 'map' || view === 'areas' ? view : 'none'} />

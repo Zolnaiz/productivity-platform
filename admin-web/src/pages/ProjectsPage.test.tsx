@@ -1,5 +1,5 @@
 /** Unit test for ProjectsPage.tsx: ProjectsPage. */
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProjectsPage from './ProjectsPage';
@@ -184,6 +184,47 @@ describe('ProjectsPage', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByText('Operations rollout')).toBeTruthy());
+  });
+
+  it('sends the slider once, where it was let go, and puts it back when that is not saved', async () => {
+    serviceMocks.updateProject.mockRejectedValue(new Error('refused'));
+    renderPage();
+    const slider = (await screen.findByRole('slider')) as HTMLInputElement;
+
+    fireEvent.change(slider, { target: { value: '70' } });
+    fireEvent.change(slider, { target: { value: '80' } });
+    expect(serviceMocks.updateProject).not.toHaveBeenCalled();
+    fireEvent.pointerUp(slider);
+    fireEvent.blur(slider);
+
+    await waitFor(() => expect(slider.value).toBe('62'));
+    expect(serviceMocks.updateProject.mock.calls).toEqual([['p1', { progress: 80 }]]);
+  });
+
+  it('puts the status back when the server does not take it', async () => {
+    serviceMocks.updateProject.mockRejectedValue(new Error('refused'));
+    renderPage();
+    const status = (await screen.findByLabelText('Status of Operations rollout')) as HTMLSelectElement;
+
+    fireEvent.change(status, { target: { value: 'completed' } });
+
+    await waitFor(() => expect(serviceMocks.updateProject).toHaveBeenCalledWith('p1', { status: 'completed' }));
+    await waitFor(() => expect((screen.getByLabelText('Status of Operations rollout') as HTMLSelectElement).value).toBe('active'));
+  });
+
+  it('keeps the new project’s form open, as it was typed, when it is not saved', async () => {
+    serviceMocks.createProject.mockRejectedValue(new Error('refused'));
+    renderPage();
+    await screen.findByText('Operations rollout');
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'New project' })[0]);
+    const dialog = screen.getByRole('dialog');
+    const name = within(dialog).getByLabelText(/Project name/) as HTMLInputElement;
+    fireEvent.change(name, { target: { value: 'Line 3' } });
+    fireEvent.submit(name.form!);
+
+    expect(await within(dialog).findByRole('alert')).toBeTruthy();
+    expect(name.value).toBe('Line 3');
   });
 });
 

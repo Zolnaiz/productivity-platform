@@ -13,6 +13,7 @@ import { LeaveEntry, leaveService, NewLeave } from '../../services/leave.service
 import { localDay } from '../../utils/localDay';
 import Button from '../common/Button';
 import Card from '../common/Card';
+import { useOneSend } from '../../hooks/useOneSend';
 
 const KINDS: Array<NewLeave['kind']> = ['vacation', 'sick', 'training', 'other'];
 
@@ -38,6 +39,8 @@ const LeavePanel = ({ userId, canRecord }: Props) => {
   }, [userId, today]);
 
   useEffect(load, [load]);
+
+  const { sending, sendOnce } = useOneSend();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -85,7 +88,7 @@ const LeavePanel = ({ userId, canRecord }: Props) => {
       </ul>
 
       {canRecord && (
-        <form onSubmit={submit} className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
+        <form onSubmit={(event) => void sendOnce(() => submit(event))} className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
           <label className="text-gray-700 dark:text-gray-300">
             {t('leave.from')}
             <input type="date" required className={field} value={form.startsOn} onChange={(e) => setForm({ ...form, startsOn: e.target.value })} />
@@ -107,7 +110,7 @@ const LeavePanel = ({ userId, canRecord }: Props) => {
             <input type="text" maxLength={200} className={field} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
           </label>
           <div className="flex items-end">
-            <Button type="submit">{t('leave.add')}</Button>
+            <Button type="submit" loading={sending}>{t('leave.add')}</Button>
           </div>
         </form>
       )}

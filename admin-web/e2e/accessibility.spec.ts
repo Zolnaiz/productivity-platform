@@ -64,6 +64,10 @@ for (const theme of ['light', 'dark'] as const) {
       }
     };
 
+    await page.goto('/register');
+    await expect(page.locator('form')).toBeVisible();
+    await check('register');
+
     await page.goto('/login');
     await check('sign-in');
 

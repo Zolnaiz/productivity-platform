@@ -1,5 +1,5 @@
 /** Unit test for FiveSZoneTable.tsx: 5S area table. */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -149,5 +149,32 @@ describe('5S area table', () => {
     expect((screen.getByLabelText('A01 — name') as HTMLInputElement).disabled).toBe(true);
     // The code leads to the area's page, where the checking is done.
     expect(screen.getByRole('link', { name: 'A01' }).getAttribute('href')).toMatch(/^\/zone\//);
+  });
+
+  it('asks in the app before removing an area', async () => {
+    renderTable();
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove area A01' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByDisplayValue('Assembly')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove area A01' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    expect(screen.queryByDisplayValue('Assembly')).toBeNull();
+  });
+
+  it('asks before opening another location over rows that are not saved', async () => {
+    mocks.getPlans.mockResolvedValue([plan(), { id: 'plan-2', name: 'Depot', zones: [newZone([], 'Dock', 'z9')] }]);
+    renderTable();
+    fireEvent.change(await screen.findByDisplayValue('Assembly'), { target: { value: 'Assembly 2' } });
+
+    const location = screen.getByLabelText('Location') as HTMLSelectElement;
+    fireEvent.change(location, { target: { value: 'plan-2' } });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByDisplayValue('Assembly 2')).toBeTruthy();
+    expect(location.value).toBe('plan-1');
+
+    fireEvent.change(location, { target: { value: 'plan-2' } });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Do not save' }));
+    expect(screen.getByDisplayValue('Dock')).toBeTruthy();
   });
 });

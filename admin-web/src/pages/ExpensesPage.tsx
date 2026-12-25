@@ -19,6 +19,7 @@ import { Project } from '../types/operations.types';
 import { memberName, TeamUser } from '../types/people.types';
 import { localDay } from '../utils/localDay';
 import { useSaveFailure } from '../hooks/useSaveFailure';
+import { useOneSend } from '../hooks/useOneSend';
 
 const formatMnt = (value: number) =>
   new Intl.NumberFormat('mn-MN', {
@@ -91,6 +92,8 @@ const ExpensesPage: React.FC = () => {
     // An id with nobody to put to it says nothing; a name (the demo's) does.
     return /^[0-9a-f-]{36}$/i.test(id) ? '' : id;
   };
+
+  const { sending, sendOnce } = useOneSend();
 
   const createExpense = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -165,7 +168,7 @@ const ExpensesPage: React.FC = () => {
             {error}
           </p>
         )}
-        <form onSubmit={createExpense} className="grid items-end gap-3 lg:grid-cols-6">
+        <form onSubmit={(event) => void sendOnce(() => createExpense(event))} className="grid items-end gap-3 lg:grid-cols-6">
           <Input
             className="lg:col-span-2"
             label={t('expenses.expenseTitle')}
@@ -218,7 +221,7 @@ const ExpensesPage: React.FC = () => {
             value={draft.note}
             onChange={(event) => setDraft((current) => ({ ...current, note: event.target.value }))}
           />
-          <Button type="submit">{t('expenses.submit')}</Button>
+          <Button type="submit" loading={sending}>{t('expenses.submit')}</Button>
         </form>
       </Card>
 

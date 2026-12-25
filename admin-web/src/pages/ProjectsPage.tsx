@@ -1,7 +1,7 @@
 /**
  * /projects - projects with progress, budget and their tasks; create, edit, delete.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -17,6 +17,7 @@ import { Project, TimeEntry, WorkLog, WorkTask } from '../types/operations.types
 import { isProjectLate, summariseProject } from '../components/projects/projectProgress';
 import { localDay } from '../utils/localDay';
 import { useAuth } from '../contexts/AuthContext';
+import { useOneSend } from '../hooks/useOneSend';
 import { FromTemplateButton } from '../components/projects/ProjectTemplates';
 import TrashPanel from '../components/projects/TrashPanel';
 
@@ -66,6 +67,10 @@ const ProjectsPage: React.FC = () => {
   const [projectPendingDelete, setProjectPendingDelete] = useState<Project | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const { sending, sendOnce } = useOneSend();
+  /** Each project's progress as the server holds it, while its slider is being moved. */
+  const progressBefore = useRef(new Map<string, number>());
   const [draft, setDraft] = useState({
     name: '',
     description: '',
@@ -111,11 +116,9 @@ const ProjectsPage: React.FC = () => {
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!draft.name.trim()) return;
-    setError(null);
+    setCreateError(null);
 
-    const localId = `local-${Date.now()}`;
-    const optimistic: Project = {
-      id: localId,
+    const fields: Omit<Project, 'id'> = {
       name: draft.name,
       description: draft.description,
       // No date is no date. An empty string was sent as one, the server
@@ -126,45 +129,51 @@ const ProjectsPage: React.FC = () => {
       progress: 0,
     };
 
-    setProjects((current) => [optimistic, ...current]);
+    try {
+      const saved = await operationsService.createProject(fields);
+      setProjects((current) => [saved, ...current]);
+    } catch {
+      // Said in the dialog, which stays open with what was typed.
+      setCreateError(t('projects.saveFailed'));
+      return;
+    }
     setDraft({ name: '', description: '', dueDate: '', priority: 'medium' });
     setCreateOpen(false);
-
-    try {
-      const saved = await operationsService.createProject(optimistic);
-      // The server's copy replaces the placeholder: kept under its local id,
-      // the next change to the card was sent to a project that did not exist.
-      if (saved) setProjects((current) => current.map((item) => (item.id === localId ? saved : item)));
-    } catch {
-      // Not left looking saved.
-      setProjects((current) => current.filter((item) => item.id !== localId));
-      setError(t('projects.saveFailed'));
-    }
   };
 
-  const updateProgress = async (project: Project, progress: number) => {
-    const nextProgress = Math.max(0, Math.min(100, progress));
+  const change = (id: string, changes: Partial<Project>) =>
+    setProjects((current) => current.map((item) => (item.id === id ? { ...item, ...changes } : item)));
+
+  /** The slider while it moves: on screen only. Sent on every step, a drag was a hundred requests, landing in any order. */
+  const moveProgress = (project: Project, progress: number) => {
+    if (!progressBefore.current.has(project.id)) progressBefore.current.set(project.id, project.progress);
+    change(project.id, { progress });
+  };
+
+  /** The slider let go of: the value it stopped at is sent, and put back if the server says no. */
+  const saveProgress = async (project: Project, progress: number) => {
+    const before = progressBefore.current.get(project.id);
+    progressBefore.current.delete(project.id);
+    if (before === undefined || before === progress) return;
     setError(null);
-    setProjects((current) =>
-      current.map((item) => (item.id === project.id ? { ...item, progress: nextProgress } : item)),
-    );
 
     try {
-      await operationsService.updateProject(project.id, { progress: nextProgress });
+      await operationsService.updateProject(project.id, { progress });
     } catch {
+      change(project.id, { progress: before });
       setError(t('projects.progressFailed'));
     }
   };
 
   const updateStatus = async (project: Project, status: Project['status']) => {
     setError(null);
-    setProjects((current) =>
-      current.map((item) => (item.id === project.id ? { ...item, status } : item)),
-    );
+    change(project.id, { status });
 
     try {
       await operationsService.updateProject(project.id, { status });
     } catch {
+      // The card goes back to what is stored rather than showing a status nobody else sees.
+      change(project.id, { status: project.status });
       setError(t('projects.statusFailed'));
     }
   };
@@ -375,7 +384,10 @@ const ProjectsPage: React.FC = () => {
                     min="0"
                     max="100"
                     value={project.progress}
-                    onChange={(event) => updateProgress(project, Number(event.target.value))}
+                    onChange={(event) => moveProgress(project, Number(event.target.value))}
+                    onPointerUp={(event) => void saveProgress(project, Number(event.currentTarget.value))}
+                    onKeyUp={(event) => void saveProgress(project, Number(event.currentTarget.value))}
+                    onBlur={(event) => void saveProgress(project, Number(event.currentTarget.value))}
                   />
                 </label>
               )}
@@ -436,7 +448,7 @@ const ProjectsPage: React.FC = () => {
       {canSeeTrash && <TrashPanel canRestoreProjects={canDelete} onRestored={reloadAfterRestore} />}
 
       <Modal isOpen={createOpen} onClose={() => setCreateOpen(false)} title={t('projects.newProject')}>
-        <form id="new-project-form" onSubmit={handleCreate} className="space-y-4">
+        <form id="new-project-form" onSubmit={(event) => void sendOnce(() => handleCreate(event))} className="space-y-4">
           <Input
             label={t('projects.name')}
             placeholder={t('projects.name')}
@@ -456,11 +468,16 @@ const ProjectsPage: React.FC = () => {
             value={draft.dueDate}
             onChange={(event) => setDraft((current) => ({ ...current, dueDate: event.target.value }))}
           />
+          {createError && (
+            <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+              {createError}
+            </p>
+          )}
           <div className="flex justify-end gap-3 pt-2">
             <Button variant="outline" type="button" onClick={() => setCreateOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit">{t('projects.addProject')}</Button>
+            <Button type="submit" loading={sending}>{t('projects.addProject')}</Button>
           </div>
         </form>
       </Modal>

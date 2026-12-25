@@ -35,6 +35,8 @@ const AssignmentPolicyCard: React.FC = () => {
       setPolicy(await workloadService.setPolicy(next));
       setNote(t('org.policy.saved'));
     } catch (saveError) {
+      // Still unsaved, so leaving the field again tries again.
+      setDirty(true);
       setNote(apiErrorMessage(saveError, t));
     }
   };

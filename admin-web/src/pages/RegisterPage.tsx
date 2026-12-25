@@ -108,7 +108,7 @@ const RegisterPage: React.FC = () => {
 
         <p className="mt-4 text-center text-sm text-gray-600 dark:text-gray-400">
           {t('auth.alreadyRegistered')}{' '}
-          <Link className="text-blue-600 hover:text-blue-500" to="/login">
+          <Link className="text-blue-600 underline hover:text-blue-500" to="/login">
             {t('auth.signIn')}
           </Link>
         </p>

@@ -13,6 +13,8 @@ import ChecklistQuestions, { goToQuestion } from '../components/common/Checklist
 import { useSaveFailure } from '../hooks/useSaveFailure';
 import FiveSTemplateLibrary from '../components/fives/FiveSTemplateLibrary';
 import { useAuth } from '../contexts/AuthContext';
+import { useOneSend } from '../hooks/useOneSend';
+import { useUnsavedWarning } from '../hooks/useUnsavedWarning';
 import { AUDIT_PASSING_SCORE } from '../components/charts/palette';
 
 /**
@@ -40,6 +42,9 @@ const AuditTemplatesPage: React.FC = () => {
   // Set by sending too early, and cleared by a different checklist.
   const [missing, setMissing] = useState<string[]>([]);
   const [actionMessage, setActionMessage] = useState('');
+  const { sending, sendOnce } = useOneSend();
+  // A half-answered checklist is minutes of walking: the browser asks before a reload throws it away.
+  useUnsavedWarning(Object.keys(answers).length > 0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [industryFilter, setIndustryFilter] = useState('all');
@@ -152,8 +157,7 @@ const AuditTemplatesPage: React.FC = () => {
 
     const zone = zones.find((item) => item.id === zoneId);
 
-    const auditRun: AuditRun = {
-      id: `local-audit-${Date.now()}`,
+    const auditRun: Omit<AuditRun, 'id'> = {
       templateId: selectedTemplate.id,
       zoneId: zoneId || undefined,
       // Which layer this check was. The server resets that layer's clock.
@@ -166,10 +170,6 @@ const AuditTemplatesPage: React.FC = () => {
       answers: answersForRun(selectedTemplate, answers),
     };
 
-    setRuns((current) => [auditRun, ...current]);
-    setAnswers({});
-    setZoneId('');
-
     const place = auditRun.location || selectedTemplate.title;
 
     /*
@@ -180,13 +180,16 @@ const AuditTemplatesPage: React.FC = () => {
       usually cannot create tasks at all.
     */
     try {
-      await operationsService.createAuditRun(auditRun);
+      // Listed as the server stored it: chasing the run later is asked for by the server's id.
+      const saved = await operationsService.createAuditRun(auditRun);
+      setRuns((current) => [{ ...auditRun, ...saved }, ...current]);
     } catch (error) {
-      // Not left in the list looking recorded.
-      setRuns((current) => current.filter((item) => item.id !== auditRun.id));
+      // The answers stay on the form, to be sent again.
       saveFailed(error);
       return;
     }
+    setAnswers({});
+    setZoneId('');
 
     setActionMessage(
       auditRun.score < PASSING_SCORE
@@ -244,7 +247,7 @@ const AuditTemplatesPage: React.FC = () => {
 
       <div className="grid gap-6 xl:grid-cols-[1fr_440px]">
         <Card title={t('auditTemplates.runAudit')} subtitle={selectedTemplate?.description}>
-          <form onSubmit={submitAudit} className="space-y-4">
+          <form onSubmit={(event) => void sendOnce(() => submitAudit(event))} className="space-y-4">
             <div className="grid gap-3 md:grid-cols-2">
               <Select
                 label={t('auditTemplates.template')}
@@ -309,7 +312,7 @@ const AuditTemplatesPage: React.FC = () => {
                 {t('zone.auditUnanswered', { count: left })}
               </p>
             )}
-            <Button disabled={!selectedTemplate || loading} type="submit">
+            <Button disabled={!selectedTemplate || loading} loading={sending} type="submit">
               {t('auditTemplates.submitAudit')}
             </Button>
             {actionMessage && <div className="text-sm text-green-700">{actionMessage}</div>}

@@ -20,6 +20,8 @@ import {
 } from "../types/assessment.types";
 import { useSaveFailure } from '../hooks/useSaveFailure';
 import { useAuth } from '../contexts/AuthContext';
+import { useOneSend } from "../hooks/useOneSend";
+import { useUnsavedWarning } from "../hooks/useUnsavedWarning";
 import { daysFromToday, stampDayTime } from '../utils/localDay';
 
 const statusClasses = {
@@ -100,6 +102,10 @@ const ResponsesPage: React.FC = () => {
   const isMeasured = Boolean(selectedTemplate?.questions.some((question) => question.type !== "text"));
   const draftScore = isMeasured ? scoreAnswers(selectedTemplate, answers) : 100;
   const left = unansweredQuestions(selectedTemplate, answers).filter((question) => missing.includes(question.id)).length;
+
+  const { sending, sendOnce } = useOneSend();
+  // A half-answered questionnaire is not thrown away by a reload without asking.
+  useUnsavedWarning(Object.keys(answers).length > 0);
 
   const submitResponse = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -240,7 +246,7 @@ const ResponsesPage: React.FC = () => {
           title={t("responses.submitResponse")}
           subtitle={selectedTemplate?.description || t("responses.chooseTemplate")}
         >
-          <form onSubmit={submitResponse} className="space-y-4">
+          <form onSubmit={(event) => void sendOnce(() => submitResponse(event))} className="space-y-4">
             <Select
               label={t("responses.template")}
               value={selectedTemplateId}
@@ -295,7 +301,7 @@ const ResponsesPage: React.FC = () => {
               </p>
             )}
 
-            <Button fullWidth disabled={!selectedTemplate || loading} type="submit">
+            <Button fullWidth disabled={!selectedTemplate || loading} type="submit" loading={sending}>
               {t("responses.submitResponse")}
             </Button>
           </form>

@@ -32,6 +32,8 @@ class _GoalsScreenState extends State<GoalsScreen> {
     _load();
   }
 
+  bool _adding = false;
+
   @override
   void dispose() {
     _title.dispose();
@@ -52,15 +54,20 @@ class _GoalsScreenState extends State<GoalsScreen> {
     }
   }
 
+  /// One at a time: a second tap on a slow connection wrote the goal twice.
   Future<void> _add() async {
     final title = _title.text.trim();
-    if (title.isEmpty) return;
+    if (title.isEmpty || _adding) return;
+    setState(() => _adding = true);
     try {
       await widget.api.createDailyGoal(title, _today);
+      if (!mounted) return;
       _title.clear();
       await _load();
     } catch (error) {
       if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _adding = false);
     }
   }
 
@@ -104,7 +111,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
             IconButton.filled(
               key: const Key('goal-add'),
               tooltip: strings.text('goals.add'),
-              onPressed: _add,
+              onPressed: _adding ? null : _add,
               icon: const Icon(Icons.add),
             ),
           ]),

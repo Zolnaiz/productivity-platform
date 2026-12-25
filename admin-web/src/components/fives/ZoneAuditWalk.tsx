@@ -10,6 +10,7 @@ import { AuditAnswers, answersForRun, scoreAnswers, unansweredQuestions } from '
 import ChecklistQuestions, { goToQuestion } from '../common/ChecklistQuestions';
 import { tierForRole, tiersForRole } from './tierRules';
 import StandardPhoto from './StandardPhoto';
+import { useUnsavedWarning } from '../../hooks/useUnsavedWarning';
 
 interface ZoneAuditWalkProps {
   plan: FiveSLayoutPlan;
@@ -50,6 +51,8 @@ const ZoneAuditWalk: React.FC<ZoneAuditWalkProps> = ({ plan, zone, role, onRecor
   const [failed, setFailed] = useState(false);
   // Set by pressing Record too early, and cleared by a different checklist.
   const [missing, setMissing] = useState<string[]>([]);
+  // Pulling a phone's page down reloads it; the browser asks before the answers go with it.
+  useUnsavedWarning(Object.keys(answers).length > 0);
 
   // The layers this person may record, and the one they are most likely doing.
   const layers = useMemo(() => tiersForRole(plan.auditTiers, role), [plan.auditTiers, role]);

@@ -56,9 +56,23 @@ class _NotesScreenState extends State<NotesScreen> {
     }
   }
 
+  /// Asks for a note and saves it. One that is not saved comes back as it was typed, with the reason under it.
   Future<void> _write() async {
-    final note = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => const _NoteDialog());
-    if (note != null) await _change(() => widget.api.createNote(note));
+    Map<String, dynamic>? typed;
+    Object? refused;
+    while (mounted) {
+      typed = await showDialog<Map<String, dynamic>>(
+          context: context, builder: (_) => _NoteDialog(typed: typed, error: refused));
+      if (typed == null) return;
+      try {
+        await widget.api.createNote(typed);
+      } catch (error) {
+        refused = error;
+        continue;
+      }
+      if (mounted) await _load();
+      return;
+    }
   }
 
   /// A pin may carry a reminder day; tomorrow is offered first, the most common "remind me".
@@ -176,15 +190,19 @@ class _NotesScreenState extends State<NotesScreen> {
 
 /// The new-note form. It owns its text fields, so they live until the dialog has finished closing.
 class _NoteDialog extends StatefulWidget {
-  const _NoteDialog();
+  const _NoteDialog({this.typed, this.error});
+
+  /// What was typed before, and why it was not saved; both null for a new note.
+  final Map<String, dynamic>? typed;
+  final Object? error;
 
   @override
   State<_NoteDialog> createState() => _NoteDialogState();
 }
 
 class _NoteDialogState extends State<_NoteDialog> {
-  final _title = TextEditingController();
-  final _content = TextEditingController();
+  late final _title = TextEditingController(text: widget.typed?['title'] as String?);
+  late final _content = TextEditingController(text: widget.typed?['content'] as String?);
 
   @override
   void dispose() {
@@ -214,6 +232,12 @@ class _NoteDialogState extends State<_NoteDialog> {
             maxLines: 6,
             decoration: InputDecoration(labelText: strings.text('notes.content')),
           ),
+          if (widget.error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(strings.error(widget.error!),
+                  key: const Key('note-not-saved'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ),
         ]),
       ),
       actions: [
