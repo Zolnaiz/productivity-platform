@@ -193,7 +193,7 @@ def architecture():
     ]
     for text, y in layers:
         box(ax, 4.35, y, 3.1, 0.72, text, GREY, '#9ca3af', 8.5)
-    box(ax, 8.6, 3.5, 2.2, 1.4, 'PostgreSQL\n44 хүснэгт\n73 migration', AMBER, '#b45309', 9.5)
+    box(ax, 8.6, 3.5, 2.2, 1.4, 'PostgreSQL\n57 хүснэгт\n73 migration', AMBER, '#b45309', 9.5)
     box(ax, 8.6, 1.6, 2.2, 1.2, 'Файл хадгалалт\n(зураг, хавсралт)', AMBER, '#b45309', 9)
     box(ax, 8.6, 5.3, 2.2, 1.0, 'Anthropic API\n(сарын тойм, сонголтоор)', GREEN, '#15803d', 8.5)
     arrow(ax, 3.3, 5.4, 4.1, 5.4, 'HTTPS/JSON', both=True)
@@ -241,12 +241,20 @@ def er_diagram():
                         ('tmpl', 'run', '1 : N'), ('run', 'task', 'үүсгэнэ'), ('user', 'worklog', '1 : N'),
                         ('layout', 'run', 'бүс'), ('worklog', 'checkin', '')]:
         rel(a, b, label)
-    # Зурагт ороогүй 19 хүснэгт; дээрх 12-той нийлээд 31 (@Entity-ийн тоо).
-    ax.text(5.5, -0.2, 'Бусад хүснэгт: notifications, attachments, expenses, time_entries, daily_goals, '
-            'focus_sessions, personal_notes,\nmonthly_report_closes, monthly_summaries, '
-            'assessment_templates, assessment_responses, feedback_messages, invitations,\n'
+    # Зурагт ороогүй 45 хүснэгт; дээрх 12-той нийлээд 57 (@Entity-ийн тоо).
+    ax.text(5.5, -0.2, 'Бусад 45 хүснэгт: '
+            'notifications, push_devices, attachments, expenses, time_entries, daily_goals, focus_sessions,\n'
+            'personal_notes, blockers, task_comments, task_checklist_items, project_phases, project_templates, '
+            'department_outputs,\n'
+            'monthly_report_closes, monthly_summaries, report_prep_times, kpis, assessment_templates, '
+            'assessment_responses,\n'
             'five_s_guidelines, five_s_layout_versions, sus_rounds, sus_responses, idempotency_keys, '
-            'audit_log_entries',
+            'audit_log_entries,\n'
+            'invitations, feedback_messages, org_branches, org_teams, person_profiles, position_requirements, '
+            'position_extras,\n'
+            'assignment_history, approval_requests, directives, development_goals, performance_reviews, '
+            'feedback_360,\n'
+            'skill_catalog, credit_entries, leave_entries, me_pillars, me_indicators, me_values',
             ha='center', va='top', fontsize=8, color='#374151')
     save(fig, 'er.png')
 
@@ -362,6 +370,7 @@ def deployment():
     arrow(ax, 5.9, 4.5, 6.6, 4.1, '')
     arrow(ax, 9.0, 4.2, 9.4, 5.0, 'SQL', both=True)
     arrow(ax, 10.45, 4.1, 10.45, 4.6, '')
+    arrow(ax, 10.45, 2.9, 10.45, 2.0, '')
     arrow(ax, 8.7, 2.8, 9.4, 1.6, '', both=True)
     arrow(ax, 7.8, 2.0, 7.8, 2.8, 'metrics')
     arrow(ax, 6.6, 3.0, 5.9, 1.8, '', both=True)
