@@ -1,18 +1,18 @@
 # Тестийн болон хэмжилтийн үр дүн
 
-> `npm run results` (backend)-ээр автоматаар үүсгэв. Гараар бүү засаарай. Commit `fb4cd4a`, 2026-12-25T06:40:01.189Z.
+> `npm run results` (backend)-ээр автоматаар үүсгэв. Гараар бүү засаарай. Commit `6329c6f`, 2026-12-25T07:22:48.366Z.
 
 ## 1. Suite бүрийн нийлбэр
 
 | Suite | Команд | Passed | Failed | Skipped | Тайлбар |
 |---|---|---:|---:|---:|---|
-| Backend unit + HTTP (jest) | `npx jest` | 1511 | 0 | 0 |  |
+| Backend unit + HTTP (jest) | `npx jest` | 1513 | 0 | 0 |  |
 | Use-case acceptance (jest + supertest + PostgreSQL) | `npx jest --config ./test/jest-uc.json --runInBand` | 151 | 0 | 0 |  |
-| Web (vitest) | `cd admin-web && npx vitest run` | 1629 | 0 | 0 |  |
-| Mobile (flutter test) | `cd mobile-flutter && flutter test` | 222 | 0 | 6 |  |
+| Web (vitest) | `cd admin-web && npx vitest run` | 1631 | 0 | 0 |  |
+| Mobile (flutter test) | `cd mobile-flutter && flutter test` | 223 | 0 | 6 |  |
 | Browser e2e (Playwright, demo + live API) | `cd admin-web && npx playwright test` | 46 | 0 | 0 |  |
 
-Нийт ажилласан тест: **3559 passed**, **0 failed**.
+Нийт ажилласан тест: **3564 passed**, **0 failed**.
 
 Lint: backend — clean, web — clean.
 
@@ -117,7 +117,7 @@ Lint: backend — clean, web — clean.
 | Аюулгүй байдал | Эрхийн матриц (доор); нууц үг сэргээлтийн халдлагын тохиолдол | 48/48 татгалзах тест pass; сэргээлт: 15/15 pass |
 | Ашиглахад хялбар байдал | SUS асуулга бодит хэрэглэгч шаарддаг | SUS асуулга системд бэлэн (вэб, гар утас; `/sus`), оноо хараахан хэмжээгүй — пилотын төгсгөлд нэг үе нээж авна; хүртээмжийн автомат шалгалт (axe, Flutter accessibility) suite-д багтсан |
 | Найдвартай байдал | Офлайн outbox, дахин илгээлт; жинхэнэ сервертэй TCP холболт тасалдах | 17/17 pass; тасалдлын тест (`network_drop_live_test.dart`) CI-ийн Live API ажилд; бодит утас, Wi-Fi дээр хэмжээгүй |
-| Засвар үйлчилгээ | Тестийн тоо, lint | 3559 тест; lint backend clean, web clean |
+| Засвар үйлчилгээ | Тестийн тоо, lint | 3564 тест; lint backend clean, web clean |
 | Нийцтэй байдал | Web (Chromium e2e), Android/iOS Flutter client, нэг API | e2e 46 passed, 0 failed; бусад хөтөч, бодит төхөөрөмж дээр хэмжээгүй |
 
 ### Эрхийн матриц (UC тестийн татгалзсан урсгалаас)
