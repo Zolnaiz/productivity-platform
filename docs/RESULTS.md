@@ -1,18 +1,18 @@
 # Тестийн болон хэмжилтийн үр дүн
 
-> `npm run results` (backend)-ээр автоматаар үүсгэв. Гараар бүү засаарай. Commit `0ac572c`, 2026-12-03T03:57:14.204Z.
+> `npm run results` (backend)-ээр автоматаар үүсгэв. Гараар бүү засаарай. Commit `fb4cd4a`, 2026-12-25T06:40:01.189Z.
 
 ## 1. Suite бүрийн нийлбэр
 
 | Suite | Команд | Passed | Failed | Skipped | Тайлбар |
 |---|---|---:|---:|---:|---|
-| Backend unit + HTTP (jest) | `npx jest` | 1316 | 0 | 0 |  |
-| Use-case acceptance (jest + supertest + PostgreSQL) | `npx jest --config ./test/jest-uc.json --runInBand` | 132 | 0 | 0 |  |
-| Web (vitest) | `cd admin-web && npx vitest run` | 1237 | 0 | 0 |  |
-| Mobile (flutter test) | `cd mobile-flutter && flutter test` | 181 | 0 | 6 |  |
-| Browser e2e (Playwright, demo + live API) | `cd admin-web && npx playwright test` | 40 | 0 | 0 |  |
+| Backend unit + HTTP (jest) | `npx jest` | 1511 | 0 | 0 |  |
+| Use-case acceptance (jest + supertest + PostgreSQL) | `npx jest --config ./test/jest-uc.json --runInBand` | 151 | 0 | 0 |  |
+| Web (vitest) | `cd admin-web && npx vitest run` | 1629 | 0 | 0 |  |
+| Mobile (flutter test) | `cd mobile-flutter && flutter test` | 222 | 0 | 6 |  |
+| Browser e2e (Playwright, demo + live API) | `cd admin-web && npx playwright test` | 46 | 0 | 0 |  |
 
-Нийт ажилласан тест: **2906 passed**, **0 failed**.
+Нийт ажилласан тест: **3559 passed**, **0 failed**.
 
 Lint: backend — clean, web — clean.
 
@@ -26,19 +26,19 @@ Lint: backend — clean, web — clean.
 | UC-02 | Өдрийн ажлын бүртгэл хөтлөх | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: a daily log with hours is saved and read back<br>✓ alternative: a log without a summary is refused as invalid<br>✓ alternative: a phone that lost the answer sends the log again and it is saved once | pass |
 | UC-03 | Долоо хоногийн тайлан бичих | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: the employee saves this week’s check-in and reads it back<br>✓ refused: an employee cannot read the team’s check-ins | pass |
 | UC-04 | Сарын тайлангаа өөрийн бүртгэлээс бэлтгэх | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: the monthly report counts the employee’s own logs and measurements<br>✓ refused: an employee cannot draft the team’s monthly summary | pass |
-| UC-05 | Улаан шошгоор дутагдал бүртгэх | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: a red tag on a zone is recorded with a follow-up task<br>✓ alternative: a red tag on a zone that does not exist is refused | pass |
+| UC-05 | Улаан шошгоор дутагдал бүртгэх | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: a red tag on a zone is recorded with a follow-up task<br>✓ alternative: tags raised at the same moment are all kept<br>✓ alternative: a tag, a cleaning, an audit and a plan save at the same moment are all kept<br>✓ alternative: two people save the area table, and neither undoes the other<br>✓ alternative: a red tag on a zone that does not exist is refused | pass |
 | UC-06 | Сайжруулалтын санаа гаргах | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: the idea is saved as submitted<br>✓ alternative: an idea with a too-short title is refused | pass |
 | UC-07 | Хувийн бүртгэлээ удирдах | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: edit own phone, change password with the current one, sign in with the new one<br>✓ main: keeps personal notes on the server and deletes own records; another person’s is not found<br>✓ main: focus sessions are kept on the server and badges come from the person’s own records<br>✓ main: a browser keeps its session in an HttpOnly cookie that no script can read<br>✓ alternative: a password change ends every other session, and keeps the one that made it<br>✓ refused: a wrong current password, and a forgot-password answer that reveals nothing<br>✓ alternative: with no mail, an administrator hands over a reset link that works once<br>✓ refused: an employee cannot issue a reset link, and nobody issues one for themselves | pass |
-| UC-08 | 5S аудит хийх | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: an audit on a zone is scored; a follow-up task is created and assigned<br>✓ alternative: a score the answers do not earn is not kept<br>✓ refused: an audit against a template that does not exist | pass |
+| UC-08 | 5S аудит хийх | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: an audit on a zone is scored; a follow-up task is created and assigned<br>✓ alternative: a score the answers do not earn is not kept<br>✓ alternative: an area that fails again before it is fixed gets no second task<br>✓ refused: a finished audit with a question nobody answered; as a draft it is kept<br>✓ refused: nobody audits under somebody else’s name<br>✓ refused: a checklist with nothing to score<br>✓ alternative: what a second check finds goes onto the fix already open, and what does not apply is left out<br>✓ refused: an audit against a template that does not exist | pass |
 | UC-09 | Төсөл үүсгэж, ажил оноож хянах | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: the manager creates a project and a task; the assignee is notified<br>✓ refused: an employee cannot create a project | pass |
 | UC-10 | Сарын төлөвлөгөө гаргах | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: tasks are planned for next month with owners and dates<br>✓ refused: an employee cannot plan work for others | pass |
-| UC-11 | Өглөөний хурал хөтлөх | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: the manager reads the team’s week and open work for the huddle board<br>✓ alternative: a week that is not a date is refused | pass |
+| UC-11 | Өглөөний хурал хөтлөх | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: the manager reads the team’s week and open work for the huddle board<br>✓ main: what stands in the way is recorded in the meeting and cleared when it is gone<br>✓ refused: an employee does not record it, and an unknown kind is not kept<br>✓ alternative: a week that is not a date is refused | pass |
 | UC-12 | Gemba явалт хийх | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: a walk is recorded and its follow-up becomes a task for the named person<br>✓ refused: an employee cannot record a gemba walk | pass |
 | UC-13 | Санааг хянаж шийдвэрлэх | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: approving an idea creates the task to put it in place<br>✓ refused: an employee cannot decide on ideas | pass |
 | UC-14 | Багийн бүтээмжийг дүгнэх | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: the manager sees the team’s month with K1–K6 and per-person rows<br>✓ main (PDCA check): an audit-raised fix is verified by the next audit of its area<br>✓ main (PDCA loop): the fixer records the root cause and a manager signs the finished fix off<br>✓ alternative: an employee sees only their own figures, not the team’s | pass |
 | UC-15 | Хагас жил, жилийн тайлан гаргах | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: the manager gets a period report spanning several months<br>✓ alternative: a range that ends before it starts is refused | pass |
 | UC-16 | Сарын тайланг хааж батлах | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: the manager closes last month and it appears among the closed months<br>✓ alternative: reopening needs a reason, and the history keeps who reopened it and why<br>✓ refused: the running month cannot be closed, and the AI draft says it is not configured | pass |
-| UC-17 | Хэрэглэгч урьж, эрх олгох | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: the owner invites one person and previews a spreadsheet import<br>✓ refused: an employee cannot invite anybody | pass |
+| UC-17 | Хэрэглэгч урьж, эрх олгох | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: the owner invites one person and previews a spreadsheet import<br>✓ refused: an employee cannot invite anybody<br>✓ alternative: somebody who was removed is invited again and comes back as themselves | pass |
 | UC-18 | Хэлтэс, байгууллагын тохиргоо хийх | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: the owner adds a department and edits the organization<br>✓ refused: an employee cannot change the organization’s structure | pass |
 | UC-19 | 5S талбай, стандарт тохируулах | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: the owner adds an area with its size and standard to the plan<br>✓ refused: an employee cannot create a 5S plan | pass |
 | UC-20 | Аудитын шалгах хуудас боловсруулах | `backend/test/use-cases/use-cases.uc-spec.ts` | ✓ main: the owner creates a checklist template and it is listed<br>✓ refused: an employee cannot create a checklist | pass |
@@ -114,11 +114,11 @@ Lint: backend — clean, web — clean.
 |---|---|---|
 | Үйл ажиллагааны тохирох байдал | 22 UC-ийн хүлээн авах тест; K1–K6-ийн хүснэгтэн unit тест | 22/22 UC pass |
 | Гүйцэтгэлийн үр ашиг | 6 endpoint-ийн p50/p95, 10k бүртгэл дээрх алгоритм | хамгийн удаан p95 = 196.85 мс (NFR-06 босго 2000 мс) |
-| Аюулгүй байдал | Эрхийн матриц (доор); нууц үг сэргээлтийн халдлагын тохиолдол | 41/41 татгалзах тест pass; сэргээлт: 13/13 pass |
+| Аюулгүй байдал | Эрхийн матриц (доор); нууц үг сэргээлтийн халдлагын тохиолдол | 48/48 татгалзах тест pass; сэргээлт: 15/15 pass |
 | Ашиглахад хялбар байдал | SUS асуулга бодит хэрэглэгч шаарддаг | SUS асуулга системд бэлэн (вэб, гар утас; `/sus`), оноо хараахан хэмжээгүй — пилотын төгсгөлд нэг үе нээж авна; хүртээмжийн автомат шалгалт (axe, Flutter accessibility) suite-д багтсан |
 | Найдвартай байдал | Офлайн outbox, дахин илгээлт; жинхэнэ сервертэй TCP холболт тасалдах | 17/17 pass; тасалдлын тест (`network_drop_live_test.dart`) CI-ийн Live API ажилд; бодит утас, Wi-Fi дээр хэмжээгүй |
-| Засвар үйлчилгээ | Тестийн тоо, lint | 2906 тест; lint backend clean, web clean |
-| Нийцтэй байдал | Web (Chromium e2e), Android/iOS Flutter client, нэг API | e2e 40 passed, 0 failed; бусад хөтөч, бодит төхөөрөмж дээр хэмжээгүй |
+| Засвар үйлчилгээ | Тестийн тоо, lint | 3559 тест; lint backend clean, web clean |
+| Нийцтэй байдал | Web (Chromium e2e), Android/iOS Flutter client, нэг API | e2e 46 passed, 0 failed; бусад хөтөч, бодит төхөөрөмж дээр хэмжээгүй |
 
 ### Эрхийн матриц (UC тестийн татгалзсан урсгалаас)
 
@@ -129,9 +129,13 @@ Lint: backend — clean, web — clean.
 | UC-04 Сарын тайлангаа өөрийн бүртгэлээс бэлтгэх (prepare own monthly report) › refused: an employee cannot draft the team’s monthly summary | refused as expected |
 | UC-07 Хувийн бүртгэлээ удирдах (manage own account) › refused: a wrong current password, and a forgot-password answer that reveals nothing | refused as expected |
 | UC-07 Хувийн бүртгэлээ удирдах (manage own account) › refused: an employee cannot issue a reset link, and nobody issues one for themselves | refused as expected |
+| UC-08 5S аудит хийх (run a 5S audit) «include» create and notify a task › refused: a finished audit with a question nobody answered; as a draft it is kept | refused as expected |
+| UC-08 5S аудит хийх (run a 5S audit) «include» create and notify a task › refused: nobody audits under somebody else’s name | refused as expected |
+| UC-08 5S аудит хийх (run a 5S audit) «include» create and notify a task › refused: a checklist with nothing to score | refused as expected |
 | UC-08 5S аудит хийх (run a 5S audit) «include» create and notify a task › refused: an audit against a template that does not exist | refused as expected |
 | UC-09 Төсөл үүсгэж, ажил оноож хянах (create a project, assign and track) «include» notify › refused: an employee cannot create a project | refused as expected |
 | UC-10 Сарын төлөвлөгөө гаргах (plan the month) › refused: an employee cannot plan work for others | refused as expected |
+| UC-11 Өглөөний хурал хөтлөх (run the morning huddle) › refused: an employee does not record it, and an unknown kind is not kept | refused as expected |
 | UC-12 Gemba явалт хийх (gemba walk) «include» create and notify tasks › refused: an employee cannot record a gemba walk | refused as expected |
 | UC-13 Санааг хянаж шийдвэрлэх (review an idea) «include» create and notify a task › refused: an employee cannot decide on ideas | refused as expected |
 | UC-16 Сарын тайланг хааж батлах (close the monthly report) «extend» AI draft › refused: the running month cannot be closed, and the AI draft says it is not configured | refused as expected |
@@ -141,6 +145,7 @@ Lint: backend — clean, web — clean.
 | 5S өрөөгөөр, м² тутамд (5S read per room and per square metre) › refused: a room without a floor area is not taken | refused as expected |
 | Хяналт-үнэлгээ, бүтээмжийн данс (monitoring and evaluation, productivity accounts) › refused: an employee cannot read the framework, a manager cannot change what is measured, a stranger’s task cannot be moved | refused as expected |
 | UC-20 Аудитын шалгах хуудас боловсруулах (build an audit checklist) › refused: an employee cannot create a checklist | refused as expected |
+| Үнэлгээ бөглөх (answer an assessment) › refused: a question left out, and a questionnaire of another organization | refused as expected |
 | UC-21 Үйл ажиллагааны түүх шалгах (inspect the activity history) › refused: a manager or employee cannot read it | refused as expected |
 | K7 Хэрэглэхэд хялбар байдлын асуулга (SUS questionnaire, the measure K7) › refused: an employee can answer but cannot open a round or read the totals | refused as expected |
 | M12 Ажлын ачаалал (workload before assigning work) › refused: an employee cannot see a ranking of colleagues’ load | refused as expected |
@@ -165,6 +170,8 @@ Lint: backend — clean, web — clean.
 | M14 Чиглэлийг KPI-тай холбох (a directive measured by a KPI) › refused: an employee, a KPI of nobody’s framework | refused as expected |
 | M13 Бүтцийн ноорог батлуулах (a map draft sent for approval) › refused: an employee drafting, a person of another organisation, an empty draft | refused as expected |
 | M5 Ажлын байрны тодорхойлолтын загвар (the job description template) › refused: a manager changing the template | refused as expected |
+| M1 Албан тушаал (positions as records: unit, seats, reports-to, extra positions) › refused: a loop, an unknown parent, the main position as an extra, and an employee changing the structure | refused as expected |
+| M5 Комиссын шат (a committee votes before the grade is set) › refused: the requester voting, an employee setting the committee, somebody not of the organisation | refused as expected |
 
 ### Нууц үг сэргээлтийн халдлагын тохиолдол
 
@@ -180,5 +187,7 @@ Lint: backend — clean, web — clean.
 - ✓ lets only one of two concurrent requests with the same token succeed
 - ✓ answers before the mail is sent (no timing difference from SMTP)
 - ✓ rate-limits forgot-password per client
+- ✓ rate-limits login per client after ten requests a minute
+- ✓ rate-limits register per client after ten requests a minute
 - ✓ sends the Mongolian template by default and the English one for an English user
 
