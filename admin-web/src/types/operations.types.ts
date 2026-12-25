@@ -151,6 +151,8 @@ export interface AuditRun {
     questionId: string;
     value: string | number | boolean;
     note?: string;
+    /** Said on the phone: the question does not apply to this area. */
+    notApplicable?: boolean;
   }>;
   score: number;
   status: string;

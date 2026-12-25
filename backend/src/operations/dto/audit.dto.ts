@@ -36,6 +36,10 @@ class ChecklistAnswerDto {
   @IsOptional()
   @IsString()
   note?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  notApplicable?: boolean;
 }
 
 export class CreateAuditTemplateDto extends OrganizationScopedDto {
@@ -66,6 +70,19 @@ export class CreateAuditTemplateDto extends OrganizationScopedDto {
 }
 
 export class CreateAuditRunDto extends OrganizationScopedDto {
+  /**
+   * Chosen by a phone, so the photographs taken on a walk without signal can wait in its outbox behind the walk they
+   * belong to. One already in use is refused.
+   */
+  @IsOptional()
+  @IsUUID('4')
+  id?: string;
+
+  /** Where the findings go: onto the fix already open for the area, or a new one (the default). */
+  @IsOptional()
+  @IsIn(['open', 'new'])
+  fix?: 'open' | 'new';
+
   @IsUUID()
   templateId: string;
 

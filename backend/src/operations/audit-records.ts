@@ -9,14 +9,18 @@ import { isUUID } from 'class-validator';
 import { In, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { CHECKS_SINCE_DAYS, standingOf } from './area-standing';
+import { findingLines, linesToAdd } from './audit-findings';
 import { scoreFromAnswers } from './audit-score';
 import { AuditRun } from './entities/audit-run.entity';
 import { AuditTemplate } from './entities/audit-template.entity';
+import { TaskChecklistItem } from './entities/checklist-item.entity';
 import { FiveSLayoutVersion } from './entities/five-s-layout-version.entity';
 import { FiveSLayout } from './entities/five-s-layout.entity';
+import { User } from '../users/entities/user.entity';
 import { TaskSource, TaskStatus, WorkTask } from './entities/task.entity';
 import { FiveSRecords } from './five-s-records';
 import { OrganizationScope } from './organization-scope';
+import { nextPosition } from './project-plan';
 import { todayIn } from './task-completion';
 import { addDays } from './leave';
 
@@ -47,6 +51,9 @@ export interface AuditRecordsDeps {
   fiveS: FiveSRecords;
   /** TaskRecords.createTask: raises (or finds the open) corrective task. */
   raiseTask: (payload: Partial<WorkTask>, user: CurrentUser) => Promise<unknown>;
+  /** The lines of a task, for what a check found; left out by the hand-built service in the specs. */
+  checklist?: Repository<TaskChecklistItem>;
+  users?: Repository<User>;
 }
 
 export class AuditRecords {
@@ -98,17 +105,17 @@ export class AuditRecords {
         select: { id: true, zoneId: true, score: true, createdAt: true },
         order: { createdAt: 'DESC' },
       }),
-      this.openFixes(user),
+      this.openFixes(user, user?.role === 'user'),
     ]);
     return standingOf(checks, fixes);
   }
 
   /**
    * The fixes still open, by the area whose check raised them; the newest where an area has several. An employee is
-   * given only their own, the same as in the task list (TaskRecords.findTasks): a link to anybody else's would open
-   * nothing.
+   * given only their own where they are to open one (`ownOnly`), the same as in the task list (TaskRecords.findTasks):
+   * a link to anybody else's would open nothing.
    */
-  private async openFixes(user: CurrentUser) {
+  private async openFixes(user: CurrentUser, ownOnly = false) {
     const { auditRuns, tasks, scope } = this.deps;
     const where = scope.organizationWhere(user);
     const open = await tasks.find({
@@ -116,7 +123,7 @@ export class AuditRecords {
         ...where,
         sourceType: TaskSource.AUDIT_RUN,
         status: Not(TaskStatus.DONE),
-        ...(user?.role === 'user' ? { assigneeId: user.id } : {}),
+        ...(ownOnly ? { assigneeId: user.id } : {}),
       },
       order: { createdAt: 'DESC' },
     });
@@ -136,8 +143,27 @@ export class AuditRecords {
     return fixes;
   }
 
-  async createAuditRun(payload: Partial<AuditRun>, user: CurrentUser) {
+  /**
+   * Who is putting an area right and by when, for the end of a check on the phone: the findings can go onto that work.
+   * Told to whoever may check the area, without a link: the task itself may not be theirs to open.
+   */
+  async openFixOf(zoneId: string, user: CurrentUser) {
+    const task = (await this.openFixes(user)).get(zoneId);
+    if (!task) return { open: false };
+    const holder = task.assigneeId ? await this.deps.users?.findOne({ where: { id: task.assigneeId } }) : null;
+    return {
+      open: true,
+      assignee: holder ? `${holder.firstName ?? ''} ${holder.lastName ?? ''}`.trim() : null,
+      dueDate: task.dueDate ?? null,
+    };
+  }
+
+  async createAuditRun({ fix, ...payload }: Partial<AuditRun> & { fix?: 'open' | 'new' }, user: CurrentUser) {
     const { auditTemplates, auditRuns, scope } = this.deps;
+    // Saving under an id in use would write over that run, whoever's it is.
+    if (payload.id && (await auditRuns.findOne({ where: { id: payload.id }, withDeleted: true }))) {
+      throw apiError(ErrorCode.EditConflict);
+    }
     // A run against a checklist that is not this organization's is refused
     // here, as not found, rather than failing later as a server error.
     const organizationId = scope.resolveOrganizationId(user, payload.organizationId);
@@ -170,7 +196,7 @@ export class AuditRecords {
 
     const saved = await auditRuns.save(run);
     await this.applyAuditScoreToZone(saved, user);
-    await this.raiseCorrectiveWork(saved, user);
+    await this.raiseCorrectiveWork(saved, user, template, fix);
 
     return saved;
   }
@@ -220,9 +246,9 @@ export class AuditRecords {
    * follow-up failing, so a failure here is logged rather than thrown: losing
    * the run because a task could not be raised would lose the measurement too.
    */
-  private async raiseCorrectiveWork(run: AuditRun, user: CurrentUser) {
+  private async raiseCorrectiveWork(run: AuditRun, user: CurrentUser, template: AuditTemplate, fix?: 'open' | 'new') {
     try {
-      await this.correctiveWorkFor(run, user);
+      await this.correctiveWorkFor(run, user, template, fix);
     } catch {
       // Deliberately swallowed: see above.
     }
@@ -238,17 +264,48 @@ export class AuditRecords {
    * two lists of work stop matching.
    */
   async raiseAuditFollowUp(id: string, user: CurrentUser) {
-    const { auditRuns, scope } = this.deps;
+    const { auditRuns, auditTemplates, scope } = this.deps;
     const run = await scope.findOneScoped(auditRuns, id, user, 'Audit run');
+    const template = await auditTemplates.findOne({ where: { id: run.templateId } });
 
-    return this.correctiveWorkFor(run, user);
+    return this.correctiveWorkFor(run, user, template);
   }
 
-  private async correctiveWorkFor(run: AuditRun, user: CurrentUser) {
+  /** Writes what the check found onto the task that puts it right, one line each. */
+  private async listFindings(taskId: string, run: AuditRun, template: AuditTemplate | null, user: CurrentUser) {
+    const { checklist, scope } = this.deps;
+    const found = findingLines(template?.questions, run.answers);
+    if (!checklist || !found.length) return;
+    const existing = await checklist.find({ where: { taskId } });
+    const position = nextPosition(existing);
+    await checklist.save(
+      linesToAdd(found, existing).map((text, index) =>
+        checklist.create({
+          organizationId: scope.resolveOrganizationId(user, run.organizationId),
+          taskId,
+          text,
+          position: position + index,
+          createdBy: user.id,
+        }),
+      ),
+    );
+  }
+
+  /**
+   * The findings go onto the fix already open for the area when the person asked for that and there is one; otherwise
+   * a new task is raised. Either way the task lists what fell short.
+   */
+  private async correctiveWorkFor(run: AuditRun, user: CurrentUser, template: AuditTemplate | null, fix?: 'open' | 'new') {
     const score = Number(run.score) || 0;
 
     if (run.status === 'draft' || score >= PASSING_SCORE) {
       return null;
+    }
+
+    const open = fix === 'open' && run.zoneId ? (await this.openFixes(user)).get(run.zoneId) : undefined;
+    if (open) {
+      await this.listFindings(open.id, run, template, user);
+      return open;
     }
 
     const layout = run.zoneId
@@ -262,7 +319,7 @@ export class AuditRecords {
     // Counted from today on the organization's calendar, not from UTC's.
     const dueDate = addDays(todayIn(), CORRECTIVE_DUE_DAYS);
 
-    return this.deps.raiseTask(
+    const raised = await this.deps.raiseTask(
       {
         title: `5S follow-up: ${place}`,
         titleKey: 'raised.auditFollowUp',
@@ -291,6 +348,9 @@ export class AuditRecords {
       } as Partial<WorkTask>,
       user,
     );
+    const taskId = (raised as { id?: string } | null)?.id;
+    if (taskId) await this.listFindings(taskId, run, template, user);
+    return raised;
   }
 
   /**

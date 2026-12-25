@@ -64,6 +64,8 @@ export class AuditRun extends BaseEntity {
     questionId: string;
     value: string | number | boolean;
     note?: string;
+    /** The question does not apply to this area: neither scored nor a finding. */
+    notApplicable?: boolean;
   }>;
 
   @Column({ type: 'numeric', precision: 8, scale: 2, default: 0, transformer: numericColumn })

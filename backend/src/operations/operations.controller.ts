@@ -233,6 +233,13 @@ export class OperationsController {
     return this.operationsService.findAreaStanding(req.user);
   }
 
+  /** Whether an area is already being put right, by whom and by when: what the end of a check on the phone offers. */
+  @Get('five-s-areas/:zoneId/open-fix')
+  @RequirePermission('audits:create')
+  openFixOf(@Param('zoneId') zoneId: string, @Request() req) {
+    return this.operationsService.openFixOf(zoneId, req.user);
+  }
+
   @Post('five-s-layouts')
   @RequirePermission('zones:create')
   createFiveSLayout(@Body() body: CreateFiveSLayoutDto, @Request() req) {

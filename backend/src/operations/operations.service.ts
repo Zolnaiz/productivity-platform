@@ -17,6 +17,7 @@ import { AuditRun } from './entities/audit-run.entity';
 import { AssessmentTemplate } from './entities/assessment-template.entity';
 import { AssessmentResponse } from './entities/assessment-response.entity';
 import { ExpenseItem, ExpenseStatus } from './entities/expense.entity';
+import { TaskChecklistItem } from './entities/checklist-item.entity';
 import { DailyGoal } from './entities/daily-goal.entity';
 import { FiveSLayout } from './entities/five-s-layout.entity';
 import { Department } from './entities/department.entity';
@@ -84,6 +85,8 @@ export class OperationsService {
     @Optional() private readonly workload?: WorkloadService,
     // Requests for work across departments (M1); optional for the same reason.
     @Optional() private readonly approvals?: ApprovalsService,
+    // What a check found is listed on the fix (audit-findings.ts); optional for the same reason.
+    @Optional() @InjectRepository(TaskChecklistItem) private readonly checklist?: Repository<TaskChecklistItem>,
   ) {
     this.scope = new OrganizationScope(configService);
     this.fiveS = new FiveSRecords(fiveSLayouts, layoutVersions, guidelines, this.scope);
@@ -93,6 +96,7 @@ export class OperationsService {
     this.audits = new AuditRecords({
       auditTemplates, auditRuns, fiveSLayouts, layoutVersions, tasks, scope: this.scope, fiveS: this.fiveS,
       raiseTask: (payload, user) => this.taskRecords.createTask(payload, user),
+      checklist, users,
     });
   }
 
@@ -443,11 +447,15 @@ export class OperationsService {
     return this.audits.findAuditRuns(user, zoneId);
   }
 
+  openFixOf(zoneId: string, user: CurrentUser) {
+    return this.audits.openFixOf(zoneId, user);
+  }
+
   findAreaStanding(user: CurrentUser) {
     return this.audits.findAreaStanding(user);
   }
 
-  createAuditRun(payload: Partial<AuditRun>, user: CurrentUser) {
+  createAuditRun(payload: Partial<AuditRun> & { fix?: 'open' | 'new' }, user: CurrentUser) {
     return this.audits.createAuditRun(payload, user);
   }
 

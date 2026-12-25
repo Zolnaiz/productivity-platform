@@ -85,9 +85,10 @@ const ZoneHistory: React.FC<ZoneHistoryProps> = ({ zone }) => {
   */
   const latestRun = runs[0];
   const questions = templates.find((template) => template.id === latestRun?.templateId)?.questions ?? [];
-  const shortfalls = questions.filter((question) =>
-    fellShort(question, latestRun?.answers?.find((item) => item.questionId === question.id)?.value),
-  );
+  const shortfalls = questions.filter((question) => {
+    const answer = latestRun?.answers?.find((item) => item.questionId === question.id);
+    return !answer?.notApplicable && fellShort(question, answer?.value);
+  });
 
   const openTags = (zone.redTags || []).filter(
     (redTag) => !redTag.closedAt && (redTag.status === 'open' || redTag.status === 'review'),

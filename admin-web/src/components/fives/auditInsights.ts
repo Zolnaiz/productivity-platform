@@ -78,8 +78,8 @@ export const shortfallPareto = (runs: AuditRun[], templates: AuditTemplate[]): S
     const template = byTemplate.get(run.templateId);
     if (!template) continue;
     for (const question of template.questions) {
-      const answer = run.answers?.find((item) => item.questionId === question.id)?.value;
-      if (!fellShort(question, answer)) continue;
+      const answer = run.answers?.find((item) => item.questionId === question.id);
+      if (answer?.notApplicable || !fellShort(question, answer?.value)) continue;
       const key = question.text.trim().toLowerCase();
       const entry = counts.get(key) ?? { questionId: question.id, text: question.text, count: 0 };
       entry.count += 1;
