@@ -329,7 +329,13 @@ class ApiService {
               error.requestOptions.path.endsWith('/auth/refresh')) {
             return handler.next(error);
           }
-          final refreshed = await _refreshToken();
+          final bool refreshed;
+          try {
+            refreshed = await _refreshToken();
+          } on DioException catch (unanswered) {
+            // Restarting or out of reach: the caller hears that, not "signed out".
+            return handler.next(unanswered);
+          }
           if (refreshed) {
             // Retry the original request
             final options = error.requestOptions;
@@ -429,10 +435,24 @@ class ApiService {
 
       if (isDebug) debugPrint('✅ Token refreshed successfully');
       return true;
+    } on DioException catch (e) {
+      if (isDebug) debugPrint('❌ Token refresh failed: $e');
+      if (!_isSessionOver(e)) rethrow;
+      return false;
     } catch (e) {
       if (isDebug) debugPrint('❌ Token refresh failed: $e');
       return false;
     }
+  }
+
+  /// Whether the server refused the session itself. A dropped connection, a
+  /// restart or "too many requests" is waited out; the web does the same (isSessionOver).
+  static bool _isSessionOver(DioException error) {
+    final status = error.response?.statusCode;
+    return status != null &&
+        status >= 400 &&
+        status < 500 &&
+        !const {408, 425, 429}.contains(status);
   }
 
   Future<void> _clearAuth() async {

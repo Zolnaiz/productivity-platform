@@ -31,6 +31,22 @@ const differentFields = (before: FiveSZone | undefined, after: FiveSZone) =>
     (field) => field !== 'id' && !same(before?.[field as keyof FiveSZone], after[field as keyof FiveSZone]),
   );
 
+const union = <T>(a: T[], b: T[]) => [...new Set([...a, ...b])];
+
+/** Two answers to "what changed" as one: everything either of them names. */
+export const bothChanges = (a: PlanChanges, b: PlanChanges): PlanChanges => {
+  const fields = new Map(a.zones.map((zone) => [zone.id, zone.fields]));
+  for (const zone of b.zones) fields.set(zone.id, union(fields.get(zone.id) ?? [], zone.fields));
+
+  return {
+    zones: [...fields].map(([id, names]) => ({ id, fields: names })),
+    removedZones: union(a.removedZones, b.removedZones),
+    redTags: union(a.redTags, b.redTags),
+    removedRedTags: union(a.removedRedTags, b.removedRedTags),
+    parts: union(a.parts, b.parts),
+  };
+};
+
 export const planChanges = (before: FiveSLayoutPlan, after: FiveSLayoutPlan): PlanChanges => {
   const zonesBefore = byId(before.zones);
   const zonesAfter = byId(after.zones);

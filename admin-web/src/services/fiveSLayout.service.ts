@@ -10,7 +10,7 @@ import { del, get, getAccessToken, isDemoMode, patch, post, shouldUseDemoFallbac
 import { readDemoPlans, replaceDemoPlan, writeDemoPlans } from './demoPlanStore';
 import { FiveSLayoutVersion } from '../types/fiveS.types';
 import { defaultPlan, defaultPlans } from './fiveSLayoutDemoSeed';
-import { planChanges } from './planChanges';
+import { bothChanges, planChanges } from './planChanges';
 import { buildZoneLabelRows } from './zoneLabelsCsv';
 
 type ApiEnvelope<T> = T | { data: T; success?: boolean };
@@ -177,6 +177,59 @@ const rememberCopy = (plan: FiveSLayoutPlan) => {
 };
 
 const fromServer = (plan: FiveSLayoutPlan) => rememberCopy(withOwnLayout(plan));
+
+/**
+ * Saves of one plan, one after another.
+ *
+ * The editor saves again without waiting for the last answer. Worked out against the copy from before that save, an
+ * undo looked like no change at all, and the server kept what had been undone.
+ */
+const savesUnderWay = new Map<string, Promise<unknown>>();
+
+const inTurn = <T>(key: string, save: () => Promise<T>): Promise<T> => {
+  const before = savesUnderWay.get(key);
+  const mine = before ? before.then(save, save) : save();
+  savesUnderWay.set(key, mine);
+  const done = () => {
+    if (savesUnderWay.get(key) === mine) savesUnderWay.delete(key);
+  };
+  mine.then(done, done);
+  return mine;
+};
+
+/** Saves that got no answer. The server may hold them, so the next save also names what differs from them. */
+const unansweredSaves = new Map<string, FiveSLayoutPlan[]>();
+
+const gotNoAnswer = (error: unknown) => {
+  const status = (error as { response?: { status?: number } } | undefined)?.response?.status;
+  return status === undefined || status >= 500;
+};
+
+/** Sends one plan to the server, naming what it changed; see planChanges.ts. */
+const sendPlan = async (plan: FiveSLayoutPlan) => {
+  const key = copyKey(plan);
+  // An imported plan was not read here: it is sent without `changes`, and taken whole.
+  const copy = serverCopies.get(key);
+  const unanswered = unansweredSaves.get(key) ?? [];
+  const changes =
+    copy && unanswered.reduce((all, sent) => bothChanges(all, planChanges(sent, plan)), planChanges(copy, plan));
+  const body = { ...withoutServerFields(plan), ...(changes ? { changes } : {}) };
+
+  // By id when the plan has one, so a building with several floors saves
+  // the floor being edited rather than whichever comes back first.
+  const path = plan.id && !plan.id.startsWith('default-') ? `/five-s-layouts/${plan.id}` : '/five-s-layout';
+
+  try {
+    const saved = await patch<FiveSLayoutPlan>(path, body);
+    unansweredSaves.delete(key);
+    // The editor goes on from its own copy, the area table from the answer.
+    if (copy) rememberCopy(plan);
+    return rememberCopy(normalizePlan(unwrap(saved)));
+  } catch (error) {
+    if (copy && gotNoAnswer(error)) unansweredSaves.set(key, [...unanswered, plan]);
+    throw error;
+  }
+};
 
 /** Every plan the demo holds, seeded the first time anybody looks. */
 const readPlans = (): FiveSLayoutPlan[] => {
@@ -447,22 +500,7 @@ export const fiveSLayoutService = {
   savePlan: async (unstamped: FiveSLayoutPlan) => {
     // Each zone saved with the room it stands in, for everything that reads per m² (floorPlanRoomSummary.ts).
     const plan = withRooms(unstamped);
-    if (!hasRealAccessToken()) return savePlan(plan);
-
-    // An imported plan was not read here: it is sent without `changes`, and taken whole.
-    const copy = serverCopies.get(copyKey(plan));
-    const body = { ...withoutServerFields(plan), ...(copy ? { changes: planChanges(copy, plan) } : {}) };
-
-    // By id when the plan has one, so a building with several floors saves
-    // the floor being edited rather than whichever comes back first.
-    const saved =
-      plan.id && !plan.id.startsWith('default-')
-        ? await patch<FiveSLayoutPlan>(`/five-s-layouts/${plan.id}`, body)
-        : await patch<FiveSLayoutPlan>('/five-s-layout', body);
-
-    // The editor goes on from its own copy, the area table from the answer.
-    if (copy) rememberCopy(plan);
-    return rememberCopy(normalizePlan(unwrap(saved)));
+    return hasRealAccessToken() ? inTurn(copyKey(plan), () => sendPlan(plan)) : savePlan(plan);
   },
   resetPlan: async () => {
     writeDemoPlans(defaultPlans().map((plan) => ({ ...plan, updatedAt: now() })));

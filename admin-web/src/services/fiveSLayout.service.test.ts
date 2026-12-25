@@ -419,6 +419,40 @@ describe('fiveSLayoutService demo storage', () => {
       expect(changesOf(1).zones.map((zone: any) => zone.id)).toEqual(['a', 'b']);
     });
 
+    it('names an undo made while the save it undoes is still on its way', async () => {
+      await signInWithToken();
+      apiMocks.get.mockResolvedValue([serverPlan()]);
+      const { fiveSLayoutService } = await import('./fiveSLayout.service');
+      const [plan] = await fiveSLayoutService.getPlans();
+      let answer: () => void = () => undefined;
+      apiMocks.patch.mockImplementationOnce(
+        (_path: string, body: any) => new Promise((resolve) => { answer = () => resolve(serverPlan({ zones: body.zones })); }),
+      );
+      apiMocks.patch.mockImplementation(async (_path: string, body: any) => serverPlan({ zones: body.zones }));
+
+      const edit = fiveSLayoutService.savePlan(rename(plan, 'a', 'Front desk'));
+      const undo = fiveSLayoutService.savePlan(plan);
+      expect(apiMocks.patch).toHaveBeenCalledTimes(1);
+      answer();
+      await Promise.all([edit, undo]);
+
+      expect(changesOf(1).zones).toEqual([{ id: 'a', fields: ['name'] }]);
+    });
+
+    it('names an undo of a save whose answer was lost', async () => {
+      await signInWithToken();
+      apiMocks.get.mockResolvedValue([serverPlan()]);
+      const { fiveSLayoutService } = await import('./fiveSLayout.service');
+      const [plan] = await fiveSLayoutService.getPlans();
+
+      apiMocks.patch.mockRejectedValueOnce(new Error('connection lost'));
+      await expect(fiveSLayoutService.savePlan(rename(plan, 'a', 'Front desk'))).rejects.toThrow('connection lost');
+      apiMocks.patch.mockImplementation(async (_path: string, body: any) => serverPlan({ zones: body.zones }));
+      await fiveSLayoutService.savePlan(plan);
+
+      expect(changesOf(1).zones).toEqual([{ id: 'a', fields: ['name'] }]);
+    });
+
     it('takes an imported plan whole, because no copy of it was read here', async () => {
       await signInWithToken();
       apiMocks.patch.mockResolvedValue(serverPlan());

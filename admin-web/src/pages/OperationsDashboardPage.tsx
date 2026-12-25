@@ -213,7 +213,7 @@ const OperationsDashboardPage: React.FC = () => {
   // Whose day this is: a manager's figures are the whole organization's, everybody else's are their own, in their unit.
   const unit = day.cards?.find((card) => card.userId === userId)?.department;
   const about = manager
-    ? day.cards?.length && t('dashboard.wholeOrganization', { count: day.cards.length })
+    ? day.cards?.length ? t('dashboard.wholeOrganization', { count: day.cards.length }) : undefined
     : unit?.name;
 
   const buttons = manager

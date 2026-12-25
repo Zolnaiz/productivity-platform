@@ -305,6 +305,20 @@ void main() {
     expect(await tokens.read('access_token'), 'new-access');
   });
 
+  test('stays signed in when the server cannot answer the refresh', () async {
+    for (final status in [503, 429]) {
+      final (api, _, tokens) = await makeApi((request) =>
+          jsonReply({'errorCode': 'X'},
+              status: request.path.endsWith('/auth/refresh') ? status : 401));
+      await tokens.write('access_token', 'expired');
+      await tokens.write('refresh_token', 'still-good');
+
+      await expectLater(api.getTasks(), throwsA(anything));
+
+      expect(await tokens.read('refresh_token'), 'still-good');
+    }
+  });
+
   test('lets concurrent expired requests share one refresh operation',
       () async {
     var refreshRequests = 0;

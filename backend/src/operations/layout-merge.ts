@@ -66,6 +66,12 @@ const mergeRedTags = (stored: RedTag[], sent: RedTag[], base?: Date): RedTag[] =
   return [...kept, ...raisedSince];
 };
 
+/**
+ * A tag the web client made up for an area stored with only a count of them (`normalizeZoneRedTags`). It is stored
+ * nowhere, so it is kept as sent the first time the area's tags are written.
+ */
+const isFromCount = (redTag: RedTag) => String(redTag.id).startsWith('legacy-redtag-');
+
 /** The same, when the client says which tags it touched: no clock to compare, and a tag it only carried is left alone. */
 const mergeChangedRedTags = (stored: RedTag[], sent: RedTag[], changes: PlanChanges): RedTag[] => {
   const storedById = new Map(stored.map((redTag) => [redTag.id, redTag]));
@@ -75,7 +81,7 @@ const mergeChangedRedTags = (stored: RedTag[], sent: RedTag[], changes: PlanChan
 
   const kept = sent.flatMap((redTag) => {
     const before = storedById.get(redTag.id);
-    if (!touched.has(redTag.id)) return before ? [before] : [];
+    if (!touched.has(redTag.id)) return before ? [before] : !stored.length && isFromCount(redTag) ? [redTag] : [];
     return [before?.closedAt && !redTag.closedAt ? { ...redTag, closedAt: before.closedAt } : redTag];
   });
 
@@ -115,7 +121,10 @@ const keepFloorFacts = (before: Zone, zone: Zone, mergeTags: (stored: RedTag[], 
   const tierAudits = mergeTierAudits(before.tierAudits, zone.tierAudits);
   if (tierAudits) merged.tierAudits = tierAudits;
 
-  if (Array.isArray(before.redTags) || Array.isArray(zone.redTags)) {
+  // An area whose tags were not touched and never listed keeps its bare count.
+  const onlyCounted = !before.redTags?.length && zone.redTags === before.redTags;
+
+  if (!onlyCounted && (Array.isArray(before.redTags) || Array.isArray(zone.redTags))) {
     merged.redTags = mergeTags(before.redTags ?? [], zone.redTags ?? []);
     merged.redTagCount = merged.redTags.filter(isOpen).length;
   }

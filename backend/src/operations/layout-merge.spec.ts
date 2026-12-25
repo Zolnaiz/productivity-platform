@@ -114,6 +114,28 @@ describe('saving only what this person changed', () => {
     expect(merged).toEqual(a({ ownerId: 'u9', standard: 'Clear floor' }));
   });
 
+  it('keeps the count of an area whose tags were only ever counted', () => {
+    const [merged] = mergeZoneChanges([a({ redTagCount: 3, redTags: [] })], [a({ name: 'Front desk' })], {
+      ...nothing,
+      zones: [{ id: 'a', fields: ['name'] }],
+    });
+
+    expect(merged).toMatchObject({ name: 'Front desk', redTagCount: 3 });
+  });
+
+  it('keeps the other tags made from a count when one of them is closed', () => {
+    const tag = (n: number, over = {}) => ({ id: `legacy-redtag-a-${n}`, status: 'open', ...over });
+    const closed = tag(1, { status: 'closed', closedAt: '2026-12-25T00:00:00.000Z' });
+    const [merged] = mergeZoneChanges([a({ redTagCount: 3 })], [a({ redTags: [closed, tag(2), tag(3)] })], {
+      ...nothing,
+      zones: [{ id: 'a', fields: ['redTags'] }],
+      redTags: [closed.id],
+    });
+
+    expect(merged.redTags).toHaveLength(3);
+    expect(merged.redTagCount).toBe(2);
+  });
+
   it('clears a field this person emptied', () => {
     const [merged] = mergeZoneChanges([a()], [{ id: 'a', code: 'A01', name: 'Reception' }], {
       ...nothing,
