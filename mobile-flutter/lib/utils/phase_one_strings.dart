@@ -119,6 +119,37 @@ class PhaseOneStrings {
 
   String scoreSoFar(int score) => mn ? 'Оноо: $score%' : 'Score: $score%';
 
+  String questionOf(int number, int total) =>
+      mn ? 'Асуулт $number / $total' : 'Question $number of $total';
+
+  String answeredOf(int answered, int total) =>
+      mn ? '$answered / $total хариулсан' : '$answered of $total answered';
+
+  /// A question left out is missing, not a nought: said until it is answered.
+  String stillToAnswer(int count) => mn
+      ? '$count асуулт дутуу. Хариулах'
+      : '$count still to answer. Go to ${count == 1 ? 'it' : 'them'}';
+
+  String standardMark(int score) =>
+      mn ? 'Стандарт $score%' : 'Standard $score%';
+
+  String scoreBefore(num score) =>
+      mn ? 'Өмнөх нь ${score.round()}%' : 'Last time ${score.round()}%';
+
+  String shortHeading(int count) =>
+      mn ? 'Дутуу $count зүйл' : '$count fell short';
+
+  String confirmFindings(int count) => mn
+      ? 'Батлаад $count зүйлийг нэмэх'
+      : 'Confirm and add $count finding${count == 1 ? '' : 's'}';
+
+  String photosTaken(int count) =>
+      mn ? 'Зураг авах ($count)' : 'Photograph it ($count)';
+
+  String photosLost(int count) => mn
+      ? 'Шалгалт бүртгэгдсэн, $count зураг хадгалагдсангүй.'
+      : 'The check is recorded; $count photo${count == 1 ? ' was' : 's were'} not saved.';
+
   String gembaStep(int number) =>
       mn ? 'Дараагийн алхам $number' : 'Follow-up $number';
 
@@ -310,9 +341,22 @@ const _en = {
   'redTagSaved': 'Red tag added.',
   'takePhoto': 'Photograph it',
   'photoSaved': 'Photograph added.',
-  'shortfallPrompt':
-      'Where it fell short. A photograph of each shows what has to change.',
-  'walkDone': 'Done',
+  'scoreAsk': 'How well is this met?',
+  'scoreNone': '0 not at all',
+  'scoreFull': 'fully',
+  'notApplicable': 'Does not apply',
+  'whatIsMissing': 'What is missing?',
+  'previous': 'Back',
+  'next': 'Next',
+  'seeResult': 'See the result',
+  'answerSaved': 'Saved',
+  'checkResult': 'Result of the check',
+  'whoFixes': 'Who puts it right?',
+  'ontoOpenFix': 'Add to the open fix',
+  'ontoOpenFixOffline': 'If the area has one; otherwise a new task',
+  'newFix': 'Raise a new task',
+  'newFixAbout': 'To the area’s owner, due in 7 days',
+  'nothingShort': 'Nothing fell short.',
   'inboxEmpty':
       'Nothing here yet. Work given to you and the morning reminder arrive here.',
   'whatDidYouDo': 'What did you do?',
@@ -775,9 +819,22 @@ const _mn = {
   'redTagSaved': 'Улаан шошго нэмэгдлээ.',
   'takePhoto': 'Зураг авах',
   'photoSaved': 'Зураг нэмэгдлээ.',
-  'shortfallPrompt':
-      'Шаардлага хангаагүй хэсгүүд. Тус бүрийн зураг юуг өөрчлөхийг харуулна.',
-  'walkDone': 'Болсон',
+  'scoreAsk': 'Хэр хангаж байна?',
+  'scoreNone': '0 огт үгүй',
+  'scoreFull': 'бүрэн',
+  'notApplicable': 'Хамаарахгүй',
+  'whatIsMissing': 'Юу дутуу байна?',
+  'previous': 'Өмнөх',
+  'next': 'Дараах',
+  'seeResult': 'Дүнг харах',
+  'answerSaved': 'Хадгалсан',
+  'checkResult': 'Шалгалтын дүн',
+  'whoFixes': 'Хэн, хэзээ засах вэ?',
+  'ontoOpenFix': 'Нээлттэй засварт нэмэх',
+  'ontoOpenFixOffline': 'Талбайд нээлттэй засвар байвал. Үгүй бол шинэ ажил үүснэ',
+  'newFix': 'Шинэ ажил үүсгэх',
+  'newFixAbout': 'Талбайн эзэнд, 7 хоногийн хугацаатай',
+  'nothingShort': 'Дутуу зүйл алга.',
   'inboxEmpty': 'Одоогоор алга. Танд оноосон ажил, өглөөний сануулга энд ирнэ.',
   'whatDidYouDo': 'Юу хийсэн бэ?',
   'summaryRequired': 'Юу хийснээ бичнэ үү.',

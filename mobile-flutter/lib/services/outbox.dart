@@ -114,7 +114,8 @@ Map<String, dynamic> keptPhoto(List<int> bytes, String name) => {
 /// Attaches a photograph to a record (POST /attachments), or keeps it on the phone when no answer came and there
 /// is room for it (at most [maxKeptPhotos]): a red tag photographed in a basement store, a walk's shortfall, an
 /// idea's "before". The record itself is already on the server - every screen that offers the camera has its id -
-/// so the photo can safely wait. The `Idempotency-Key` is the same on the first try and in the outbox, so a photo
+/// so the photo can safely wait. A walk kept on the phone itself has an id of its own already (newRecordId), and its
+/// photos go straight behind it ([keepOnly]): sent first, they would belong to nothing. The `Idempotency-Key` is the same on the first try and in the outbox, so a photo
 /// whose answer was lost is not attached twice.
 ///
 /// Returns true when it was sent, false when it was kept; throws what the server refused, and the lost answer
@@ -128,9 +129,11 @@ Future<bool> sendOrKeepPhoto(
   required String fileName,
   String kind = 'evidence',
   String? part,
+  bool keepOnly = false,
 }) async {
   final key = newIdempotencyKey();
   try {
+    if (keepOnly) throw const _KeepOnly();
     await api.uploadAttachment(
         ownerType: ownerType,
         ownerId: ownerId,
@@ -142,7 +145,7 @@ Future<bool> sendOrKeepPhoto(
     return true;
   } catch (error) {
     if (outbox == null ||
-        !unanswered(error) ||
+        !(keepOnly || unanswered(error)) ||
         outbox.keptPhotos >= maxKeptPhotos) rethrow;
     await outbox.keep(
       method: 'POST',
@@ -161,7 +164,24 @@ Future<bool> sendOrKeepPhoto(
   }
 }
 
+/// Why a photo was not tried at all: what it belongs to is still on the phone.
+class _KeepOnly implements Exception {
+  const _KeepOnly();
+}
+
 final _random = Random.secure();
+
+/// An id for a record made on the phone (a version 4 UUID), so what belongs to it can name it before the server has
+/// seen it.
+String newRecordId() {
+  final bytes = List.generate(16, (_) => _random.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex =
+      bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-'
+      '${hex.substring(16, 20)}-${hex.substring(20)}';
+}
 
 /// A fresh `Idempotency-Key`: the moment and 64 random bits.
 String newIdempotencyKey() =>

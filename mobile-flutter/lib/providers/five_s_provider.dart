@@ -180,54 +180,107 @@ class FiveSProvider extends ChangeNotifier {
     }
   }
 
-  /// Records the walk. Returns the score it was recorded with and the run's
-  /// id, or null when it was not saved, so the answers stay on screen to be
-  /// sent again.
-  Future<({int score, String runId})?> submit({
+  /// Whether the area is already being put right, and by whom and by when;
+  /// null when that could not be read, as where there is no signal.
+  Future<({bool open, String? assignee, String? dueDate})?> openFix(
+      FiveSZone zone) async {
+    try {
+      final fix = await _api.getOpenFix(zone.id);
+      return (
+        open: fix['open'] == true,
+        assignee: fix['assignee'] as String?,
+        dueDate: fix['dueDate'] as String?
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Records the walk with its notes and photographs. [ontoOpenFix] puts what
+  /// it found onto the fix already open for the area, if there is one, rather
+  /// than raising a new one. Returns the score, and how many photographs could
+  /// neither be sent nor kept; null when the walk was not saved, so the
+  /// answers stay on screen to be sent again.
+  Future<({int score, int photosLost})?> submit({
     required FiveSZone zone,
     required AuditTemplate template,
     required AuditAnswers answers,
     AuditTier? tier,
+    Map<String, String> notes = const {},
+    Map<String, List<({List<int> bytes, String name})>> photos = const {},
+    bool ontoOpenFix = false,
   }) async {
     final score = scoreAnswers(template, answers);
     saving = true;
     error = null;
     lastKept = false;
     notifyListeners();
+    // The phone names the run, so its photographs can wait behind it.
+    final runId = newRecordId();
     final body = {
+      'id': runId,
       'templateId': template.id,
       'zoneId': zone.id,
       if (tier != null) 'tier': tier.tier,
       'location': zone.location,
       'score': score,
       'status': 'submitted',
-      'answers': answersForRun(template, answers),
+      'answers': answersForRun(template, answers, notes),
+      if (ontoOpenFix) 'fix': 'open',
     };
     // A walk is recorded once however often it is sent: a second run would
     // move the area's score again and raise its follow-up work twice.
     final key = newIdempotencyKey();
     try {
-      final run = await _api.createAuditRun(body, idempotencyKey: key);
+      try {
+        await _api.createAuditRun(body, idempotencyKey: key);
+      } catch (e) {
+        if (outbox == null || !unanswered(e)) rethrow;
+        // Walked where there is no signal: kept, and sent once there is.
+        await outbox!.keep(
+            method: 'POST',
+            path: '/audit-runs',
+            kind: 'audit',
+            data: body,
+            key: key);
+        lastKept = true;
+      }
+      final lost = await _sendPhotos(runId, photos);
       // The area's score has moved on the server; read it back rather than
       // guess at how the server rounds and stores it.
       saving = false;
-      await load();
-      return (score: score, runId: run['id'] as String? ?? '');
+      if (!lastKept) await load();
+      return (score: score, photosLost: lost);
     } catch (e) {
-      // Walked where there is no signal: kept, and sent once there is. No run
-      // id yet, so no photographs of the shortfalls until then.
-      if (outbox != null && unanswered(e)) {
-        await outbox!.keep(
-            method: 'POST', path: '/audit-runs', kind: 'audit', data: body, key: key);
-        lastKept = true;
-        return (score: score, runId: '');
-      }
       error = e;
       return null;
     } finally {
       saving = false;
       notifyListeners();
     }
+  }
+
+  /// Attaches the walk's photographs, each to the question it shows. The walk
+  /// is recorded by now, so a photograph refused is counted, not thrown.
+  Future<int> _sendPhotos(String runId,
+      Map<String, List<({List<int> bytes, String name})>> photos) async {
+    var lost = 0;
+    for (final MapEntry(key: questionId, value: taken) in photos.entries) {
+      for (final photo in taken) {
+        try {
+          await sendOrKeepPhoto(_api, outbox,
+              ownerType: 'audit_run',
+              ownerId: runId,
+              part: questionId,
+              bytes: photo.bytes,
+              fileName: photo.name,
+              keepOnly: lastKept);
+        } catch (_) {
+          lost++;
+        }
+      }
+    }
+    return lost;
   }
 
   /// The photograph of how an area should look, when one was taken: the
@@ -242,30 +295,6 @@ class FiveSProvider extends ChangeNotifier {
       return await _api.getAttachmentBytes(standards.last['id'] as String);
     } catch (_) {
       return null;
-    }
-  }
-
-  /// How many photographs each question of a run has, by the question's id.
-  final Map<String, int> shortfallPhotoCounts = {};
-
-  /// Attaches a photograph of what one question of a run fell short on.
-  Future<bool> addShortfallPhoto(String runId, AuditQuestion question,
-      {required List<int> bytes, required String fileName}) async {
-    saving = true;
-    error = null;
-    notifyListeners();
-    try {
-      photoKept = !await sendOrKeepPhoto(_api, outbox,
-          ownerType: 'audit_run', ownerId: runId, part: question.id, bytes: bytes, fileName: fileName);
-      shortfallPhotoCounts[question.id] =
-          (shortfallPhotoCounts[question.id] ?? 0) + 1;
-      return true;
-    } catch (e) {
-      error = e;
-      return false;
-    } finally {
-      saving = false;
-      notifyListeners();
     }
   }
 }

@@ -67,7 +67,8 @@ final _plan = {
   ],
 };
 
-Future<(ApiService, MockAdapter)> _server({int saveStatus = 201}) async {
+Future<(ApiService, MockAdapter)> _server(
+    {int saveStatus = 201, Map<String, dynamic> openFix = const {'open': false}}) async {
   final (api, adapter, _) = await makeApi((request) {
     if (request.path == '/five-s-layouts') return jsonReply(envelope([_plan]));
     if (request.path == '/audit-templates') {
@@ -78,6 +79,7 @@ Future<(ApiService, MockAdapter)> _server({int saveStatus = 201}) async {
         {'id': 't-safety', 'title': 'Safety walk', 'category': 'safety', 'isActive': true, 'questions': []},
       ]));
     }
+    if (request.path.endsWith('/open-fix')) return jsonReply(envelope(openFix));
     if (request.path == '/attachments' && request.method == 'POST') {
       return jsonReply(envelope({'id': 'photo-1'}), status: 201);
     }
@@ -115,6 +117,19 @@ Future<void> _pump(WidgetTester tester, ApiService api,
       home: const FiveSScreen(),
     ),
   ));
+  await tester.pumpAndSettle();
+}
+
+/// On to the next question, or from the last one to the result.
+Future<void> _next(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('question-next')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openWalk(WidgetTester tester, [String area = 'A1 - Tool wall']) async {
+  await tester.tap(find.text(area));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('zone-walk')));
   await tester.pumpAndSettle();
 }
 
@@ -157,6 +172,21 @@ void main() {
         {'questionId': 'q3', 'value': ''},
       ]);
     });
+
+    test('leaves out what does not apply, and says so to the server', () {
+      final answers = {'q1': '2', 'q2': notApplicable};
+      expect(scoreAnswers(template, answers), 50);
+      expect(shortfallsOf(template, answers).map((question) => question.id), ['q1']);
+      expect(answersForRun(template, answers, {'q1': ' two gone '}).take(2), [
+        {'questionId': 'q1', 'note': 'two gone', 'value': 2},
+        {'questionId': 'q2', 'notApplicable': true, 'value': ''},
+      ]);
+    });
+
+    test('knows an unanswered question from a nought, and asks for no words', () {
+      expect(unansweredOf(template, {'q1': '0'}).map((question) => question.id), ['q2']);
+      expect(unansweredOf(template, {'q1': '0', 'q2': 'no'}), isEmpty);
+    });
   });
 
   group('audit layers', () {
@@ -198,31 +228,47 @@ void main() {
     expect(find.text('Not checked yet'), findsOneWidget);
   });
 
-  testWidgets('records an operator’s walk against their layer’s checklist',
+  testWidgets('asks one question a screen and records the walk against the operator’s checklist',
       (tester) async {
     final (api, adapter) = await _server();
     await _pump(tester, api);
-
-    await tester.tap(find.text('A1 - Tool wall'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('zone-walk')));
-    await tester.pumpAndSettle();
+    await _openWalk(tester);
 
     // An operator covers one layer, so there is nothing to choose.
     expect(find.byKey(const Key('audit-layer')), findsNothing);
     expect(find.text('Tools back on the shadow board'), findsOneWidget);
+    expect(find.text('Question 1 of 3'), findsOneWidget);
+    expect(find.byKey(const Key('answer-q2-yes')), findsNothing);
 
     await tester.tap(find.byKey(const Key('answer-q1-3')));
-    await tester.tap(find.byKey(const Key('answer-q2-yes')));
-    await tester.enterText(find.byKey(const Key('answer-q3')), 'Two spanners missing');
+    await tester.enterText(find.byKey(const Key('note-q1')), 'One spanner gone');
     await tester.pump();
-    expect(find.text('Score: 80%'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
+    await _next(tester);
+    await tester.tap(find.byKey(const Key('answer-q2-yes')));
+    await _next(tester);
+    await tester.enterText(find.byKey(const Key('answer-q3')), 'Two spanners missing');
+    await _next(tester);
 
-    await tester.ensureVisible(find.byKey(const Key('audit-save')));
-    await tester.tap(find.byKey(const Key('audit-save')));
+    // The result: against the standard and the last check, and what fell short.
+    expect(find.text('80%'), findsOneWidget);
+    expect(find.text('Standard 85%'), findsOneWidget);
+    expect(find.text('Last time 62%'), findsOneWidget);
+    expect(find.byKey(const Key('shortfall-q1')), findsOneWidget);
+    expect(find.text('3 / 4'), findsOneWidget);
+    expect(find.text('One spanner gone'), findsOneWidget);
+    expect(find.byKey(const Key('shortfall-q2')), findsNothing);
+    // Nothing is open for the area, so there is nothing to choose.
+    expect(find.byKey(const Key('fix-open')), findsNothing);
+    // Nothing leaves the phone before it is confirmed.
+    expect(adapter.requests.where((r) => r.path == '/audit-runs'), isEmpty);
+
+    await tester.tap(find.text('Confirm and add 1 finding'));
     await tester.pumpAndSettle();
 
-    expect(_posted(adapter), {
+    final run = _posted(adapter);
+    expect(run.remove('id'), matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+    expect(run, {
       'templateId': 't-daily',
       'zoneId': 'z1',
       'tier': 1,
@@ -230,35 +276,87 @@ void main() {
       'score': 80,
       'status': 'submitted',
       'answers': [
-        {'questionId': 'q1', 'value': 3},
+        {'questionId': 'q1', 'note': 'One spanner gone', 'value': 3},
         {'questionId': 'q2', 'value': true},
         {'questionId': 'q3', 'value': 'Two spanners missing'},
       ],
     });
     expect(find.text('Check recorded: 80%'), findsOneWidget);
-    // Three of four on the tools: a photograph of that is asked for next.
-    expect(find.byKey(const Key('shortfall-q1')), findsOneWidget);
-    expect(find.byKey(const Key('shortfall-q2')), findsNothing);
-    await tester.tap(find.byKey(const Key('shortfall-done')));
-    await tester.pumpAndSettle();
     // Back on the area, which was read again for its new score.
     expect(find.byKey(const Key('zone-walk')), findsOneWidget);
     expect(adapter.requests.where((r) => r.path == '/five-s-layouts').length, 2);
+  });
+
+  testWidgets('puts the findings onto the open fix, or a new one when chosen', (tester) async {
+    for (final onto in [true, false]) {
+      final (api, adapter) = await _server(
+          openFix: {'open': true, 'assignee': 'Bat Dorj', 'dueDate': '2026-10-02'});
+      await _pump(tester, api);
+      await _openWalk(tester);
+      await tester.tap(find.byKey(const Key('answer-q1-1')));
+      await _next(tester);
+      await tester.tap(find.byKey(const Key('answer-q2-no')));
+      await _next(tester);
+      await _next(tester);
+
+      expect(find.text('Bat Dorj, Due 2026-10-02'), findsOneWidget);
+      if (!onto) {
+        await tester.ensureVisible(find.byKey(const Key('fix-new')));
+        await tester.tap(find.byKey(const Key('fix-new')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const Key('audit-save')));
+      await tester.pumpAndSettle();
+
+      expect(_posted(adapter)['fix'], onto ? 'open' : null);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('does not take a check with a question left out, and leads back to it', (tester) async {
+    final (api, _) = await _server();
+    await _pump(tester, api);
+    await _openWalk(tester);
+    await _next(tester);
+    await tester.tap(find.byKey(const Key('answer-q2-yes')));
+    await _next(tester);
+    await _next(tester);
+
+    expect(find.byKey(const Key('audit-score')), findsNothing);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('audit-save'))).onPressed, isNull);
+    await tester.tap(find.text('1 still to answer. Go to it'));
+    await tester.pumpAndSettle();
+    expect(find.text('Question 1 of 3'), findsOneWidget);
+  });
+
+  testWidgets('goes on where it was left when the check is opened again the same day', (tester) async {
+    final (api, _) = await _server();
+    await _pump(tester, api);
+    await _openWalk(tester);
+    await tester.tap(find.byKey(const Key('answer-q1-4')));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('zone-walk')));
+    await tester.pumpAndSettle();
+    expect(find.text('Question 2 of 3'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('question-previous')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('answer-q1-4'))).selected, isTrue);
   });
 
   testWidgets('files a supervisor’s walk as the supervisor’s check',
       (tester) async {
     final (api, adapter) = await _server();
     await _pump(tester, api, role: 'manager');
-
-    await tester.tap(find.text('A2 - Stores'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('zone-walk')));
-    await tester.pumpAndSettle();
+    await _openWalk(tester, 'A2 - Stores');
 
     expect(find.text('Supervisor'), findsOneWidget);
     expect(find.text('Standard posted and current'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('answer-s1-no')));
     await tester.tap(find.byKey(const Key('answer-s1-no')));
+    await _next(tester);
     await tester.tap(find.byKey(const Key('audit-save')));
     await tester.pumpAndSettle();
 
@@ -271,18 +369,17 @@ void main() {
   testWidgets('keeps the answers on screen when the save fails', (tester) async {
     final (api, _) = await _server(saveStatus: 500);
     await _pump(tester, api);
-
-    await tester.tap(find.text('A1 - Tool wall'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('zone-walk')));
-    await tester.pumpAndSettle();
+    await _openWalk(tester);
     await tester.tap(find.byKey(const Key('answer-q1-4')));
-    await tester.ensureVisible(find.byKey(const Key('audit-save')));
+    await _next(tester);
+    await tester.tap(find.byKey(const Key('answer-q2-no')));
+    await _next(tester);
+    await _next(tester);
     await tester.tap(find.byKey(const Key('audit-save')));
     await tester.pumpAndSettle();
 
     expect(find.text('Something went wrong on the server. Try again.'), findsOneWidget);
-    expect(find.text('Score: 80%'), findsOneWidget);
+    expect(find.text('80%'), findsOneWidget);
     expect(find.byKey(const Key('audit-save')), findsOneWidget);
   });
 
@@ -295,8 +392,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('zone-walk')));
     await tester.pumpAndSettle();
+    expect(find.text('Асуулт 1 / 3'), findsOneWidget);
+    expect(find.text('Хамаарахгүй'), findsOneWidget);
+    await _next(tester);
     expect(find.text('Тийм'), findsOneWidget);
-    expect(find.text('Шалгалтыг бүртгэх'), findsOneWidget);
   });
 
   group('an area, from where it is', () {
@@ -439,25 +538,24 @@ void main() {
     await tester.tap(find.byKey(const Key('zone-walk')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('answer-q1-2')));
-    await tester.tap(find.byKey(const Key('answer-q2-yes')));
-    await tester.ensureVisible(find.byKey(const Key('audit-save')));
-    await tester.tap(find.byKey(const Key('audit-save')));
+    await tester.tap(find.byKey(const Key('photo-q1')));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key('shortfall-photo-q1')));
+    expect(find.text('Photograph it (1)'), findsOneWidget);
+    await _next(tester);
+    await tester.tap(find.byKey(const Key('answer-q2-yes')));
+    await _next(tester);
+    await _next(tester);
+    await tester.tap(find.byKey(const Key('audit-save')));
     await tester.pumpAndSettle();
 
     final upload = adapter.requests
         .lastWhere((r) => r.path == '/attachments' && r.method == 'POST');
     expect(Map.fromEntries((upload.data as FormData).fields), {
       'ownerType': 'audit_run',
-      'ownerId': 'run-1',
+      'ownerId': _posted(adapter)['id'],
       'kind': 'evidence',
       'part': 'q1',
     });
-    // The count on that question's camera; the snackbar is still queued
-    // behind the one that said the check was recorded.
-    expect(fiveS.shortfallPhotoCounts['q1'], 1);
   });
 
   testWidgets('shows how the area should look at the top of its checklist', (tester) async {

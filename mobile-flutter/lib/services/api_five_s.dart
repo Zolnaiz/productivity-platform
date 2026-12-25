@@ -112,6 +112,14 @@ extension ApiFiveS on ApiService {
     return (response.data as Map).cast<String, dynamic>();
   }
 
+  /// Whether an area is already being put right: `open`, and then by whom
+  /// (`assignee`) and by when (`dueDate`).
+  Future<Map<String, dynamic>> getOpenFix(String zoneId) async {
+    final response =
+        await _dio.get('/five-s-areas/${Uri.encodeComponent(zoneId)}/open-fix');
+    return (response.data as Map).cast<String, dynamic>();
+  }
+
   /// Records a walked checklist. The server moves the area's score and raises
   /// the follow-up work a failing walk calls for.
   Future<Map<String, dynamic>> createAuditRun(Map<String, dynamic> run,

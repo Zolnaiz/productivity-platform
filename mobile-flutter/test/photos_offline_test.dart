@@ -47,24 +47,29 @@ void main() {
     expect(outbox.pending, isEmpty);
   });
 
-  test('a shortfall photo keeps which question it explains; online, a photo is sent and not kept', () async {
-    var online = false;
-    final (api, _, _) = await makeApi((request) {
-      if (!online) throw DioException.connectionError(requestOptions: request, reason: 'offline');
-      return jsonReply(envelope({'id': 'a1'}), status: 201);
-    });
+  test('a walk without signal keeps its photos behind it, under the id the phone gave it', () async {
+    final (api, adapter, _) = await makeApi(
+        (request) => throw DioException.connectionError(requestOptions: request, reason: 'offline'));
     final outbox = Outbox(api);
     final fiveS = FiveSProvider(api, outbox: outbox);
-    const question = AuditQuestion(id: 'q3', text: 'Aisles clear', type: 'yes_no');
+    const template = AuditTemplate(
+        id: 't1', title: 'Daily', questions: [AuditQuestion(id: 'q3', text: 'Aisles clear', type: 'yes_no')]);
 
-    expect(await fiveS.addShortfallPhoto('run-1', question, bytes: photo, fileName: 'q3.jpg'), isTrue);
-    expect(outbox.pending.single.data!['part'], 'q3');
-    expect(outbox.pending.single.data!['ownerType'], 'audit_run');
+    final recorded = await fiveS.submit(
+        zone: const FiveSZone(id: 'z1', code: 'A1', name: 'Stores'),
+        template: template,
+        answers: {'q3': 'no'},
+        photos: {
+          'q3': [for (var i = 0; i <= maxKeptPhotos; i++) (bytes: photo, name: 'q3-$i.jpg')]
+        });
 
-    online = true;
-    expect(await fiveS.addShortfallPhoto('run-1', question, bytes: photo, fileName: 'q3b.jpg'), isTrue);
-    expect(fiveS.photoKept, isFalse);
-    expect(outbox.pending, hasLength(1));
+    expect(outbox.pending.map((item) => item.path), ['/audit-runs', for (var i = 0; i < maxKeptPhotos; i++) '/attachments']);
+    expect(outbox.pending[1].data!['ownerId'], outbox.pending.first.data!['id']);
+    expect(outbox.pending[1].data!['part'], 'q3');
+    // One more than the phone keeps: counted, so the person is told.
+    expect(recorded?.photosLost, 1);
+    // A photograph is not tried before the walk it belongs to.
+    expect(adapter.requests.where((request) => request.path == '/attachments'), isEmpty);
   });
 
   test('past the limit a photo is not kept: the person is told it was not saved', () async {

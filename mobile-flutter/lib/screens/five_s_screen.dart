@@ -211,7 +211,7 @@ class _ScoreBadge extends StatelessWidget {
     return CircleAvatar(
       backgroundColor: score == null
           ? colors.surfaceContainerHighest
-          : score! >= 80
+          : score! >= passingScore
               ? colors.primaryContainer
               : colors.errorContainer,
       child: Text(score == null ? '–' : '${score!.round()}',

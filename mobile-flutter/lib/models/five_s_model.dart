@@ -227,9 +227,26 @@ class FiveSPlan {
 
 const _defaultMaxScore = 5;
 
+/// The mark an area has to reach, as the server holds it (audit-records.ts
+/// PASSING_SCORE): below it a check raises a fix.
+const passingScore = 85;
+
 /// The answers so far, by question id: a score as its number, yes/no as
-/// `yes` or `no`, text as written.
+/// `yes` or `no`, text as written, or [notApplicable].
 typedef AuditAnswers = Map<String, String>;
+
+/// The question does not apply to this area: neither scored nor a finding.
+const notApplicable = 'n/a';
+
+/// The questions still to be answered. One left out is not a nought: the
+/// check is not finished until each is marked or said not to apply. Words are
+/// evidence and may be left empty.
+List<AuditQuestion> unansweredOf(AuditTemplate template, AuditAnswers answers) =>
+    [
+      for (final question in template.questions)
+        if (question.type != 'text' && (answers[question.id] ?? '').isEmpty)
+          question
+    ];
 
 /// The run's score as a rounded percentage. Text questions are not scored,
 /// and a question not yet answered counts as nought.
@@ -238,6 +255,7 @@ int scoreAnswers(AuditTemplate? template, AuditAnswers answers) {
   var earned = 0.0;
   var possible = 0;
   for (final question in template.questions) {
+    if (answers[question.id] == notApplicable) continue;
     if (question.type == 'score') {
       possible += question.outOf;
       earned += double.tryParse(answers[question.id] ?? '') ?? 0;
@@ -256,7 +274,8 @@ List<AuditQuestion> shortfallsOf(
         AuditTemplate template, AuditAnswers answers) =>
     [
       for (final question in template.questions)
-        if (question.type == 'score'
+        if (answers[question.id] != notApplicable)
+          if (question.type == 'score'
             ? (num.tryParse(answers[question.id] ?? '') ?? 0) < question.outOf
             : question.type == 'yes_no' && answers[question.id] != 'yes')
           question
@@ -264,12 +283,17 @@ List<AuditQuestion> shortfallsOf(
 
 /// The answers as the server stores them: a number, a boolean or a string.
 List<Map<String, dynamic>> answersForRun(
-        AuditTemplate? template, AuditAnswers answers) =>
+        AuditTemplate? template, AuditAnswers answers,
+        [Map<String, String> notes = const {}]) =>
     [
       for (final question in template?.questions ?? const <AuditQuestion>[])
         {
           'questionId': question.id,
+          if ((notes[question.id] ?? '').trim().isNotEmpty)
+            'note': notes[question.id]!.trim(),
+          if (answers[question.id] == notApplicable) 'notApplicable': true,
           'value': switch (question.type) {
+            _ when answers[question.id] == notApplicable => '',
             'score' => num.tryParse(answers[question.id] ?? '') ?? 0,
             'yes_no' => answers[question.id] == 'yes',
             _ => answers[question.id] ?? '',
