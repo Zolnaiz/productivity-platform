@@ -27,7 +27,7 @@ const PayPage = lazy(() => import("./pages/PayPage"));
 const HrAnalyticsPage = lazy(() => import("./pages/HrAnalyticsPage"));
 const TasksPage = lazy(() => import("./pages/TasksPage"));
 const WorkLogsPage = lazy(() => import("./pages/WorkLogsPage"));
-const FiveSSetupPage = lazy(() => import("./pages/FiveSSetupPage"));
+const FiveSPage = lazy(() => import("./pages/FiveSPage"));
 const IdeasPage = lazy(() => import("./pages/IdeasPage"));
 const HuddlePage = lazy(() => import("./pages/HuddlePage"));
 const AuditInsightsPage = lazy(() => import("./pages/AuditInsightsPage"));
@@ -110,7 +110,7 @@ function App() {
                 <Route path="calendar" element={<CalendarPage />} />
                 <Route path="work-logs" element={<WorkLogsPage />} />
                 <Route path="time" element={<WorkLogsPage />} />
-                <Route path="fives" element={<FiveSSetupPage />} />
+                <Route path="fives" element={<FiveSPage />} />
                 {/*
                   What a zone's label on the wall opens. Inside the protected
                   layout: an area's standard, its owner and what is still

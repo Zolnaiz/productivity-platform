@@ -1,9 +1,10 @@
 /**
- * Signed-in page frame: Sidebar, Header, section tabs, the routed page and Footer.
+ * Signed-in page frame: Sidebar, the demo's own notice, Header, section tabs, the routed page and Footer.
  */
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import DemoStrip from './DemoStrip';
 import Header from './Header';
 import Sidebar from './Sidebar';
 import Footer from './Footer';
@@ -96,6 +97,7 @@ const Layout: React.FC = () => {
 
       {/* Main content */}
       <div className="lg:pl-64 print:pl-0">
+        <DemoStrip />
         <Header onMenuClick={() => setSidebarOpen(true)} />
         <main className="py-6 px-4 sm:px-6 lg:px-8">
           <SectionTabs />

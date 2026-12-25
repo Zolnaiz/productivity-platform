@@ -2,9 +2,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { actionService } from './action.service';
 
-const sources = vi.hoisted(() => ({ tasks: vi.fn() }));
+const sources = vi.hoisted(() => ({ tasks: vi.fn(), runs: vi.fn() }));
 vi.mock('./operations.service', () => ({
-  operationsService: { getProjects: vi.fn().mockResolvedValue([]), getTasks: sources.tasks, getAuditRuns: vi.fn().mockResolvedValue([]) },
+  operationsService: { getProjects: vi.fn().mockResolvedValue([]), getTasks: sources.tasks, getAuditRuns: sources.runs },
 }));
 vi.mock('./requests.service', () => ({ requestsService: { list: vi.fn().mockResolvedValue({ mine: [], toMe: [], waitingForMe: 0 }) } }));
 vi.mock('./assessment.service', () => ({ assessmentService: { getResponses: vi.fn().mockResolvedValue([]) } }));
@@ -15,8 +15,28 @@ const task = (over: Record<string, unknown>) => ({
   id: 't', title: 'Wiring diagram', status: 'in_progress', priority: 'medium', assigneeId: 'ana', ...over,
 });
 
+describe('actionService checks', () => {
+  it('asks for action on the last check of an area only: a later one that passed has settled the earlier', async () => {
+    sources.tasks.mockResolvedValue([]);
+    sources.runs.mockResolvedValue([
+      { id: 'a-old', zoneId: 'a', score: 60, createdAt: daysAgo(14) },
+      { id: 'a-new', zoneId: 'a', score: 90, createdAt: daysAgo(7) },
+      { id: 'b-old', zoneId: 'b', score: 80, createdAt: daysAgo(14) },
+      { id: 'b-new', zoneId: 'b', score: 65, createdAt: daysAgo(7) },
+      { id: 'no-area', score: 70, createdAt: daysAgo(30) },
+    ]);
+
+    const checks = (await actionService.getActionItems()).filter((item) => item.type === 'audit');
+    expect(checks.map(({ id, path }) => [id, path]).sort()).toEqual([
+      ['audit-b-new', '/fives?show=below'],
+      ['audit-no-area', '/fives'],
+    ]);
+  });
+});
+
 describe('actionService review items', () => {
   beforeEach(() => {
+    sources.runs.mockResolvedValue([]);
     sources.tasks.mockResolvedValue([
       task({ id: 'fresh', reviewStatus: 'submitted', submittedAt: daysAgo(0) }),
       task({ id: 'stale', reviewStatus: 'submitted', submittedAt: daysAgo(3) }),

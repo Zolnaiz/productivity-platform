@@ -21,7 +21,8 @@ import TaskDeliverables from '../deliverables/TaskDeliverables';
 import { zonePath } from '../fives/zoneLink';
 import TaskReceipts from '../notifications/TaskReceipts';
 import TaskChecklist from '../projects/TaskChecklist';
-import { areasOf, checkedArea } from '../widgets/myDay';
+import { areasOf } from '../fives/areas';
+import { checkedArea } from '../widgets/myDay';
 import { dueDay, dueWords, isLate, isNewLine, originOf, photoRecordOf, TASK_COLUMNS } from './board';
 import TaskComments from './TaskComments';
 

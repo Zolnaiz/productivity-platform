@@ -89,9 +89,9 @@ const plan = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const renderZone = (planId = 'l1', zoneId = 'z1') =>
+const renderZone = (planId = 'l1', zoneId = 'z1', search = '') =>
   render(
-    <MemoryRouter initialEntries={[`/zone/${planId}/${zoneId}`]}>
+    <MemoryRouter initialEntries={[`/zone/${planId}/${zoneId}${search}`]}>
       <Routes>
         <Route path="/zone/:planId/:zoneId" element={<ZonePage />} />
       </Routes>
@@ -266,6 +266,20 @@ describe('the page a zone label opens', () => {
     // The page then reads back what was stored, so it agrees with the floor
     // plan the server has just repainted.
     expect(await screen.findByText(/2026-09-22 · 100%/)).toBeTruthy();
+  });
+
+  it('opens at the questions when the address asks for the check, for somebody who may record one', async () => {
+    serviceMocks.getPlan.mockResolvedValue(plan());
+    const { unmount } = renderZone('l1', 'z1', '?check=1');
+    expect(await screen.findByText(/Is the aisle clear/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByTestId('zone-audit')).toBeTruthy();
+    unmount();
+
+    signedIn.permissions = [];
+    renderZone('l1', 'z1', '?check=1');
+    expect(await screen.findByText('Every shelf position labelled, min/max stock marked.')).toBeTruthy();
+    expect(screen.queryByText(/Is the aisle clear/)).toBeNull();
   });
 
   it('asks for a photograph once there is a check to hang it on', async () => {

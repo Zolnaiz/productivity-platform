@@ -387,3 +387,35 @@ test('a task has an address of its own, and what is done there is kept', async (
   await expect(panel).toBeHidden();
   await expect(page).toHaveURL(/\/tasks$/);
 });
+
+test('the worst area stands first, is checked from its card, and leads to the fix the check raised', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/fives');
+  const worst = page.getByTestId('area-card').first();
+  await expect(worst).toContainText('A03 · Storage');
+
+  // The button opens the questions themselves, not a page with one more button.
+  await worst.getByTestId('area-check').click();
+  const questions = page.locator('form ol li');
+  await expect(questions.first()).toBeVisible();
+  for (let index = 0; index < (await questions.count()); index += 1) {
+    await questions.nth(index).getByRole('button', { name: '0', exact: true }).click();
+  }
+  await page.getByTestId('zone-audit-submit').click();
+  await expect(page.getByTestId('zone-audit')).toBeVisible();
+
+  await page.goto('/fives?show=below');
+  await expect(worst).toContainText('0%');
+  await worst.getByTestId('area-fix').click();
+  await expect(page).toHaveURL(/\/tasks\/[\w-]+$/);
+  await expect(page.getByTestId('task-panel')).toContainText('Storage');
+});
+
+test('an area is found by the code on its label where the browser cannot read the QR', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/fives');
+  await page.getByTestId('scan-area').click();
+  await page.getByRole('dialog').getByRole('textbox').fill('b02');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/zone\/default-5s-warehouse-plan\/zone-w2$/);
+});

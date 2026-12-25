@@ -17,8 +17,9 @@ import { localDay } from '../../utils/localDay';
 import { buttonClass } from '../common/buttonStyles';
 import Panel from '../common/Panel';
 import { raisedTitle } from '../common/raisedText';
+import { areaName } from '../fives/areas';
 import { zonePath } from '../fives/zoneLink';
-import { areaName, DayGroupKey, DayLine, dueInWords, groupMyDay } from './myDay';
+import { DayGroupKey, DayLine, dueInWords, groupMyDay } from './myDay';
 import type { ChangeHome, HomeDay } from './useHomeDay';
 
 /** Lines shown under a heading before "show the rest". */

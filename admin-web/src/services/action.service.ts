@@ -5,6 +5,7 @@ import { assessmentService } from './assessment.service';
 import { financeService } from './finance.service';
 import { operationsService } from './operations.service';
 import { ActionItem } from '../types/action.types';
+import { AuditRun } from '../types/operations.types';
 import { localDay } from '../components/progress/progressBoard';
 
 /** Who is looking: their own returned documents, and (for a reviewer) other people's waiting for review. */
@@ -18,6 +19,22 @@ const REVIEW_URGENT_DAYS = 2;
 
 import { requestsService } from './requests.service';
 import { dayOfStamp } from '../utils/localDay';
+
+/**
+ * The last check of each area: one that a later check of the same area has replaced asks for nothing any more. A
+ * check that names no area stands for itself.
+ */
+const latestChecks = (runs: AuditRun[]) => {
+  const seen = new Set<string>();
+  return [...runs]
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+    .filter(({ zoneId }) => {
+      if (!zoneId) return true;
+      const first = !seen.has(zoneId);
+      seen.add(zoneId);
+      return first;
+    });
+};
 
 export const actionService = {
   getActionItems: async (viewer: ActionViewer = {}): Promise<ActionItem[]> => {
@@ -118,7 +135,7 @@ export const actionService = {
           path: '/projects',
           priority: project.progress < 40 ? 'high' : 'medium',
         })),
-      ...auditRuns
+      ...latestChecks(auditRuns)
         .filter((run) => run.score < 85)
         .map<ActionItem>((run) => ({
           id: `audit-${run.id}`,
@@ -130,7 +147,7 @@ export const actionService = {
           meta: `${run.score}% score`,
           metaKey: 'actions.percentScore',
           metaParams: { score: run.score },
-          path: '/fives',
+          path: run.zoneId ? '/fives?show=below' : '/fives',
           priority: run.score < 70 ? 'high' : 'medium',
         })),
       ...responses

@@ -15,6 +15,10 @@ import { fiveSLayoutService } from '../../services/fiveSLayout.service';
 import { peopleService } from '../../services/people.service';
 import type { FiveSLayoutPlan, FiveSZone } from '../../types/fiveS.types';
 import type { TeamUser } from '../../types/people.types';
+import { localDay } from '../../utils/localDay';
+import { dueInWords } from '../widgets/myDay';
+import { isBelowStandard } from './areas';
+import { getAuditDueDate, isAuditDue } from './auditSchedule';
 import { newZone, zoneProblems } from './zoneTable';
 import { saveFile } from './floorPlanExport';
 import { qrPath, qrPng, qrPngFileName, zonePath, zoneUrl } from './zoneLink';
@@ -95,6 +99,7 @@ const FiveSZoneTable: React.FC = () => {
   const savedIds = new Set(plan?.zones.map((zone) => zone.id));
   const problems = zoneProblems(zones);
   const hasProblems = Object.keys(problems).length > 0;
+  const today = localDay();
 
   const choosePlan = (id: string) => {
     const next = plans.find((candidate) => candidate.id === id);
@@ -226,6 +231,7 @@ const FiveSZoneTable: React.FC = () => {
               <tr>
                 <th className="px-2 py-2">{t('fiveSTable.code')}</th>
                 <th className="px-2 py-2">{t('fiveSTable.name')}</th>
+                <th className="px-2 py-2">{t('fiveSTable.score')}</th>
                 <th className="px-2 py-2">{t('fiveSTable.area')}</th>
                 <th className="px-2 py-2">{t('fiveSTable.owner')}</th>
                 <th className="px-2 py-2">{t('fiveSTable.standard')}</th>
@@ -277,6 +283,15 @@ const FiveSZoneTable: React.FC = () => {
                           {t(`fiveSTable.problem.${problem}`)}
                         </p>
                       ))}
+                    </td>
+                    {/* How it stands, for comparing areas down one column; the checks behind it are on its card. */}
+                    <td className="whitespace-nowrap px-2 py-3" data-testid={`score-${zone.code}`}>
+                      <span className={`font-semibold tabular-nums ${isBelowStandard(zone.lastAuditScore) ? 'text-red-700 dark:text-red-300' : 'text-gray-900 dark:text-white'}`}>
+                        {zone.lastAuditScore === undefined || zone.lastAuditScore === null ? '–' : `${Math.round(zone.lastAuditScore)}%`}
+                      </span>
+                      <span className={`block text-xs ${isAuditDue(zone, today) ? 'text-amber-800 dark:text-amber-300' : 'text-gray-600 dark:text-gray-400'}`}>
+                        {dueInWords(getAuditDueDate(zone), today, t) || t('areas.today')}
+                      </span>
                     </td>
                     <td className="w-24 min-w-[5.5rem] px-2 py-2">
                       <input

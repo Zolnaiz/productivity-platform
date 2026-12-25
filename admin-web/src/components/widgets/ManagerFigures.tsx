@@ -30,7 +30,7 @@ const ManagerFigures: React.FC<{ day: HomeDay }> = ({ day }) => {
     },
     {
       key: 'below',
-      to: '/fives',
+      to: '/fives?show=below',
       count: below?.count,
       tone: bad,
       note: below && (below.count ? below.codes.join(', ') : t('figures.noneBelow')),

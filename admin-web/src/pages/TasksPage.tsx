@@ -13,6 +13,7 @@ import Button from '../components/common/Button';
 import Card from '../components/common/Card';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import Modal from '../components/common/Modal';
+import ViewSwitch from '../components/common/ViewSwitch';
 import { raisedTitle } from '../components/common/raisedText';
 import {
   BoardFilter, byFinished, bySoonest, finishedThisWeek, inScope, isLate, isOpen, shownBy, TASK_COLUMNS,
@@ -206,23 +207,12 @@ const TasksPage: React.FC = () => {
           )}
         </div>
         <div className="flex flex-wrap gap-2.5">
-          <div role="group" aria-label={t('tasks.view.label')} className="inline-flex overflow-hidden rounded-lg border border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800">
-            {VIEWS.map((key) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={view === key}
-                onClick={() => chooseView(key)}
-                className={`min-h-[44px] px-4 text-[15px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 ${
-                  view === key
-                    ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900'
-                    : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700'
-                }`}
-              >
-                {t(`tasks.view.${key}`)}
-              </button>
-            ))}
-          </div>
+          <ViewSwitch
+            label={t('tasks.view.label')}
+            views={VIEWS.map((key) => ({ key, label: t(`tasks.view.${key}`) }))}
+            value={view}
+            onChange={chooseView}
+          />
           {canAssign && (
             <Button icon={Plus} type="button" size="touch" onClick={() => startNew()}>
               {t('tasks.addTask')}

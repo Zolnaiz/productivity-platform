@@ -3,14 +3,13 @@
  * that says where to look, and the decisions that wait for this person. Pure functions over useHomeDay's records;
  * managerDay.test.ts states the rules.
  */
-import { AUDIT_PASSING_SCORE } from '../charts/palette';
 import { WorkTask } from '../../types/operations.types';
 import { ApprovalRequest } from '../../services/requests.service';
 import { ExpenseItem } from '../../types/finance.types';
 import { Idea } from '../../types/idea.types';
 import { dayOfStamp } from '../../utils/localDay';
+import { areasBelow, areasOf } from '../fives/areas';
 import { getDaysUntilDate } from '../fives/auditSchedule';
-import { Area, areasOf } from './myDay';
 import type { HomeDay } from './useHomeDay';
 
 /** A fix nobody has touched for this many days is stalled. */
@@ -32,12 +31,6 @@ export const lateTasks = (tasks: WorkTask[], today: string) =>
   tasks.filter((task) => isCommitted(task) && dueOf(task) && dueOf(task) < today);
 
 export const unassignedTasks = (tasks: WorkTask[]) => tasks.filter((task) => isCommitted(task) && !task.assigneeId).sort(byDue);
-
-/** Areas whose last audit fell short, worst first. An area never audited has no score to fall short with. */
-export const areasBelow = (areas: Area[]) =>
-  areas
-    .filter(({ zone }) => typeof zone.lastAuditScore === 'number' && zone.lastAuditScore < AUDIT_PASSING_SCORE)
-    .sort((a, b) => (a.zone.lastAuditScore ?? 0) - (b.zone.lastAuditScore ?? 0));
 
 export interface ManagerFigures {
   /** `few`: how many of the late tasks the (at most three) people with most of them hold. */

@@ -8,7 +8,8 @@ import { FiveSLayoutPlan } from '../../types/fiveS.types';
 import { TaskSource, WorkTask } from '../../types/operations.types';
 import { dayOfStamp, daysFromToday } from '../../utils/localDay';
 import { zonePath } from '../fives/zoneLink';
-import { areaName, areasOf, checkedArea, dueInWords } from '../widgets/myDay';
+import { areaName, areasOf } from '../fives/areas';
+import { checkedArea, dueInWords } from '../widgets/myDay';
 
 /** The board's stages, in order: also the statuses a task can be moved to. */
 export const TASK_COLUMNS: Array<{ key: WorkTask['status']; labelKey: string }> = [

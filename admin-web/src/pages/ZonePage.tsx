@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -68,8 +68,14 @@ const ZonePage: React.FC = () => {
   */
   const [tagFailed, setTagFailed] = useState(false);
   const [cleanFailed, setCleanFailed] = useState(false);
-  /** Walking the checklist here, rather than writing it up at a desk after. */
-  const [auditing, setAuditing] = useState(false);
+  /**
+   * Walking the checklist here, rather than writing it up at a desk after. In the address, so a button elsewhere that
+   * says "Check" (zoneLink.ts checkPath) opens the questions and not one more button.
+   */
+  const [searchParams, setSearchParams] = useSearchParams();
+  const auditing = searchParams.has('check') && hasPermission('audits:create');
+  const setAuditing = (open: boolean) => setSearchParams(open ? { check: '1' } : {}, { replace: true });
+  const checkSection = useRef<HTMLElement>(null);
   const [auditMessage, setAuditMessage] = useState('');
   /**
    * The walk just recorded, so a photograph can be hung on it.
@@ -123,6 +129,13 @@ const ZonePage: React.FC = () => {
   }, []);
 
   const zone: FiveSZone | undefined = plan?.zones.find((item) => item.id === zoneId);
+
+  // Opened to be checked: the questions stand below what the area should look like, so the page is taken to them.
+  const opened = Boolean(zone);
+  const askedToCheck = useRef(auditing);
+  useEffect(() => {
+    if (opened && askedToCheck.current) checkSection.current?.scrollIntoView?.({ block: 'start' });
+  }, [opened]);
 
   /**
    * Adds the tag, and shows it immediately.
@@ -386,7 +399,7 @@ const ZonePage: React.FC = () => {
         </ul>
       </section>
 
-      <section className="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+      <section ref={checkSection} className="scroll-mt-20 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
         <h2 className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
           <CalendarCheck className="h-4 w-4" aria-hidden="true" />
           {t('zone.audit')}

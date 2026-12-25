@@ -23,6 +23,9 @@ import qrcode from 'qrcode-generator';
 export const zonePath = (planId: string, zoneId: string) =>
   `/zone/${encodeURIComponent(planId)}/${encodeURIComponent(zoneId)}`;
 
+/** The same page with its checklist already open (ZonePage), for a button that says "Check". */
+export const checkPath = (planId: string, zoneId: string) => `${zonePath(planId, zoneId)}?check=1`;
+
 export const zoneUrl = (origin: string, planId: string, zoneId: string) =>
   `${origin.replace(/\/+$/, '')}${zonePath(planId, zoneId)}`;
 

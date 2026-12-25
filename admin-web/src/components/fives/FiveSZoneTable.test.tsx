@@ -57,6 +57,15 @@ describe('5S area table', () => {
     download.qrPng.mockReset();
   });
 
+  it('says how each area stands and when it is checked next', async () => {
+    const zone = { ...newZone([], 'Assembly', 'z1'), lastAuditScore: 66, lastAuditAt: '2020-01-01' };
+    mocks.getPlans.mockResolvedValue([{ ...plan(), zones: [zone, { ...zone, id: 'z2', code: 'A02', lastAuditScore: undefined, lastAuditAt: undefined }] }]);
+    renderTable();
+
+    expect((await screen.findByTestId(`score-${zone.code}`)).textContent).toMatch(/^66%\d+ days late$/);
+    expect(screen.getByTestId('score-A02').textContent).toBe('–today');
+  });
+
   it('lists the areas with a QR code each', async () => {
     renderTable();
 

@@ -183,9 +183,11 @@ const PhotoEvidence: React.FC<PhotoEvidenceProps> = ({
           const inputId = `photo-${ownerId}-${kind}`;
 
           return (
+            // `relative` keeps the visually hidden input below inside this box: placed against the page instead, it
+            // stretched the floor plan by the height of everything its side panel scrolls.
             <div
               key={kind}
-              className="rounded-lg border border-dashed border-gray-300 p-3 dark:border-gray-600"
+              className="relative rounded-lg border border-dashed border-gray-300 p-3 dark:border-gray-600"
             >
               <div className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 {t(`photos.${kind}`)}

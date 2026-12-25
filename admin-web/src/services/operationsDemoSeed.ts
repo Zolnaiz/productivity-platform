@@ -6,6 +6,7 @@
  */
 import { AuditRun, AuditTemplate, Project, TimeEntry, WorkLog, WorkTask } from '../types/operations.types';
 import { DailyGoal } from '../types/productivity.types';
+import { demoAuditHistory } from './demoAuditHistory';
 
 /** The collections the demo store keeps, one localStorage entry each. */
 export type DemoKey = 'projects' | 'tasks' | 'workLogs' | 'timeEntries' | 'auditTemplates' | 'auditRuns' | 'goals';
@@ -296,6 +297,7 @@ export const demoAuditRuns: AuditRun[] = [
       { questionId: 'q3', value: 4 },
     ],
   },
+  ...demoAuditHistory,
 ];
 
 export const demoSeed: Record<DemoKey, unknown[]> = {

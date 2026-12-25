@@ -4,19 +4,14 @@
  * Pure functions over the records the page already has (useHomeDay); myDay.test.ts states the rules.
  */
 import type { TFunction } from 'i18next';
-import { FiveSLayoutPlan, FiveSZone } from '../../types/fiveS.types';
+import { FiveSLayoutPlan } from '../../types/fiveS.types';
 import { TimeEntry, WorkLog, WorkTask } from '../../types/operations.types';
 import { dayOfStamp } from '../../utils/localDay';
+import { Area, areasOf } from '../fives/areas';
 import { getAuditDueDate, getDaysUntilDate, isAuditDue } from '../fives/auditSchedule';
 
 /** How far ahead "the next 7 days" looks. */
 export const UPCOMING_DAYS = 7;
-
-/** An area and the plan it is drawn on: what a link to its page is made of. */
-export interface Area {
-  planId: string;
-  zone: FiveSZone;
-}
 
 /** One line of the list: a task of mine, or an area of mine whose check is due (with the task raised for it, if any). */
 export type DayLine =
@@ -31,12 +26,6 @@ export interface DayGroup {
 }
 
 const ORDER: DayGroupKey[] = ['late', 'today', 'upcoming', 'underWay', 'noDate'];
-
-export const areasOf = (plans: FiveSLayoutPlan[]): Area[] =>
-  plans.flatMap((plan) => plan.zones.map((zone) => ({ planId: plan.id, zone })));
-
-/** «A05 · Багажны өрөө». */
-export const areaName = ({ zone }: Area) => [zone.code, zone.name].filter(Boolean).join(' · ');
 
 /**
  * The area a task asks to have checked, or undefined when it is ordinary work. The server raises such a task when a

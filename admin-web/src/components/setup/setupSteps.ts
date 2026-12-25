@@ -30,7 +30,7 @@ export const setupSteps = (facts: SetupFacts): SetupStep[] => [
   { key: 'departments', done: facts.departments > 0, path: '/departments' },
   // Somebody besides the person setting up, or somebody on the way.
   { key: 'people', done: facts.people > 1 || facts.invitations > 0, path: '/users' },
-  { key: 'plan', done: facts.zones > 0, path: '/fives' },
+  { key: 'plan', done: facts.zones > 0, path: '/fives?view=table' },
   { key: 'owners', done: facts.zones > 0 && facts.zonesWithOwner === facts.zones, path: '/fives?view=areas' },
   { key: 'checklist', done: facts.checklists > 0, path: '/audit-templates' },
   { key: 'audit', done: facts.audits > 0, path: '/fives' },
