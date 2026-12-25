@@ -1545,7 +1545,9 @@ describe('M11 Төрлөөр бэлдэх (set-up by organisation type)', () => 
 describe('M10 Хувийн самбар (arrange my own home page)', () => {
   it('main: my order and hidden widgets are kept on the server; unknown ones are dropped', async () => {
     const before = data<any[]>(await team.employee.get('/dashboard/layout'));
-    expect(before[0]).toEqual({ id: 'quickActions', hidden: false, size: 3 });
+    expect(before[0]).toEqual({ id: 'weekReminder', hidden: false, size: 3 });
+    // What the day's lists replaced waits hidden until somebody misses it.
+    expect(before.find((w) => w.id === 'quickActions')).toMatchObject({ hidden: true });
 
     const widgets = [{ id: 'actionCenter', size: 2 }, { id: 'quickActions', hidden: true }, { id: 'salary' }];
     const saved = data<any[]>(await team.employee.put('/dashboard/layout', { widgets }));
