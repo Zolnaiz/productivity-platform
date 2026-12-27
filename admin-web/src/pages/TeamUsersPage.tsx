@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Copy, FileUp, Mail, UserPlus, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../contexts/AuthContext';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
 import EmptyState from '../components/common/EmptyState';
@@ -42,6 +43,7 @@ const assignableBy: Record<string, MemberRole[]> = {
 
 const TeamUsersPage: React.FC = () => {
   const { t } = useTranslation();
+  const { user: me } = useAuth();
   const [members, setMembers] = useState<TeamUser[]>([]);
   const [invitations, setInvitations] = useState<PendingInvitation[]>([]);
   const [permissions, setPermissions] = useState<string[]>([]);
@@ -69,6 +71,16 @@ const TeamUsersPage: React.FC = () => {
   );
 
   const grantable = useMemo(() => assignableBy[ownRole] ?? [], [ownRole]);
+
+  /**
+   * Whom this person may change: somebody whose role they could grant, the rule the server applies to the role, the
+   * department and the account alike (UsersService.assertOutranks). It leaves out whoever is above them, for whom
+   * the page used to offer buttons that came back refused. Of themselves they may set the department only.
+   */
+  const manages = useCallback(
+    (member: TeamUser) => may('users:update') && grantable.includes(member.role),
+    [may, grantable],
+  );
 
   const [importOpen, setImportOpen] = useState(false);
   const load = useCallback(async () => {
@@ -318,7 +330,7 @@ const TeamUsersPage: React.FC = () => {
               key: 'role',
               header: t('users.role'),
               render: (member) =>
-                may('users:update') && grantable.includes(member.role) ? (
+                manages(member) ? (
                   <Select
                     aria-label={t('users.roleFor', { name: memberName(member) })}
                     value={member.role}
@@ -343,7 +355,7 @@ const TeamUsersPage: React.FC = () => {
               key: 'department',
               header: t('users.department'),
               render: (member) =>
-                may('users:update') ? (
+                manages(member) || (may('users:update') && member.id === me?.id) ? (
                   <Select
                     aria-label={t('users.departmentOf', { name: memberName(member) })}
                     value={member.departmentId || ''}
@@ -373,11 +385,10 @@ const TeamUsersPage: React.FC = () => {
               header: '',
               className: 'py-3 text-right',
               render: (member) =>
-                may('users:update') ? (
+                manages(member) ? (
                   <div className="flex flex-wrap justify-end gap-3">
-                    {/* Only for an active member whose role this person could grant:
-                        the rule the server applies (UsersService.issuePasswordResetLink). */}
-                    {member.isActive && grantable.includes(member.role) && (
+                    {/* Not for an inactive account (UsersService.issuePasswordResetLink). */}
+                    {member.isActive && (
                       <button
                         className="text-sm text-blue-600"
                         aria-label={t('users.resetLinkFor', { name: memberName(member) })}

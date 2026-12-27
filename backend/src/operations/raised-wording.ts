@@ -92,9 +92,9 @@ export const RAISED_WORDING: Record<MailLanguage, Record<string, string>> = {
     'raised.tierAuditDueBody.monthly':
       'Түвшин: {{tier}} ({{layer}})\nДавтамж: сар бүр\nЭнэ түвшинд сүүлд шалгасан: {{lastChecked}}\nДуусах: {{due}}',
     'raised.redTagDecisionBody':
-      'Бүс: {{place}}\nШошголсон: {{heldSince}}\nЗүйлийг хаях эсвэл бүсэд нь буцаахыг шийднэ үү.',
+      'Талбай: {{place}}\nШошголсон: {{heldSince}}\nЗүйлийг хаях эсвэл талбайд нь буцаахыг шийднэ үү.',
     'raised.auditFollowUpBody':
-      '{{date}}-ны аудитын оноо {{score}}%.\nЭнэ бүсийн стандарт {{standard}}%.\nБүсийг стандартад нь эргүүлж оруулна уу; дараагийн аудит үүнийг шалгана.',
+      '{{date}}-ны аудитын оноо {{score}}%.\nЭнэ талбайн стандарт {{standard}}%.\nТалбайг стандартад нь эргүүлж оруулна уу; дараагийн аудит үүнийг шалгана.',
   },
 };
 

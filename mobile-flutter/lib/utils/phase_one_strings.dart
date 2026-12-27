@@ -266,9 +266,9 @@ const _raisedMn = {
   'raised.tierAuditDueBody.monthly':
       'Түвшин: {{tier}} ({{layer}})\nДавтамж: сар бүр\nЭнэ түвшинд сүүлд шалгасан: {{lastChecked}}\nДуусах: {{due}}',
   'raised.redTagDecisionBody':
-      'Бүс: {{place}}\nШошголсон: {{heldSince}}\nЗүйлийг хаях эсвэл бүсэд нь буцаахыг шийднэ үү.',
+      'Талбай: {{place}}\nШошголсон: {{heldSince}}\nЗүйлийг хаях эсвэл талбайд нь буцаахыг шийднэ үү.',
   'raised.auditFollowUpBody':
-      '{{date}}-ны аудитын оноо {{score}}%.\nЭнэ бүсийн стандарт {{standard}}%.\nБүсийг стандартад нь эргүүлж оруулна уу; дараагийн аудит үүнийг шалгана.',
+      '{{date}}-ны аудитын оноо {{score}}%.\nЭнэ талбайн стандарт {{standard}}%.\nТалбайг стандартад нь эргүүлж оруулна уу; дараагийн аудит үүнийг шалгана.',
 };
 const _raisedEn = {
   'raised.deletionRequested': 'Account deletion requested: {{name}}',
@@ -800,7 +800,7 @@ const _mn = {
   'inbox': 'Мэдэгдэл',
   'markAllRead': 'Бүгдийг уншсан',
   'fiveS': '5S',
-  'fiveSEmpty': 'Зураг төсөлд бүс алга байна. Бүсийг вэб дээр зурна.',
+  'fiveSEmpty': 'Зураг төсөлд талбай алга байна. Талбайг вэб дээр зурна.',
   'neverChecked': 'Одоогоор шалгаагүй',
   'noChecklist': '5S шалгах хуудас тохируулаагүй байна. Админд хандана уу.',
   'layer': 'Аудитын түвшин',
@@ -955,14 +955,14 @@ const _mn = {
   'me.noOutput': 'Оруулаагүй',
   'me.tapToType': '{month}-ийн утгыг оруулахын тулд дарна уу',
   'me.save': 'Хадгалах',
-  'calendar.title': 'Миний календарь',
+  'calendar.title': 'Миний хуанли',
   'calendar.none': 'Ирэх сард огноотой зүйл алга.',
   'calendar.late': 'Хоцорсон',
   'calendar.done': 'Дууссан',
   'calendar.until': '{day} хүртэл',
   'calendar.kind.task': 'Ажил',
   'calendar.kind.directive': 'Чиглэл',
-  'calendar.kind.goal': 'Хөгжлийн зорилго',
+  'calendar.kind.goal': 'Хөгжлийн зорилт',
   'calendar.kind.pin': 'Пин',
   'calendar.kind.leave': 'Чөлөө',
   'notes.title': 'Миний тэмдэглэл',
@@ -1025,11 +1025,11 @@ const _mn = {
   'shortcuts.title': 'Шууд очих',
   'calendar.add': 'Энэ өдөрт ажил нэмэх',
   'calendar.dayEmpty': 'Энэ өдөр юу ч алга.',
-  'goals.title': 'Өнөөдрийн зорилго',
-  'goals.add': 'Өнөөдрийн зорилго нэмэх',
-  'goals.none': 'Өнөөдөр зорилго алга.',
+  'goals.title': 'Өнөөдрийн зорилт',
+  'goals.add': 'Өнөөдрийн зорилт нэмэх',
+  'goals.none': 'Өнөөдөр зорилт алга.',
   'goals.progress': 'Дууссан: {done}/{all}',
-  'org.title': 'Байгууллага',
+  'org.title': 'Байгууллагын бүтэц',
   'org.search': 'Хүн, албан тушаал, ур чадвараар хайх',
   'org.noneFound': 'Тохирох хүн олдсонгүй.',
   'org.status.calm': 'Тайван',
@@ -1067,9 +1067,9 @@ const _mn = {
   'leave.kind.away': 'Эзгүй',
   'requests.type.credit_spend': 'Оноо зарцуулах',
   'requests.type.org_change': 'Бүтцийн ноорог',
-  'emailChoices.title': 'Имэйл мэдэгдэл',
+  'emailChoices.title': 'И-мэйл мэдэгдэл',
   'emailChoices.hint':
-      'Бүх мэдэгдэл апп доторх хайрцагт заавал ирнэ. Алийг нь имэйлээр ч авахаа сонгоно уу.',
+      'Бүх мэдэгдэл апп доторх хайрцагт заавал ирнэ. Алийг нь и-мэйлээр ч авахаа сонгоно уу.',
   'emailChoices.locked': 'Заавал: танд хүрэх ёстой',
   'emailChoices.tasks': 'Надад өгсөн ажил',
   'emailChoices.reviews': 'Миний баримтын хяналт',
@@ -1097,7 +1097,7 @@ const _mn = {
   'gembaSave': 'Явалтыг бүртгэх',
   'gembaSaved': 'Явалт бүртгэгдлээ. Дараагийн алхмууд ажлын самбарт орлоо.',
   'gembaEmpty': 'Юу харсанаа эсвэл дор хаяж нэг алхам бичнэ үү.',
-  'account': 'Бүртгэл',
+  'account': 'Миний бүртгэл',
   'cancel': 'Болих',
   'deleteAccount': 'Бүртгэл устгах хүсэлт',
   'deleteAccountExplain':
@@ -1257,7 +1257,7 @@ const _mn = {
   'error.offline': 'Сервертэй холбогдож чадсангүй. Сүлжээгээ шалгана уу.',
   'error.unknown': 'Алдаа гарлаа. Дахин оролдоно уу.',
   // UX review (task 7): empty screens that say what belongs on them and how it gets there.
-  'empty.goals': 'Өнөөдөр зорилго алга. Өдрийн 1–3 гол зорилгоо дээр бичээд, биелсэн бүрийг тэмдэглээрэй.',
+  'empty.goals': 'Өнөөдөр зорилт алга. Өдрийн 1–3 гол зорилтоо дээр бичээд, биелсэн бүрийг тэмдэглээрэй.',
   'empty.myRequests': 'Та одоогоор хүсэлт гаргаагүй байна. Шинэ ур чадвараа батлуулах бол «Ур чадвар хүсэх»-ийг '
       'дарна уу; чөлөөг «Миний профайл»-аас хүснэ.',
   'empty.requests': 'Таны шийдвэр хүлээж буй хүсэлт алга. Хэн нэгэн танаас чөлөө, ур чадвар зэргийг '

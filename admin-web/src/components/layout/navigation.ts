@@ -125,13 +125,12 @@ export const sections: NavSection[] = [
     pages: [{ path: '/ideas', labelKey: 'nav.section.ideas' }],
   },
   {
-    // A person's place and growth: the organisation (M4, M13), skills (M4), KPIs and reviews (M6),
+    // A person's growth: skills (M4), KPIs and reviews (M6),
     // the development plan (M8) and pay bands (M9).
     id: 'growth',
     labelKey: 'nav.section.growth',
     icon: GraduationCap,
     pages: [
-      { path: '/organization', labelKey: 'nav.organization' },
       { path: '/skills', labelKey: 'nav.skills' },
       { path: '/performance', labelKey: 'nav.performance' },
       { path: '/development', labelKey: 'nav.development' },
@@ -169,11 +168,12 @@ export const sections: NavSection[] = [
     id: 'people',
     labelKey: 'nav.section.people',
     icon: Users,
-    // A manager invites their own staff (invitations:create); shaping the departments stays an administrator's.
-    roles: managerRoles,
+    // Who works here. Everybody reads the map of the organisation and its cards (M4, M13); a manager also invites
+    // their own staff (invitations:create); shaping the departments stays an administrator's.
     whole: true,
     pages: [
-      { path: '/users', labelKey: 'nav.users', permission: 'users:read' },
+      { path: '/users', labelKey: 'nav.users', roles: managerRoles, permission: 'users:read' },
+      { path: '/organization', labelKey: 'nav.organization' },
       { path: '/departments', labelKey: 'nav.departments', roles: adminRoles },
     ],
   },

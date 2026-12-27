@@ -44,7 +44,7 @@ void main() {
 
     // "All tasks" sits right above the rows; a "My tasks" place repeated it.
     expect(find.byKey(const Key('shortcut-tasks')), findsNothing);
-    // Six places: two full rows of three, so "Өнөөдрийн зорилго" no longer breaks inside a word.
+    // Six places: two full rows of three, so "Өнөөдрийн зорилт" no longer breaks inside a word.
     expect(find.byType(Row), findsNWidgets(2));
     expect(find.descendant(of: find.byType(Row).first, matching: find.byType(InkWell)), findsNWidgets(3));
     // The manager's screens are not offered to somebody the server would refuse.
@@ -67,9 +67,9 @@ void main() {
   testWidgets('an empty goals list says what to write there', (tester) async {
     final (api, _, _) = await makeApi((_) => jsonReply(envelope([])));
     await tester.pumpWidget(_app(GoalsScreen(api: api)));
-    await settleUntil(tester, () => find.textContaining('Өнөөдөр зорилго алга').evaluate().isNotEmpty);
+    await settleUntil(tester, () => find.textContaining('Өнөөдөр зорилт алга').evaluate().isNotEmpty);
 
-    expect(find.textContaining('гол зорилгоо дээр бичээд'), findsOneWidget);
+    expect(find.textContaining('гол зорилтоо дээр бичээд'), findsOneWidget);
   });
 
   testWidgets('an empty list of my requests says what can be asked for and where', (tester) async {

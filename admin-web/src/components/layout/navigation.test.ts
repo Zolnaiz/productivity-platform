@@ -14,6 +14,7 @@ describe('the menu', () => {
       'growth',
       'notifications',
       'reports',
+      'people',
       'support',
     ]);
     // An administrator also gets the team pages and administration, help still last.
@@ -41,6 +42,7 @@ describe('the menu', () => {
       'ideas',
       'growth',
       'reports',
+      'people',
     ]);
     // Their pages stay tabs of a section, so the header's links still land on a tabbed page.
     expect(currentPage('/feedback', visibleSections(['user']))?.section.id).toBe('support');
@@ -61,7 +63,7 @@ describe('the menu', () => {
     const pathsOf = (id: string) =>
       visibleSections(['user']).find((section) => section.id === id)?.pages.map((page) => page.path);
     expect(pathsOf('today')).toEqual(expect.arrayContaining(['/dashboard', '/goals', '/notes', '/calendar']));
-    expect(pathsOf('growth')).toEqual(expect.arrayContaining(['/organization', '/skills', '/pay']));
+    expect(pathsOf('growth')).toEqual(expect.arrayContaining(['/skills', '/pay']));
     expect(pathsOf('support')).toEqual(['/help', '/feedback', '/usability']);
   });
 
@@ -84,9 +86,10 @@ describe('the menu', () => {
   it('gives a manager the staff list they invite from, and leaves the departments to administrators', () => {
     const people = (role: string) =>
       visibleSections([role], ['users:read']).find((section) => section.id === 'people')?.pages.map((page) => page.path);
-    expect(people('manager')).toEqual(['/users']);
-    expect(people('admin')).toEqual(['/users', '/departments']);
-    expect(people('user')).toBeUndefined();
+    expect(people('manager')).toEqual(['/users', '/organization']);
+    expect(people('admin')).toEqual(['/users', '/organization', '/departments']);
+    // Who works where is for everybody to look up; the list with its rights is not.
+    expect(people('user')).toEqual(['/organization']);
   });
 
   it('keeps the owner-only audit log from an admin who is not the owner', () => {

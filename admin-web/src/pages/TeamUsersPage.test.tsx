@@ -18,6 +18,7 @@ const people = vi.hoisted(() => ({
   issuePasswordReset: vi.fn(),
 }));
 
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'me' } }) }));
 vi.mock('../services/people.service', () => ({ peopleService: people }));
 
 const member = (over: Partial<TeamUser> = {}): TeamUser => ({
@@ -139,6 +140,18 @@ describe('TeamUsersPage', () => {
 
     expect(roles).toEqual(['Manager', 'Employee', 'Viewer']);
     expect(roles).not.toContain('Organization admin');
+  });
+
+  it('offers no change the server refuses: not to somebody above, and of oneself only the department', async () => {
+    people.getMembers.mockResolvedValue([
+      member({ id: 'top', firstName: 'Top', role: 'super_admin' }),
+      member({ id: 'me', firstName: 'Own', role: 'organization_admin' }),
+    ]);
+    render(<TeamUsersPage />);
+
+    expect(await screen.findByLabelText('Department for Own Dorj')).toBeTruthy();
+    expect(screen.queryByLabelText('Department for Top Dorj')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deactivate' })).toBeNull();
   });
 
   it('deactivates through the service rather than editing a flag', async () => {
