@@ -17,7 +17,7 @@ import { Project } from './entities/project.entity';
 import { TaskSource, TaskStatus, WorkTask } from './entities/task.entity';
 import { FiveSRecords } from './five-s-records';
 import { NotificationsService } from './notifications.service';
-import { OrganizationScope } from './organization-scope';
+import { assertMember, assertOwnProject, isMember, OrganizationScope } from './organization-scope';
 import { completionRefusal, startsNow } from './project-plan';
 import { stampCompletion, withoutCompletionDate } from './task-completion';
 import { WorkloadService } from './workload.service';
@@ -59,39 +59,6 @@ export interface TaskRecordsDeps {
 
 export class TaskRecords {
   constructor(private readonly deps: TaskRecordsDeps) {}
-
-  /**
-   * Refuses to give work to somebody outside the organization.
-   *
-   * The id arrives from the client. Without this a manager could hand a task
-   * to a person in another workspace, who would then be told — and emailed —
-   * its title: a leak across the one boundary this application promises.
-   */
-  private async isAssignable(assigneeId: string | null | undefined, organizationId: string | undefined) {
-    const { users } = this.deps;
-    if (!assigneeId || !organizationId || !users) return true;
-
-    return Boolean(await users.findOne({ where: { id: assigneeId, organizationId } }));
-  }
-
-  private async assertAssignable(assigneeId: string | null | undefined, organizationId: string | undefined) {
-    if (!(await this.isAssignable(assigneeId, organizationId))) {
-      throw apiError(ErrorCode.ValidationFailed, 'assigneeId');
-    }
-  }
-
-  /**
-   * Refuses to file work under another organization's project.
-   *
-   * The id arrives from the client, like the assignee's; the same not-found
-   * answer as resolveWorkLinks (operations.service.ts) gives work logs, so a
-   * foreign project's existence is not revealed either.
-   */
-  private async assertOwnProject(projectId: string | null | undefined, organizationId: string | null | undefined) {
-    if (!projectId) return;
-    const project = await this.deps.projects.findOne({ where: { id: projectId, organizationId: organizationId ?? IsNull() } });
-    if (!project) throw apiError(ErrorCode.ResourceNotFound, 'Project');
-  }
 
   async removeTask(id: string, user: CurrentUser) {
     const { tasks, scope } = this.deps;
@@ -136,7 +103,7 @@ export class TaskRecords {
   }
 
   async createTask(payload: Partial<WorkTask>, user: CurrentUser) {
-    const { tasks, scope, approvals, workload } = this.deps;
+    const { tasks, projects, users, scope, approvals, workload } = this.deps;
     const organizationId = scope.resolveOrganizationId(user, payload.organizationId);
     const existing = await this.findOpenTaskForSource(payload, organizationId);
 
@@ -155,16 +122,17 @@ export class TaskRecords {
     // Work for somebody of another department is asked for, not given (M1): the task is made with nobody on
     // it and that department's manager is asked to let them take it.
     let askFor: string | null = null;
-    await this.assertOwnProject(payload.projectId, organizationId);
+    await assertOwnProject(projects, payload.projectId, organizationId);
     if (user?.id) {
-      await this.assertAssignable(payload.assigneeId, organizationId);
+      await assertMember(users, payload.assigneeId, organizationId, 'assigneeId');
+      await assertMember(users, payload.reporterId, organizationId, 'reporterId');
       if (await approvals?.needsRequest(payload.assigneeId, user)) {
         askFor = payload.assigneeId!;
         payload = { ...payload, assigneeId: undefined };
       } else {
         await workload?.assertWithinLimit(payload.assigneeId, payload, user);
       }
-    } else if (!(await this.isAssignable(payload.assigneeId, organizationId))) {
+    } else if (!(await isMember(users, payload.assigneeId, organizationId))) {
       payload = { ...payload, assigneeId: undefined };
     }
 
@@ -259,7 +227,7 @@ export class TaskRecords {
   }
 
   async updateTask(id: string, payload: Partial<WorkTask>, user: CurrentUser, expected: Record<string, unknown> | null = null) {
-    const { tasks, projects, scope, approvals, workload } = this.deps;
+    const { tasks, projects, users, scope, approvals, workload } = this.deps;
     const task = await scope.findOneScoped(tasks, id, user, 'Task');
     // Made from an out-of-date view (a change kept offline): refused if what it was made from has moved on.
     assertNotStale(expected, { status: task.status, assigneeId: task.assigneeId ?? null, dueDate: task.dueDate ?? null }, payload);
@@ -277,7 +245,10 @@ export class TaskRecords {
     let askFor: string | null = null;
     // A project may say only approved documents finish a step (project-plan.ts); the approval itself comes
     // through here too, after recording the approval, so it passes.
-    if ('projectId' in payload) await this.assertOwnProject(payload.projectId, task.organizationId);
+    if ('projectId' in payload) await assertOwnProject(projects, payload.projectId, task.organizationId);
+    if (payload.reporterId && payload.reporterId !== task.reporterId) {
+      await assertMember(users, payload.reporterId, task.organizationId, 'reporterId');
+    }
     if (payload.status && task.projectId) {
       const project = await projects.findOne({
         where: { id: task.projectId, organizationId: task.organizationId ?? IsNull() },
@@ -293,7 +264,7 @@ export class TaskRecords {
       if (task.reviewStatus === 'submitted' && (payload.assigneeId ?? null) !== (task.assigneeId ?? null)) {
         throw apiError(ErrorCode.DeliverableLocked);
       }
-      await this.assertAssignable(payload.assigneeId, task.organizationId);
+      await assertMember(users, payload.assigneeId, task.organizationId, 'assigneeId');
       // Only when it changes hands: editing a task somebody already holds is not giving them more.
       if (payload.assigneeId && payload.assigneeId !== task.assigneeId) {
         if (!(user as { approvedRequest?: boolean })?.approvedRequest && (await approvals?.needsRequest(payload.assigneeId, user))) {
