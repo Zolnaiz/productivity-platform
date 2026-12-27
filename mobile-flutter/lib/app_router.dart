@@ -7,11 +7,13 @@ import 'providers/auth_provider.dart';
 import 'screens/login_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/home_screen.dart';
+import 'services/telemetry.dart';
 import 'services/zone_links.dart';
 
 class AppRouter {
   static GoRouter createRouter(AuthProvider? authProvider) {
     return GoRouter(
+      observers: [Telemetry.instance],
       routes: [
         GoRoute(
           path: '/',

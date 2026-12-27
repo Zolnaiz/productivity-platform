@@ -5,7 +5,7 @@ import { noteAnsweredRead, noteFailedRead } from './unreadData';
 // Same origin by default: the dev server and the production nginx both pass
 // /api to the API. The session cookie is SameSite=Strict, so an API on another
 // site would never receive it.
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 export const isDemoEnabled = () => import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_MODE === 'true';
 

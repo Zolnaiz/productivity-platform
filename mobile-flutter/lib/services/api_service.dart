@@ -229,6 +229,16 @@ class ApiService {
     }
   }
 
+  /// Which reports the server wants (telemetry.dart); neither from a server that does not say.
+  Future<({bool errors, bool usage})> telemetryWants() async {
+    final body = (await _dio.get('/version')).data;
+    final wants = body is Map ? body['telemetry'] : null;
+    return (errors: wants is Map && wants['errors'] == true, usage: wants is Map && wants['usage'] == true);
+  }
+
+  Future<void> sendTelemetry(String path, Map<String, Object> report) =>
+      _dio.post<void>('/telemetry/$path', data: report);
+
   bool get isDebug => kDebugMode;
 
   ApiService._internal()

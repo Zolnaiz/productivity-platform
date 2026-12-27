@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { AppService } from './app.service';
 import { MetricsService } from './shared/metrics/metrics.service';
+import { TelemetryService } from './shared/telemetry/telemetry.service';
 import { apiError, ErrorCode } from './shared/errors/api-error';
 
 @Controller()
@@ -19,6 +20,7 @@ export class AppController {
     private readonly configService: ConfigService,
     /** Optional so the controller can be built without a database in a unit test. */
     @Optional() private readonly dataSource?: DataSource,
+    @Optional() private readonly telemetry?: TelemetryService,
   ) {}
 
   /** Whether the database answers a trivial query within 3 seconds. */
@@ -50,7 +52,10 @@ export class AppController {
     };
   }
 
-  /** This server's version, and `app`: what it asks of the phones that use it (APP_* in env.validation.ts). */
+  /**
+   * This server's version, `app`: what it asks of the phones that use it (APP_* in env.validation.ts), and
+   * `telemetry`: which reports it wants from the apps (none unless Sentry or PostHog is set up).
+   */
   @Get('version')
   getVersion() {
     const setting = (key: string) => this.configService.get<string>(key) || null;
@@ -63,6 +68,7 @@ export class AppController {
         latest: setting('APP_LATEST_VERSION'),
         downloadUrl: setting('APP_DOWNLOAD_URL'),
       },
+      telemetry: this.telemetry?.wants ?? { errors: false, usage: false },
     };
   }
 

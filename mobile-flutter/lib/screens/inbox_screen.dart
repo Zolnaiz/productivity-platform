@@ -7,6 +7,7 @@ import '../services/api_service.dart';
 import '../utils/phase_one_strings.dart';
 import 'requests_screen.dart';
 import '../widgets/may_write.dart';
+import '../services/telemetry.dart';
 
 /// What the person has been told, newest first. Opening an item marks it read.
 class InboxScreen extends StatefulWidget {
@@ -44,7 +45,7 @@ class _InboxScreenState extends State<InboxScreen> {
           key: const Key('open-requests'),
           tooltip: strings.text('requests.title'),
           onPressed: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => RequestsScreen(api: ApiService()))),
+              .push(screenRoute(RequestsScreen(api: ApiService()))),
           icon: const Icon(Icons.how_to_reg_outlined),
         ),
         if (context.watch<InboxProvider>().unread > 0)

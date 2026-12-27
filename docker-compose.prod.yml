@@ -113,6 +113,10 @@ services:
       # address mailed through the SMTP above. Both empty: errors are only logged.
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
       ALERT_EMAIL: ${ALERT_EMAIL:-}
+      # Error tracking and usage counts (backend/src/shared/telemetry). Empty: off, nothing is sent.
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      POSTHOG_KEY: ${POSTHOG_KEY:-}
+      POSTHOG_HOST: ${POSTHOG_HOST:-}
       ANDROID_APP_PACKAGE: ${ANDROID_APP_PACKAGE:-mn.bilzeno.productivity}
       ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
       APP_MIN_VERSION: ${APP_MIN_VERSION:-}

@@ -22,6 +22,7 @@ import 'new_task_sheet.dart';
 import '../providers/theme_provider.dart';
 import 'team_workload_screen.dart';
 import '../widgets/may_write.dart';
+import '../services/telemetry.dart';
 
 class TasksScreen extends StatefulWidget {
   const TasksScreen({super.key});
@@ -272,10 +273,10 @@ class AccountMenu extends StatelessWidget {
         } else if (choice == 'logout') {
           context.read<AuthProvider>().logout();
         } else if (choice == 'profile') {
-          Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(api: api)));
+          Navigator.of(context).push(screenRoute(ProfileScreen(api: api)));
         } else if (screens.containsKey(choice)) {
           // My calendar, notes and today's goals (M3), and the organisation as a list (M13).
-          Navigator.of(context).push(MaterialPageRoute(builder: (_) => screens[choice]!()));
+          Navigator.of(context).push(screenRoute(screens[choice]!()));
         } else {
           _requestDeletion(context, api);
         }

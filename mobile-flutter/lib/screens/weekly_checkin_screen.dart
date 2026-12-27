@@ -5,6 +5,7 @@ import '../models/work_log_model.dart' show localDay;
 import '../services/api_service.dart';
 import '../services/outbox.dart';
 import '../utils/phase_one_strings.dart';
+import '../services/telemetry.dart';
 
 /// The Monday of the week a calendar day falls in.
 String mondayOf(DateTime day) =>
@@ -175,6 +176,5 @@ void openWeeklyCheckin(BuildContext context) {
   } catch (_) {
     outbox = null;
   }
-  Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => WeeklyCheckinScreen(api: ApiService(), outbox: outbox)));
+  Navigator.of(context).push(screenRoute(WeeklyCheckinScreen(api: ApiService(), outbox: outbox)));
 }

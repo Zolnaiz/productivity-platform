@@ -67,6 +67,7 @@ describe('Mongolian wording', () => {
     'BILZENO', 'Ctrl', 'Shift', 'Delete', 'Space', 'Enter', 'Alt', 'Esc',
     'PDF', 'CSV', 'JSON', 'Excel', 'xlsx', 'SVG', 'QR', 'WCAG', 'Google', 'Play',
     'Kaizen', 'Gemba', 'Claude', 'Anthropic', 'Pomodoro', 'Demo', 'workspace',
+    'Sentry', 'PostHog',
   ]);
   const read = (key: string) =>
     key.split('.').reduce<unknown>((value, part) => (value as Record<string, unknown>)?.[part], mn);

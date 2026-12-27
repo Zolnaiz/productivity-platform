@@ -24,6 +24,7 @@ describe('PrivacyPage', () => {
       'What is collected',
       'How it is used',
       'AI monthly summary',
+      'Error and usage reports',
       'On your phone',
       'Where it is kept',
       'How long it is kept',

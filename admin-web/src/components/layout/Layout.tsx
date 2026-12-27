@@ -11,6 +11,7 @@ import Footer from './Footer';
 import Loading from '../common/Loading';
 import NotReadNotice from './NotReadNotice';
 import SectionTabs from './SectionTabs';
+import { useScreenCount } from '../../utils/telemetry';
 
 const Layout: React.FC = () => {
   const { t } = useTranslation();
@@ -18,6 +19,7 @@ const Layout: React.FC = () => {
   // The side menu folded to its icons: the page moves over into the room it leaves.
   const [folded, setFolded] = useState(false);
   const { pathname } = useLocation();
+  useScreenCount();
   const drawerRef = useRef<HTMLDivElement>(null);
 
   // A page chosen from the menu is the page the person wants to see. On a

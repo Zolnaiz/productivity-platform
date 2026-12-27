@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../services/api_service.dart';
 import '../services/outbox.dart';
 import '../utils/phase_one_strings.dart';
+import '../services/telemetry.dart';
 
 /// The ten statements of the usability questionnaire (SUS, measure K7), the
 /// same as the web's and Appendix B of the thesis, each answered 1-5.
@@ -188,8 +189,7 @@ class SusReminderCardState extends State<SusReminderCard> with WidgetsBindingObs
       outbox = null;
     }
     final round = _round!;
-    final answered = await Navigator.of(context).push<bool>(MaterialPageRoute(
-        builder: (_) => SusScreen(
+    final answered = await Navigator.of(context).push<bool>(screenRoute(SusScreen(
             api: widget.api, outbox: outbox, roundId: round['id'] as String, title: round['title'] as String? ?? '')));
     if (answered == true && mounted) {
       setState(() {

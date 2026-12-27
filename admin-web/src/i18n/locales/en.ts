@@ -1567,7 +1567,7 @@ const en = {
   },
   privacy: {
     title: 'Privacy policy',
-    updated: 'Last updated 26 October 2026',
+    updated: 'Last updated 28 December 2026',
     intro:
       'The Productivity Platform (the web app and the Android app) is run by an organization for its own staff. That organization decides what is recorded and controls the data. This page says what the apps collect, why, and where it goes.',
     back: 'Back',
@@ -1581,7 +1581,11 @@ const en = {
     },
     ai: {
       title: 'AI monthly summary',
-      body: 'If your organization sets up an Anthropic API key and a manager asks for a draft monthly summary, the month’s counts and rates, the titles of finished tasks, projects and ideas, and the problems people raised in check-ins (without who raised them) are sent to Anthropic to write the draft. No names or email addresses are sent. Without the key, nothing leaves your organization’s server.',
+      body: 'If your organization sets up an Anthropic API key and a manager asks for a draft monthly summary, the month’s counts and rates, the titles of finished tasks, projects and ideas, and the problems people raised in check-ins (without who raised them) are sent to Anthropic to write the draft. No names or email addresses are sent. Without the key, nothing is sent to Anthropic.',
+    },
+    reports: {
+      title: 'Error and usage reports',
+      body: 'If your organization turns them on, its server reports errors to Sentry and counts which screens are opened in PostHog, so that faults are found and the apps improved. An error report holds the kind of error, where in the program it happened, the screen and the app version, not the error’s message. A usage count holds the screen, the app version and a random number made anew each time the app is opened. Neither holds your name, email address, IP address or anything you wrote. Unless your organization turns them on, nothing is sent.',
     },
     device: {
       title: 'On your phone',

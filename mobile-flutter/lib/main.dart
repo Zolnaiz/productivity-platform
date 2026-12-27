@@ -23,6 +23,7 @@ import 'services/outbox.dart';
 import 'services/push_registrar.dart';
 import 'services/read_cache.dart';
 import 'services/storage_service.dart';
+import 'services/telemetry.dart';
 import 'widgets/above_system_bar.dart';
 import 'widgets/app_update_gate.dart';
 
@@ -45,6 +46,9 @@ void main() async {
   // Initialize services
   await StorageService().init();
   await ApiService().initialize();
+  Telemetry.instance
+    ..start(ApiService())
+    ..watchForErrors();
 
   // What was done offline before the app was closed is still to be sent.
   final outbox = Outbox(ApiService());
