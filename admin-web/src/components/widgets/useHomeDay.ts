@@ -89,6 +89,9 @@ export const useHomeDay = (manager: boolean) => {
     [],
   );
 
+  // A viewer keeps neither a work log nor a week of their own; asking would only be refused.
+  const keepsLog = hasPermission('worklogs:read');
+  const writesWeek = hasPermission('checkins:write');
   const canSeeLoad = manager && hasPermission('workload:read');
   const canReviewIdeas = manager && hasPermission('ideas:review');
   const canDecideExpenses = manager && hasPermission('expenses:update');
@@ -109,17 +112,17 @@ export const useHomeDay = (manager: boolean) => {
     const quietly = (request: Promise<void>) => request.catch(() => undefined);
     quietly(read('projects', operationsService.getProjects));
     quietly(read('plans', fiveSLayoutService.getPlans));
-    quietly(read('workLogs', operationsService.getWorkLogs));
-    quietly(read('timeEntries', operationsService.getTimeEntries));
+    if (keepsLog) quietly(read('workLogs', operationsService.getWorkLogs));
+    if (keepsLog) quietly(read('timeEntries', operationsService.getTimeEntries));
     quietly(read('cards', orgService.cards));
-    quietly(read('checkin', () => checkinService.getMine(mondayOf(localDay()))));
+    if (writesWeek) quietly(read('checkin', () => checkinService.getMine(mondayOf(localDay()))));
     if (!manager) return;
     quietly(read('members', async () => (await peopleService.getMembers()).filter((member) => member.isActive !== false)));
     quietly(read('requests', async () => (await requestsService.list()).toMe.filter((request) => request.status === 'submitted')));
     if (canReviewIdeas) quietly(read('ideas', ideaService.getIdeas));
     if (canDecideExpenses) quietly(read('expenses', financeService.getExpenses));
     refreshTeam();
-  }, [me, manager, canReviewIdeas, canDecideExpenses, read, refreshTeam]);
+  }, [me, manager, canReviewIdeas, canDecideExpenses, keepsLog, writesWeek, read, refreshTeam]);
 
   /**
    * Gives a task to somebody. 'asked' when they work in another department: the server then keeps the task with

@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import '../providers/idea_provider.dart';
 import '../utils/phase_one_strings.dart';
 import 'five_s_screen.dart' show PhotoPicker, takePhoto;
+import '../widgets/may_write.dart';
 
 /// The idea box on the phone: what others suggested and what became of it,
 /// and a button to put one's own in while looking at the thing.
@@ -44,6 +45,8 @@ class _IdeasScreenState extends State<IdeasScreen> {
     // How it is now, while the person is still standing in front of it.
     messenger.showSnackBar(SnackBar(
       content: Text(strings.text('ideaSent')),
+      // Flutter keeps a bar with a button up until it is touched; this one goes by itself.
+      persist: false,
       duration: const Duration(seconds: 8),
       action: SnackBarAction(
         label: strings.text('ideaAddPhoto'),
@@ -66,7 +69,7 @@ class _IdeasScreenState extends State<IdeasScreen> {
     final me = context.watch<AuthProvider>().user?.id;
     return Scaffold(
       appBar: AppBar(title: Text(strings.text('ideas'))),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: !mayWrite(context) ? null : FloatingActionButton.extended(
         key: const Key('new-idea'),
         // Each tab keeps its own button alive; a shared default tag breaks
         // the page transition when an area is opened.

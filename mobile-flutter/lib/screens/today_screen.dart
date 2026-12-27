@@ -18,6 +18,7 @@ import 'projects_screen.dart';
 import 'requests_screen.dart';
 import 'team_workload_screen.dart';
 import '../services/api_service.dart';
+import '../widgets/may_write.dart';
 
 /// The first thing on the phone: what is due today, whether today's work is
 /// written up and the morning's messages read, and one large button to check
@@ -40,6 +41,8 @@ class TodayScreen extends StatefulWidget {
 }
 
 class _TodayScreenState extends State<TodayScreen> {
+  final _survey = GlobalKey<SusReminderCardState>();
+
   @override
   void initState() {
     super.initState();
@@ -50,7 +53,8 @@ class _TodayScreenState extends State<TodayScreen> {
     final tasks = context.read<TaskProvider>();
     final logs = context.read<WorkLogProvider>();
     final auth = context.read<AuthProvider>();
-    await Future.wait([tasks.load(assigneeId: auth.user?.id), logs.load()]);
+    _survey.currentState?.reload();
+    await Future.wait([tasks.load(assigneeId: auth.user?.id), if (mayWrite(context)) logs.load()]);
     if (mounted && (tasks.sessionExpired || logs.sessionExpired)) {
       await auth.expireSession();
     }
@@ -71,6 +75,7 @@ class _TodayScreenState extends State<TodayScreen> {
     ];
     final open = tasks.tasks.where((task) => task.status != 'done').length;
     final logged = logs.today.isNotEmpty;
+    final writes = mayWrite(context);
 
     return Scaffold(
       appBar: AppBar(title: Text(strings.text('todayTitle')), actions: [
@@ -85,12 +90,12 @@ class _TodayScreenState extends State<TodayScreen> {
               key: const Key('today-scan'),
               onPressed: widget.onScan,
               icon: const Icon(Icons.qr_code_scanner, size: 32),
-              label: Text(strings.text('todayScan'),
+              label: Text(strings.text(writes ? 'todayScan' : 'scanLabel'),
                   style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onPrimary)),
             ),
           ),
           const SizedBox(height: 16),
-          Card(
+          if (writes) Card(
             child: ListTile(
               key: const Key('today-log-state'),
               leading: Icon(logged ? Icons.check_circle : Icons.pending_actions,
@@ -111,7 +116,7 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
           ),
           // Only while the usability questionnaire is open and not yet answered.
-          SusReminderCard(api: tasks.api),
+          SusReminderCard(key: _survey, api: tasks.api),
           const SizedBox(height: 8),
           Text('${strings.text('todayDue')} (${due.length})', style: theme.textTheme.titleSmall),
           const SizedBox(height: 4),
@@ -162,14 +167,15 @@ class TodayShortcuts extends StatelessWidget {
     try {
       role = context.read<AuthProvider>().user?.role;
     } catch (_) {}
+    final writes = mayWrite(context);
     // No "My tasks" place: the "All tasks" link right above the rows opens the same list.
     final places = <(String, IconData, Widget Function())>[
       ('calendar.title', Icons.calendar_month, () => CalendarScreen(api: api)),
-      ('goals.title', Icons.flag_outlined, () => GoalsScreen(api: api)),
+      if (writes) ('goals.title', Icons.flag_outlined, () => GoalsScreen(api: api)),
       ('notes.title', Icons.sticky_note_2_outlined, () => NotesScreen(api: api)),
       ('projects.title', Icons.account_tree_outlined, () => ProjectsScreen(api: api)),
-      ('huddle.title', Icons.groups_outlined, () => HuddleScreen(api: api)),
-      ('myRequests.title', Icons.outbox_outlined, () => MyRequestsScreen(api: api)),
+      if (writes) ('huddle.title', Icons.groups_outlined, () => HuddleScreen(api: api)),
+      if (writes) ('myRequests.title', Icons.outbox_outlined, () => MyRequestsScreen(api: api)),
       // Those who give out work also decide and watch: these were only in the account
       // menu and behind an unnamed icon in the inbox. Same roles as the server allows.
       if (plannerRoles.contains(role)) ...[

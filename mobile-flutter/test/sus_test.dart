@@ -115,6 +115,20 @@ void main() {
       expect(find.text('End of pilot'), findsOneWidget);
     });
 
+    testWidgets('finds a round opened while the app was already open', (tester) async {
+      var open = false;
+      final (api, _, _) = await makeApi((request) =>
+          jsonReply(envelope({'round': open ? {'id': 'r1', 'title': 'End of pilot'} : null, 'mine': null})));
+      await pumpCard(tester, api);
+      expect(find.byKey(const Key('today-sus')), findsNothing);
+
+      open = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('today-sus')), findsOneWidget);
+    });
+
     testWidgets('says nothing once they have answered, or with no round open', (tester) async {
       final (answered, _, _) = await makeApi((request) => jsonReply(envelope({
             'round': {'id': 'r1', 'title': 'End of pilot'},

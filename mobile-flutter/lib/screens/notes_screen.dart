@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../utils/phase_one_strings.dart';
 import 'leave_section.dart' show dayOf;
+import '../widgets/may_write.dart';
 
 class NotesScreen extends StatefulWidget {
   const NotesScreen({super.key, required this.api, this.clock});
@@ -164,7 +165,7 @@ class _NotesScreenState extends State<NotesScreen> {
               itemBuilder: (_) => [
                 PopupMenuItem(value: 'pin', child: Text(strings.text(pinned ? 'notes.unpin' : 'notes.pin'))),
                 PopupMenuItem(value: 'remind', child: Text(strings.text('notes.remind'))),
-                if (!isTask) PopupMenuItem(value: 'task', child: Text(strings.text('notes.toTask'))),
+                if (!isTask && mayWrite(context)) PopupMenuItem(value: 'task', child: Text(strings.text('notes.toTask'))),
                 PopupMenuItem(value: 'delete', child: Text(strings.text('notes.delete'))),
               ],
             ),

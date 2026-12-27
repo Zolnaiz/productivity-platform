@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/outbox.dart';
 import '../utils/phase_one_strings.dart';
+import '../widgets/may_write.dart';
 import 'five_s_screen.dart' show PhotoPicker, takePhoto;
 
 /// Opens the sheet; `onStatus` hears the review state after each step.
@@ -180,7 +181,7 @@ class _DeliverablesSheetState extends State<DeliverablesSheet> {
               Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(strings.text('docs.locked'))),
-            if (_state != null && editable) ...[
+            if (_state != null && editable && mayWrite(context)) ...[
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(

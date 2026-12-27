@@ -22,8 +22,9 @@ void main() {
   final yesterday = localDay(now.subtract(const Duration(days: 1)));
   final nextWeek = localDay(now.add(const Duration(days: 5)));
 
-  Future<void> pump(WidgetTester tester, {List<Map<String, dynamic>> logs = const []}) async {
+  Future<void> pump(WidgetTester tester, {List<Map<String, dynamic>> logs = const [], String role = 'user', List<String>? asked}) async {
     final (api, _, _) = await makeApi((request) {
+      asked?.add(request.path);
       if (request.path == '/tasks') {
         return jsonReply(envelope([
           {'id': 't1', 'title': 'Clear the aisle', 'status': 'todo', 'dueDate': today, 'assigneeId': 'u1'},
@@ -42,7 +43,7 @@ void main() {
     });
     final auth = AuthProvider(apiService: api);
     await auth.fromJson({
-      'user': {'id': 'u1', 'email': 'op@example.com', 'fullName': 'Operator', 'role': 'user'},
+      'user': {'id': 'u1', 'email': 'op@example.com', 'fullName': 'Operator', 'role': role},
       'isAuthenticated': true
     });
     await tester.pumpWidget(MultiProvider(
@@ -78,6 +79,25 @@ void main() {
     expect(find.text('All tasks (3 open)'), findsOneWidget);
     // Still five tabs.
     expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).destinations, hasLength(5));
+  });
+
+  testWidgets('offers a viewer only what the server lets them do', (tester) async {
+    final asked = <String>[];
+    await pump(tester, role: 'viewer', asked: asked);
+
+    expect(find.text('Scan a label'), findsWidgets);
+    for (final key in ['today-log-state', 'shortcut-goals.title', 'shortcut-huddle.title', 'shortcut-myRequests.title']) {
+      expect(find.byKey(Key(key)), findsNothing);
+    }
+    expect(asked, isNot(contains('/work-logs')));
+
+    // Four tabs, and the last still opens the inbox: a tab left out does not shift the others.
+    final bar = find.byType(NavigationBar);
+    expect(tester.widget<NavigationBar>(bar).destinations, hasLength(4));
+    await tester.tap(find.byIcon(Icons.lightbulb_outline).last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<NavigationBar>(bar).selectedIndex, 2);
+    expect(find.byKey(const Key('new-idea')), findsNothing);
   });
 
   testWidgets('says the day is logged once it is', (tester) async {

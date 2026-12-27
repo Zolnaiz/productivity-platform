@@ -6,6 +6,7 @@ import '../providers/inbox_provider.dart';
 import '../services/api_service.dart';
 import '../utils/phase_one_strings.dart';
 import 'requests_screen.dart';
+import '../widgets/may_write.dart';
 
 /// What the person has been told, newest first. Opening an item marks it read.
 class InboxScreen extends StatefulWidget {
@@ -39,7 +40,7 @@ class _InboxScreenState extends State<InboxScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(strings.text('inbox')), actions: [
         // Requests waiting for my decision (M1): approve or return from the phone.
-        IconButton(
+        if (mayWrite(context)) IconButton(
           key: const Key('open-requests'),
           tooltip: strings.text('requests.title'),
           onPressed: () => Navigator.of(context)

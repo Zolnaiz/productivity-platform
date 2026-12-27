@@ -169,11 +169,12 @@ export const sections: NavSection[] = [
     id: 'people',
     labelKey: 'nav.section.people',
     icon: Users,
-    roles: adminRoles,
+    // A manager invites their own staff (invitations:create); shaping the departments stays an administrator's.
+    roles: managerRoles,
     whole: true,
     pages: [
-      { path: '/users', labelKey: 'nav.users' },
-      { path: '/departments', labelKey: 'nav.departments' },
+      { path: '/users', labelKey: 'nav.users', permission: 'users:read' },
+      { path: '/departments', labelKey: 'nav.departments', roles: adminRoles },
     ],
   },
   {

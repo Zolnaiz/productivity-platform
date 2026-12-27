@@ -87,6 +87,20 @@ void main() {
     expect(fields['kind'], 'before');
   });
 
+  testWidgets('takes the thank-you down by itself, so it does not sit over the next screen', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byKey(const Key('new-idea')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('idea-title')), 'Label the racking');
+    await tester.tap(find.byKey(const Key('idea-send')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add a photo'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pumpAndSettle();
+    expect(find.text('Add a photo'), findsNothing);
+  });
+
   testWidgets('keeps an idea put in with no signal, to send later', (tester) async {
     late Outbox outbox;
     await _pump(tester, online: false, outboxFor: (api) => outbox = Outbox(api));

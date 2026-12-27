@@ -12,6 +12,7 @@ import 'scan_label_screen.dart';
 import 'gemba_screen.dart';
 import '../services/outbox.dart';
 import 'five_s_walk_screen.dart';
+import '../widgets/may_write.dart';
 
 export 'five_s_walk_screen.dart';
 
@@ -336,7 +337,7 @@ class _FiveSZoneScreenState extends State<FiveSZoneScreen> {
     final (plan, zone) = fiveS.find(widget.plan.id, widget.zone.id) ??
         (widget.plan, widget.zone);
     // A viewer may look; everybody else on the floor may tag and clean.
-    final canAct = context.read<AuthProvider>().user?.role != 'viewer';
+    final canAct = mayWrite(context);
     final tags = zone.openRedTags;
 
     return Scaffold(

@@ -96,6 +96,9 @@ void main() {
     await tester.enterText(
         find.byKey(const Key('profile-current-password')), 'old-password');
     await tester.enterText(find.byKey(const Key('profile-new-password')), '123');
+    // Below the fold of the test's small screen.
+    await tester.drag(find.byType(ListView), const Offset(0, -200));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('profile-change-password')));
     await tester.pumpAndSettle();
 
@@ -111,6 +114,9 @@ void main() {
         find.byKey(const Key('profile-current-password')), 'wrong');
     await tester.enterText(
         find.byKey(const Key('profile-new-password')), 'Secret123');
+    // Below the fold of the test's small screen.
+    await tester.drag(find.byType(ListView), const Offset(0, -200));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('profile-change-password')));
     await tester.pumpAndSettle();
 

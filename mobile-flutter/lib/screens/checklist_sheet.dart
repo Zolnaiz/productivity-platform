@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/outbox.dart';
 import '../utils/phase_one_strings.dart';
+import '../widgets/may_write.dart';
 
 Future<void> showChecklistSheet(BuildContext context,
         {required ApiService api, required String taskId, Outbox? outbox}) =>
@@ -155,7 +156,7 @@ class _ChecklistSheetState extends State<ChecklistSheet> {
                             decoration: TextDecoration.lineThrough)
                         : null),
                 onChanged:
-                    _busy ? null : (value) => _tick(line, value ?? false),
+                    _busy || !mayWrite(context) ? null : (value) => _tick(line, value ?? false),
               ),
             if (_error != null)
               Padding(
@@ -165,7 +166,7 @@ class _ChecklistSheetState extends State<ChecklistSheet> {
                     style: TextStyle(color: theme.colorScheme.error)),
               ),
             const SizedBox(height: 8),
-            Row(children: [
+            if (mayWrite(context)) Row(children: [
               Expanded(
                 child: TextField(
                   key: const Key('checklist-new'),

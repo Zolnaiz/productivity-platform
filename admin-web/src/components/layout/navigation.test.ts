@@ -81,6 +81,14 @@ describe('the menu', () => {
     expect(paths(['user'])).not.toContain('/huddle');
   });
 
+  it('gives a manager the staff list they invite from, and leaves the departments to administrators', () => {
+    const people = (role: string) =>
+      visibleSections([role], ['users:read']).find((section) => section.id === 'people')?.pages.map((page) => page.path);
+    expect(people('manager')).toEqual(['/users']);
+    expect(people('admin')).toEqual(['/users', '/departments']);
+    expect(people('user')).toBeUndefined();
+  });
+
   it('keeps the owner-only audit log from an admin who is not the owner', () => {
     const settings = (roles: string[], permissions: string[] = []) =>
       visibleSections(roles, permissions).find((section) => section.id === 'settings')?.pages.map((page) => page.path);

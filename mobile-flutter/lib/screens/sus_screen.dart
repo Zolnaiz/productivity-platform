@@ -138,24 +138,42 @@ class SusReminderCard extends StatefulWidget {
   final ApiService api;
 
   @override
-  State<SusReminderCard> createState() => _SusReminderCardState();
+  State<SusReminderCard> createState() => SusReminderCardState();
 }
 
-class _SusReminderCardState extends State<SusReminderCard> {
+/// Public so the Today tab can ask it to look again when pulled down. It also looks again when the app comes back to
+/// the front: a phone keeps the app open for days, and a round opened meanwhile was never offered.
+class SusReminderCardState extends State<SusReminderCard> with WidgetsBindingObserver {
   Map<String, dynamic>? _round;
+
+  /// The round just answered here. Its answer may still be waiting on the phone, so the server would say "not yet".
+  Object? _answeredRound;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    WidgetsBinding.instance.addObserver(this);
+    reload();
   }
 
-  Future<void> _load() async {
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) reload();
+  }
+
+  Future<void> reload() async {
     try {
       final current = await widget.api.getCurrentSus();
       final round = current['round'];
       if (mounted) {
-        setState(() => _round = round is Map && current['mine'] == null ? round.cast<String, dynamic>() : null);
+        final waiting = round is Map && current['mine'] == null && round['id'] != _answeredRound;
+        setState(() => _round = waiting ? round.cast<String, dynamic>() : null);
       }
     } catch (_) {
       // Offline or refused: no reminder.
@@ -173,7 +191,12 @@ class _SusReminderCardState extends State<SusReminderCard> {
     final answered = await Navigator.of(context).push<bool>(MaterialPageRoute(
         builder: (_) => SusScreen(
             api: widget.api, outbox: outbox, roundId: round['id'] as String, title: round['title'] as String? ?? '')));
-    if (answered == true && mounted) setState(() => _round = null);
+    if (answered == true && mounted) {
+      setState(() {
+        _answeredRound = round['id'];
+        _round = null;
+      });
+    }
   }
 
   @override

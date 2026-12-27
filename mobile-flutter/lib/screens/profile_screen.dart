@@ -118,16 +118,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   key: const Key('profile-last'),
                   controller: _last,
                   decoration: InputDecoration(labelText: strings.text('profileLastName'))),
+              const SizedBox(height: 12),
               TextField(
                   key: const Key('profile-first'),
                   controller: _first,
                   decoration: InputDecoration(labelText: strings.text('profileFirstName'))),
+              const SizedBox(height: 12),
               TextField(
                   key: const Key('profile-phone'),
                   controller: _phone,
                   keyboardType: TextInputType.phone,
                   decoration: InputDecoration(labelText: strings.text('profilePhone'))),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 key: const Key('profile-language'),
                 initialValue: _language,
@@ -149,11 +151,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: Text(strings.text('profileSave'))),
               const Divider(height: 40),
               Text(strings.text('profilePassword'), style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 12),
               TextField(
                   key: const Key('profile-current-password'),
                   controller: _current,
                   obscureText: true,
                   decoration: InputDecoration(labelText: strings.text('profileCurrentPassword'))),
+              const SizedBox(height: 12),
               TextField(
                   key: const Key('profile-new-password'),
                   controller: _next,

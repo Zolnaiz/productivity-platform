@@ -20,6 +20,7 @@ import 'monitoring_screen.dart';
 import 'new_task_sheet.dart';
 import '../providers/theme_provider.dart';
 import 'team_workload_screen.dart';
+import '../widgets/may_write.dart';
 
 class TasksScreen extends StatefulWidget {
   const TasksScreen({super.key});
@@ -49,7 +50,7 @@ class _TasksScreenState extends State<TasksScreen> {
         AccountMenu(api: context.read<TaskProvider>().api),
       ]),
       // A new task - with its deadline and, for a planner, whose it is.
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: !mayWrite(context) ? null : FloatingActionButton.extended(
         key: const Key('new-task'),
         onPressed: () async {
           if (await showNewTaskSheet(context, api: context.read<TaskProvider>().api)) await _load();
@@ -132,7 +133,9 @@ class _TaskCard extends StatelessWidget {
                 IconButton(
                   key: Key('done-${task.id}'),
                   tooltip: task.status == 'done' ? strings.text('reopen') : strings.text('markDone'),
-                  onPressed: () => _changeStatus(context, task, task.status == 'done' ? 'todo' : 'done'),
+                  onPressed: !mayWrite(context)
+                      ? null
+                      : () => _changeStatus(context, task, task.status == 'done' ? 'todo' : 'done'),
                   icon: Icon(task.status == 'done' ? Icons.check_circle : Icons.radio_button_unchecked,
                       color: task.status == 'done' ? Colors.green.shade700 : null),
                 ),
@@ -149,7 +152,7 @@ class _TaskCard extends StatelessWidget {
                   ),
                 ),
                 // Changing the title, the deadline or (for a planner) the person: the same sheet as a new task.
-                IconButton(
+                if (mayWrite(context)) IconButton(
                   key: Key('edit-${task.id}'),
                   tooltip: strings.text('editTask.edit'),
                   onPressed: () => _edit(context),
@@ -189,9 +192,11 @@ class _TaskCard extends StatelessWidget {
                       .map((value) => DropdownMenuItem(
                           value: value, child: Text(strings.text(value))))
                       .toList(),
-                  onChanged: (value) {
-                    if (value != null) _changeStatus(context, task, value);
-                  },
+                  onChanged: !mayWrite(context)
+                      ? null
+                      : (value) {
+                          if (value != null) _changeStatus(context, task, value);
+                        },
                 ))
               ]),
               // The task's documents: a photo of the finished work, sent for review.
@@ -276,7 +281,7 @@ class AccountMenu extends StatelessWidget {
       },
       itemBuilder: (_) => [
         PopupMenuItem(value: 'profile', child: Text(strings.text('profile'))),
-        PopupMenuItem(value: 'goals', child: Text(strings.text('goals.title'))),
+        if (mayWrite(context)) PopupMenuItem(value: 'goals', child: Text(strings.text('goals.title'))),
         PopupMenuItem(value: 'calendar', child: Text(strings.text('calendar.title'))),
         PopupMenuItem(value: 'notes', child: Text(strings.text('notes.title'))),
         PopupMenuItem(value: 'org', child: Text(strings.text('org.title'))),

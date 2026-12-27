@@ -19,6 +19,7 @@ import 'tasks_screen.dart';
 import 'today_screen.dart';
 import 'work_log_screen.dart';
 import '../services/zone_links.dart';
+import '../widgets/may_write.dart';
 
 /// What somebody on shift does with the app: see their work, write up their
 /// day, check their area, and read what they have been told. Kept side by side so writing up is
@@ -113,6 +114,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     context.read<InboxProvider>().load();
     final strings = PhaseOneStrings(Localizations.localeOf(context));
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      // Flutter keeps a bar with a button up until it is touched; this one goes by itself.
+      persist: false,
       content: Text(notice.title),
       action: SnackBarAction(
           label: strings.text('push.open'), onPressed: () => _pushTapped(notice)),
@@ -252,6 +255,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final strings = PhaseOneStrings(Localizations.localeOf(context));
+    final writes = mayWrite(context);
+    // The tabs in the bar, by their number in the stack below.
+    final shown = [0, if (writes) 1, 2, 3, 4];
     // The signed-in person's own: changes another person left on a shared
     // phone are theirs to send, and counting them here would offer a "Send
     // now" that sends nothing.
@@ -317,7 +323,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               onWriteLog: () => setState(() => _tab = 1),
               onOpenInbox: () => setState(() => _tab = 4),
             ),
-            const WorkLogScreen(),
+            // A viewer keeps no work log: an empty place holds the tab's number, which the links above count by.
+            if (writes) const WorkLogScreen() else const SizedBox.shrink(),
             FiveSScreen(
                 scanRequests: _scanRequests, zoneRequests: _zoneRequests),
             const IdeasScreen(),
@@ -326,12 +333,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
       ]),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (index) => setState(() => _tab = index),
+        selectedIndex: shown.indexOf(_tab),
+        onDestinationSelected: (index) => setState(() => _tab = shown[index]),
         destinations: [
           NavigationDestination(
               icon: const Icon(Icons.today), label: strings.text('today')),
-          NavigationDestination(
+          if (writes)
+            NavigationDestination(
               icon: const Icon(Icons.edit_note),
               label: strings.text('workLogTab')),
           NavigationDestination(
