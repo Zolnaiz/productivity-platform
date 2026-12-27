@@ -13,6 +13,8 @@
  *     text, which can hold whatever a database error quoted.
  */
 
+import { safePath } from '../logging/log-safe';
+
 /** How often the same trouble is said again. */
 export const ALERT_INTERVAL_MS = 15 * 60 * 1000;
 
@@ -40,7 +42,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The route a request hit, without its query and with ids as ":id", so one broken page is one kind of trouble. */
 export const routeOf = (url: string) =>
-  (url.split('?')[0] || '/')
+  safePath(url.split('?')[0] || '/')
     .split('/')
     .map((part) => (UUID.test(part) || /^\d+$/.test(part) ? ':id' : part))
     .join('/');

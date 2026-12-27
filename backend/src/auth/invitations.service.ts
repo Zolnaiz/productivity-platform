@@ -172,7 +172,7 @@ export class InvitationsService {
       }),
     );
 
-    this.logger.log(`Invitation created for ${address} in organization ${organizationId}`);
+    this.logger.log(`Invitation ${invitation.id} created in organization ${organizationId}`);
 
     await this.deliver(address, token, organizationId);
 
@@ -291,7 +291,7 @@ export class InvitationsService {
     invitation.acceptedUserId = user.id;
     await this.invitations.save(invitation);
 
-    this.logger.log(`Invitation accepted by ${invitation.email}`);
+    this.logger.log(`Invitation ${invitation.id} accepted by user ${user.id}`);
 
     return user;
   }
