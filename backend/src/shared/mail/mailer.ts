@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
+import { maskEmail } from '../logging/log-safe';
 
 /**
  * Reaching somebody who is not looking at the application.
@@ -45,7 +46,7 @@ export class LoggingMailer implements Mailer {
   private readonly logger = new Logger('Mailer');
 
   async send(mail: OutgoingMail) {
-    this.logger.log(`Mail not sent (no transport configured): "${mail.subject}" for ${mail.to}`);
+    this.logger.log(`Mail not sent (no transport configured): "${mail.subject}" for ${maskEmail(mail.to)}`);
   }
 
   describe() {

@@ -1,6 +1,7 @@
 import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { ErrorCode, errorMessageFor } from '../errors/api-error';
+import { safeUrl } from '../logging/log-safe';
 
 /** Who hears about a request the server failed (AlertService); optional so a test can build the filter alone. */
 export interface ServerErrorListener {
@@ -102,11 +103,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
       message = errorMessageFor(ErrorCode.ValidationFailed);
     }
 
-    // Log the error
-    this.logger.error(
-      `HTTP ${status} - ${exception instanceof Error ? exception.message : message} - ${request.method} ${request.url}`,
-      exception instanceof Error ? exception.stack : '',
-    );
+    // A refusal is one line without a stack: it is the caller's, and a stack for each would bury the failures of ours.
+    const line = `HTTP ${status} ${errorCode} - ${request.method} ${safeUrl(request.originalUrl ?? request.url)} - ${requestId ?? 'no id'}`;
+    if (status >= 500) this.logger.error(`${line} - ${exception instanceof Error ? exception.message : message}`, exception instanceof Error ? exception.stack : '');
+    else this.logger.warn(line);
 
     // A failure of ours, not the caller's: the operator hears of it (STATUS P1-13). 4xx are the caller's.
     if (status >= 500) {

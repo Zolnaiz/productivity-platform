@@ -31,7 +31,7 @@ describe('the mailer a deployment runs', () => {
       body: 'Your invitation code is: super-secret-token',
     });
 
-    expect(logged.join('\n')).toContain('new@example.com');
+    expect(logged.join('\n')).toContain('n***@example.com');
     expect(logged.join('\n')).not.toContain('super-secret-token');
     spy.mockRestore();
   });

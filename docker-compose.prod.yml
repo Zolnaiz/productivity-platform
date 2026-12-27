@@ -2,10 +2,19 @@
 # attachments), cache (Redis, unused by the app today), monitoring (Prometheus, Grafana). Secrets come from
 # .env.production, which is never committed; CI validates this file against .env.production.example.
 
+# Docker keeps every line a container ever printed unless told otherwise, on the same disk as the database: a server
+# left alone for a year stops when that disk is full. Five files of 20 MB each are weeks of a busy organization's log.
+x-logging: &rotated-log
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 services:
   postgres:
     image: postgres:15-alpine
     container_name: productivity-postgres-prod
+    logging: *rotated-log
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in .env.production}
@@ -38,6 +47,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: productivity-backend-prod
+    logging: *rotated-log
     restart: unless-stopped
     depends_on:
       postgres:
@@ -133,6 +143,7 @@ services:
         VITE_API_URL: ${VITE_API_URL:?Set VITE_API_URL in .env.production}
         VITE_ENABLE_DEMO_MODE: ${VITE_ENABLE_DEMO_MODE:-false}
     container_name: productivity-admin-web-prod
+    logging: *rotated-log
     restart: unless-stopped
     depends_on:
       backend:
@@ -155,6 +166,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: productivity-redis-prod
+    logging: *rotated-log
     restart: unless-stopped
     profiles: ["cache"]
     command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.production}
@@ -171,6 +183,7 @@ services:
     # cannot change the dump format under a running deployment as :latest could.
     image: prodrigestivill/postgres-backup-local:15
     container_name: productivity-backup-prod
+    logging: *rotated-log
     restart: unless-stopped
     profiles: ["backup"]
     environment:
@@ -196,6 +209,7 @@ services:
   attachments-backup:
     image: alpine:3.20
     container_name: productivity-attachments-backup-prod
+    logging: *rotated-log
     restart: unless-stopped
     profiles: ["backup"]
     environment:
@@ -216,6 +230,7 @@ services:
   watchdog:
     image: alpine:3.20
     container_name: productivity-watchdog-prod
+    logging: *rotated-log
     restart: unless-stopped
     environment:
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
@@ -230,6 +245,7 @@ services:
   prometheus:
     image: prom/prometheus:latest
     container_name: productivity-prometheus-prod
+    logging: *rotated-log
     restart: unless-stopped
     profiles: ["monitoring"]
     ports:
@@ -243,6 +259,7 @@ services:
   grafana:
     image: grafana/grafana:latest
     container_name: productivity-grafana-prod
+    logging: *rotated-log
     restart: unless-stopped
     profiles: ["monitoring"]
     environment:
