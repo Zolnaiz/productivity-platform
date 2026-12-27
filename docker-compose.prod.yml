@@ -1,5 +1,5 @@
 # Production stack (docs/DEPLOY.md): PostgreSQL, API, web (nginx). Optional profiles: backup (database and
-# attachments), cache (Redis, unused by the app today), monitoring (Prometheus, Grafana). Secrets come from
+# attachments, checked daily), cache (Redis, unused by the app today), monitoring (Prometheus, Grafana). Secrets come from
 # .env.production, which is never committed; CI validates this file against .env.production.example.
 
 services:
@@ -208,6 +208,31 @@ services:
       - attachments_prod:/data:ro
       - ./backups:/backups
       - ./scripts/backup-attachments.sh:/usr/local/bin/backup-attachments.sh:ro
+    networks:
+      - productivity-network-prod
+
+  # Restores the newest dump into a scratch server of its own every day and reads the attachments archive, so a backup
+  # that stopped or does not load is heard of before it is needed. Not attached to the stack's database: it has only
+  # the files. The image is the live server's, so "it restores" means into what production runs.
+  # See scripts/verify-backup.sh.
+  backup-check:
+    image: postgres:15-alpine
+    container_name: productivity-backup-check-prod
+    restart: unless-stopped
+    profiles: ["backup"]
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in .env.production}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      SERVER_NAME: ${APP_BASE_URL:-productivity-platform}
+      SCHEDULE: ${BACKUP_CHECK_SCHEDULE:-0 5 * * *}
+      BACKUP_COPY_DIR: ${BACKUP_COPY_DIR:-}
+      COPY_KEEP_DAYS: ${BACKUP_COPY_KEEP_DAYS:-30}
+    command: ["sh", "-c", "mkdir -p /etc/crontabs && echo \"$$SCHEDULE sh /usr/local/bin/verify-backup.sh > /proc/1/fd/1 2>&1\" > /etc/crontabs/root && exec crond -f -l 8"]
+    volumes:
+      - ./backups:/backups
+      # Unset, this is the same folder again and the script leaves it alone.
+      - ${BACKUP_COPY_DIR:-./backups}:/copy
+      - ./scripts/verify-backup.sh:/usr/local/bin/verify-backup.sh:ro
     networks:
       - productivity-network-prod
 

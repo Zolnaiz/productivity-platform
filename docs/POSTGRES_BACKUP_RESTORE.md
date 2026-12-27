@@ -158,6 +158,26 @@ you which.
   that mounts the volume and asks the question properly.
 - Compare record counts for core tables: `projects`, `work_tasks`, `work_logs`, `time_entries`, `audit_templates`, `audit_runs`, `assessment_templates`, `assessment_responses`, and `expenses`.
 
+## The daily check
+
+With the `backup` profile on, `backup-check` runs `scripts/verify-backup.sh` every day at 05:00
+(`BACKUP_CHECK_SCHEDULE`, UTC). It restores the newest dump into a scratch PostgreSQL inside its own container, reads
+the newest attachments archive to its end, and refuses either when it is older than 26 hours. It has no connection to
+the live database. The answer is in `backups/last-check.txt`, and a failure goes to `ALERT_WEBHOOK_URL`.
+
+Set `BACKUP_COPY_DIR` to a folder on another disk, a network share or a synced folder, and each checked pair is copied
+there too. If that disk is not mounted, Docker creates an empty folder in its place and the copies land on the
+server's own disk, so look at the place itself once after setting it. The files are not encrypted.
+
+To check now:
+
+```powershell
+docker compose --env-file .env.production -f docker-compose.prod.yml -p productivity-prod exec backup-check sh /usr/local/bin/verify-backup.sh
+```
+
+This proves the files load. The list above, with the application running on the restored data, is still worth doing
+by hand after a schema change.
+
 ## Production Policy
 
 - Keep at least one daily backup and one weekly backup — of the database *and*
