@@ -27,6 +27,8 @@
 | [BACKEND_DEV_SETUP.md](BACKEND_DEV_SETUP.md) | Хөгжүүлэлтийн орчин (PostgreSQL, .env, migration) | Орчин өөрчлөгдөхөд |
 | [VERIFY.md](VERIFY.md) | Өөрчлөлтийг шалгах дараалал, тусгаарласан live шалгалт | Шалгах алхам нэмэгдэхэд |
 | [DEPLOY.md](DEPLOY.md) | Production-д гаргах товч заавар | Deploy өөрчлөгдөхөд |
+| [OPERATIONS.md](OPERATIONS.md) | Шинэ хувилбар гаргах, буцаах, эвдрэл, байгууллагууд | Ажиллуулах алхам өөрчлөгдөхөд |
+| [ADMIN_GUIDE.md](ADMIN_GUIDE.md) | Байгууллагын админы заавар | Цэс, импорт, эрх өөрчлөгдөхөд |
 | [DEPLOYMENT_RUN.md](DEPLOYMENT_RUN.md) | Deploy-ийн алхам бүр, бодит гаралт, гарсан алдаа | Шинэ deploy хийхэд |
 | [POSTGRES_BACKUP_RESTORE.md](POSTGRES_BACKUP_RESTORE.md) | Нөөцлөх, сэргээх, сэргээх дадлагын тэмдэглэл | Сэргээх дадлага бүрийн дараа |
 | [diploma/README.md](diploma/README.md) | Дипломын бичвэр, зураг, илтгэл, үзлэгийн хуваарь | Үзлэг бүрийн өмнө |
