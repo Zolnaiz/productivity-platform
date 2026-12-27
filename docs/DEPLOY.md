@@ -1,6 +1,6 @@
 # Deploy (short version)
 
-These steps deploy the production stack with Docker Compose: PostgreSQL 16, the NestJS API, and the web app behind nginx. [DEPLOYMENT_RUN.md](DEPLOYMENT_RUN.md) is the full walkthrough. It shows the output of every step and lists what went wrong on the first run. Every command below exists in this repository. The file and npm-script names were checked when this page was written.
+These steps deploy the production stack with Docker Compose: PostgreSQL 15, the NestJS API, and the web app behind nginx. [DEPLOYMENT_RUN.md](DEPLOYMENT_RUN.md) is the full walkthrough. It shows the output of every step and lists what went wrong on the first run. Every command below exists in this repository. The file and npm-script names were checked when this page was written.
 
 ## 1. Settings
 
@@ -53,7 +53,7 @@ You have two options:
 - open the web app and register. Whoever registers owns the new organisation. Others then join through **People → Invite**, one at a time or from a CSV or Excel file;
 - or seed one from `backend` with `npm run seed`. See DEPLOYMENT_RUN.md §5 for the database settings the seed needs on the command line.
 
-Several organisations can share one server. The operator lists them, and closes or reopens one, from the backend container; nothing is deleted, and a suspended organisation's people are refused from their next request:
+Several organisations can share one server. The operator lists them, and closes or reopens one, or gives it a new owner (OPERATIONS.md §4), from the backend container; nothing is deleted, and a suspended organisation's people are refused from their next request:
 
 ```bash
 docker compose --env-file .env.production -f docker-compose.prod.yml -p productivity-prod exec backend node dist/cli/organizations list
