@@ -4,17 +4,22 @@ plugins {
 }
 
 /*
-  The key a release is signed with, from android/key.properties - kept out of
-  git, like the keystore it names. Without it the release is signed with the
+  The key a release is signed with, from android/key.properties or, for every
+  checkout on this computer, from productivity-keys/ in the user's folder,
+  where scripts/new-android-key.ps1 puts it. Both are out of git, like the
+  keystore they name. Without either the release is signed with the
   debug key, which installs for testing and cannot be published or updated
   from; the build says so rather than letting it pass unnoticed.
 */
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file('key.properties')
+if (!keystorePropertiesFile.exists()) {
+    keystorePropertiesFile = new File(System.getProperty('user.home'), 'productivity-keys/key.properties')
+}
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.withReader('UTF-8') { reader -> keystoreProperties.load(reader) }
 } else {
-    logger.warn('android/key.properties not found: release builds are signed with the debug key.')
+    logger.warn('No signing key (scripts/new-android-key.ps1 makes one): release builds are signed with the debug key.')
 }
 
 android {

@@ -168,3 +168,44 @@ pp exec backup-check sh /usr/local/bin/verify-backup.sh
 **NAS-аас сэргээх:** File Explorer-ээр `\\192.168.1.10\platform-backup`-аас хамгийн сүүлийн `*.sql.gz`,
 `attachments-*.tar.gz` хоёрыг серверийн `backups\last`, `backups\attachments` руу хуулаад
 [POSTGRES_BACKUP_RESTORE.md](POSTGRES_BACKUP_RESTORE.md)-ийн командаар сэргээнэ.
+
+## 7. Android аппын гарын үсгийн түлхүүр
+
+Түлхүүр нь апп угсардаг notebook дээр, `C:\Users\<нэр>\productivity-keys` хавтсанд хоёр файлаар байна:
+`release.jks` (түлхүүр), `key.properties` (нууц үг нь). Репод орохгүй. Шинэ компьютер дээр анх удаа л
+`scripts\new-android-key.ps1`-ээр үүсгэнэ; байгаа түлхүүрийг скрипт хэзээ ч дарж бичихгүй.
+
+Энэ түлхүүр алдагдвал утсан дээрх аппыг шинэчлэх боломжгүй болж, бүх хүн устгаад дахин суулгана. Тиймээс хоёр дахь
+хуулбар заавал хэрэгтэй.
+
+**NAS дээр хуулбарлах (нэг удаа):**
+
+1. NAS дээр (ADM → **Access Control → Shared Folders**) `keys` нэртэй тусдаа хавтас үүсгэнэ. Эрх: зөвхөн та
+   **Read & Write**, бусад бүх хүн **Deny**. Нөөцийн `platform-backup` хэрэглэгчид ч эрх өгөхгүй: сервер рүү халдсан
+   хүн түлхүүрт хүрэх ёсгүй. Хавтас үүсгэхэд шифрлэх сонголт гарвал асааж, түүний нууц үгийг тусад нь хадгална.
+2. Notebook дээр File Explorer-ийн хаягийн мөрөнд `\\192.168.1.10\keys` (NAS-ын өөрийн хаяг) гэж бичиж, өөрийн
+   NAS-ын нэрээр нэвтэрнэ.
+3. Хуулна:
+
+   ```powershell
+   Copy-Item "$env:USERPROFILE\productivity-keys\*" "\\192.168.1.10\keys\"
+   ```
+
+4. Хоёр хуулбар яг ижил эсэхийг шалгана. Файл бүрийн `Hash` хоёр газарт адилхан гарах ёстой:
+
+   ```powershell
+   Get-FileHash "$env:USERPROFILE\productivity-keys\*", "\\192.168.1.10\keys\*" | Format-Table Hash, Path
+   ```
+
+И-мэйл, чат, Google Drive, USB-ээр дамжуулахгүй. Файлын агуулгыг хэнд ч илгээхгүй. Notebook солих бол NAS-аас мөн
+`productivity-keys` хавтсанд буцааж хуулна; `key.properties`-ийн `storeFile` мөр шинэ замыг заах ёстой.
+
+**Апп угсрах:**
+
+```powershell
+cd mobile-flutter; flutter build apk --release --flavor production --dart-define=API_BASE_URL=https://buteemj.mpo.mn/api -PappLinksHost=buteemj.mpo.mn
+```
+
+Урьд нь debug түлхүүрээр суулгасан утсанд шинэ апп дээрээс нь суухгүй. Тэр утсан дээр эхлээд апп доторх илгээгээгүй
+бичлэгийг илгээж дуусгаад (интернэттэй үед апп нээнэ), хуучныг устгаж, шинийг суулгана. Дараагийн шинэчлэлтүүд
+хэвийн, дээрээс нь суана.
