@@ -16,7 +16,7 @@ export interface BulkInviteResult {
   dryRun: boolean;
   total: number;
   valid: number;
-  rows: Array<{ row: number; email: string; role: string; status: 'ok' | 'error'; error?: string }>;
+  rows: Array<{ row: number; email: string; role: string; status: 'ok' | 'error'; error?: string; token?: string }>;
 }
 
 /**

@@ -1,7 +1,5 @@
 /** UC-17: what the file says of a person is theirs when they join. */
 import { INestApplication } from '@nestjs/common';
-import { DataSource } from 'typeorm';
-import { hashInvitationToken } from '../../src/auth/invitation-token';
 import { bootApp, buildTeam, clientFor, data, Team } from './app';
 
 let app: INestApplication;
@@ -28,12 +26,12 @@ it('names, places and titles the person from the file; only an administrator cho
   expect(await error(team.manager, {})).toBe('department_not_allowed');
   expect(await error(team.manager, { department: '' })).toBeUndefined();
 
-  expect(data(await team.owner.post('/auth/invitations/import', { rows: [row] })).valid).toBe(1);
+  const preview = data(await team.owner.post('/auth/invitations/import', { rows: [row], dryRun: true }));
+  expect(preview.rows[0]).not.toHaveProperty('token');
+  const [made] = data(await team.owner.post('/auth/invitations/import', { rows: [row] })).rows;
+  expect(made.status).toBe('ok');
 
-  // The file's answer never carries a token, so the link is made again here the way the mail would hold it.
-  await app.get(DataSource).query('UPDATE invitations SET token_hash = $1 WHERE email = $2', [hashInvitationToken(email), email]);
-
-  const link = `/auth/invitations/token/${encodeURIComponent(email)}`;
+  const link = `/auth/invitations/token/${encodeURIComponent(made.token)}`;
   expect(data(await team.anonymous.get(link))).toMatchObject({ email, firstName: 'Bat', lastName: 'Dorj' });
   expect((await team.anonymous.post(`${link}/accept`, { firstName: 'Bat', lastName: 'Dorj', password: 'Password123' })).status).toBe(201);
 

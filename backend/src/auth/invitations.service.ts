@@ -74,6 +74,8 @@ export interface BulkInviteResult {
   email: string;
   role: string;
   status: 'ok' | 'error';
+  /** For the inviter to pass on, once, as a single invitation's is: where no mail is set up nothing else reaches them. */
+  token?: string;
   error?: BulkInviteError;
 }
 
@@ -240,15 +242,16 @@ export class InvitationsService {
         results.push({ ...base, status: 'error', error });
         continue;
       }
+      let token: string | undefined;
       if (!dryRun) {
-        await this.invite(email, role, inviter, {
+        ({ token } = await this.invite(email, role, inviter, {
           firstName: firstName || undefined,
           lastName: lastName || undefined,
           position: position || undefined,
           departmentId: department?.id,
-        });
+        }));
       }
-      results.push({ ...base, status: 'ok' });
+      results.push({ ...base, status: 'ok', ...(token ? { token } : {}) });
     }
 
     return {
