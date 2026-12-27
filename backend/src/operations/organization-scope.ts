@@ -3,14 +3,53 @@
  * only if it belongs to it (404 otherwise) and checks department membership.
  */
 import { ConfigService } from '@nestjs/config';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { noteAuditBefore } from '../audit/audit-context';
+import { User } from '../users/entities/user.entity';
+import { Project } from './entities/project.entity';
 
 type CurrentUser = {
   id?: string;
   role?: string;
   organizationId?: string;
+};
+
+/**
+ * Whether a person named in a request is one of the organization's own.
+ *
+ * The id arrives from the client. Unchecked, work, a project or a department could be put in the name of somebody in
+ * another workspace, who would then be told - and emailed - about it. True without a users repository: the services
+ * built by hand in the specs have none, the application always does.
+ */
+export const isMember = async (
+  users: Repository<User> | undefined,
+  userId: string | null | undefined,
+  organizationId: string | null | undefined,
+) => {
+  if (!userId || !organizationId || !users) return true;
+  return Boolean(await users.findOne({ where: { id: userId, organizationId } }));
+};
+
+/** Refuses a person from outside the organization; `field` says which one of the request's it was. */
+export const assertMember = async (
+  users: Repository<User> | undefined,
+  userId: string | null | undefined,
+  organizationId: string | null | undefined,
+  field: string,
+) => {
+  if (!(await isMember(users, userId, organizationId))) throw apiError(ErrorCode.ValidationFailed, field);
+};
+
+/** Refuses a project of another organization, with the same not-found answer as one that does not exist. */
+export const assertOwnProject = async (
+  projects: Repository<Project>,
+  projectId: string | null | undefined,
+  organizationId: string | null | undefined,
+) => {
+  if (!projectId) return;
+  const project = await projects.findOne({ where: { id: projectId, organizationId: organizationId ?? IsNull() } });
+  if (!project) throw apiError(ErrorCode.ResourceNotFound, 'Project');
 };
 
 /**

@@ -35,7 +35,7 @@ import { PlanChanges } from './layout-merge';
 import { TaskRecords } from './task-records';
 import { AuditRecords } from './audit-records';
 import { scoreFromAnswers, unanswered } from './audit-score';
-import { OrganizationScope } from './organization-scope';
+import { assertMember, assertOwnProject, OrganizationScope } from './organization-scope';
 import { NotificationsService } from './notifications.service';
 import { noteAuditBefore } from '../audit/audit-context';
 import { dayIn, organizationTimeZone, todayIn } from './task-completion';
@@ -132,17 +132,19 @@ export class OperationsService {
     return departments.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   }
 
-  createDepartment(payload: Partial<Department>, user: CurrentUser) {
-    return this.departments.save(
-      this.departments.create({
-        ...payload,
-        organizationId: this.scope.resolveOrganizationId(user, payload.organizationId),
-      }),
-    );
+  async createDepartment(payload: Partial<Department>, user: CurrentUser) {
+    const organizationId = this.scope.resolveOrganizationId(user, payload.organizationId);
+    await assertMember(this.users, payload.managerId, organizationId, 'managerId');
+
+    return this.departments.save(this.departments.create({ ...payload, organizationId }));
   }
 
   async updateDepartment(id: string, payload: Partial<Department>, user: CurrentUser) {
     const department = await this.scope.findOneScoped(this.departments, id, user, 'Department');
+    // Only a new manager is checked: a department whose manager has since left can still be renamed.
+    if (payload.managerId && payload.managerId !== department.managerId) {
+      await assertMember(this.users, payload.managerId, department.organizationId, 'managerId');
+    }
     this.scope.assignWithoutOrganizationChange(department, payload);
 
     return this.departments.save(department);
@@ -248,10 +250,12 @@ export class OperationsService {
     );
   }
 
-  createProject(payload: Partial<Project>, user: CurrentUser) {
+  async createProject(payload: Partial<Project>, user: CurrentUser) {
+    const organizationId = this.scope.resolveOrganizationId(user, payload.organizationId);
+    await assertMember(this.users, payload.ownerId, organizationId, 'ownerId');
     const project = this.projects.create({
       ...payload,
-      organizationId: this.scope.resolveOrganizationId(user, payload.organizationId),
+      organizationId,
       ownerId: payload.ownerId || user?.id,
     });
     return this.projects.save(project);
@@ -259,6 +263,9 @@ export class OperationsService {
 
   async updateProject(id: string, payload: Partial<Project>, user: CurrentUser) {
     const project = await this.scope.findOneScoped(this.projects, id, user, 'Project');
+    if (payload.ownerId && payload.ownerId !== project.ownerId) {
+      await assertMember(this.users, payload.ownerId, project.organizationId, 'ownerId');
+    }
     this.scope.assignWithoutOrganizationChange(project, payload);
     return this.projects.save(project);
   }
@@ -567,7 +574,9 @@ export class OperationsService {
     });
   }
 
-  createExpense(payload: Partial<ExpenseItem>, user: CurrentUser) {
+  async createExpense(payload: Partial<ExpenseItem>, user: CurrentUser) {
+    const organizationId = this.scope.resolveOrganizationId(user, payload.organizationId);
+    await assertOwnProject(this.projects, payload.projectId, organizationId);
     const expense = this.expenses.create({
       ...payload,
       /*
@@ -576,7 +585,7 @@ export class OperationsService {
         own expenses by this id - so nobody's were ever theirs.
       */
       submittedBy: user?.id ?? payload.submittedBy,
-      organizationId: this.scope.resolveOrganizationId(user, payload.organizationId),
+      organizationId,
       expenseDate: payload.expenseDate || todayIn(),
       /*
         A claim starts as a draft or as submitted, never decided. Anybody may
@@ -590,6 +599,9 @@ export class OperationsService {
 
   async updateExpense(id: string, payload: Partial<ExpenseItem>, user: CurrentUser) {
     const expense = await this.scope.findOneScoped(this.expenses, id, user, 'Expense');
+    if (payload.projectId && payload.projectId !== expense.projectId) {
+      await assertOwnProject(this.projects, payload.projectId, expense.organizationId);
+    }
 
     // Approving or rejecting is a decision about somebody else's claim, as with
     // documents and requests (SELF_REVIEW): a manager's own expense goes to another.

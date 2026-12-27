@@ -144,10 +144,10 @@ describe('OperationsService organization scoping', () => {
     expect(() => service.findProjects({ id: 'user-1' })).toThrow(UnauthorizedException);
   });
 
-  it('rejects create payload organization when authenticated context has no organization', () => {
+  it('rejects create payload organization when authenticated context has no organization', async () => {
     const { service } = createService(false);
 
-    expect(() =>
+    await expect(
       service.createProject(
         {
           name: 'Payload scoped project',
@@ -155,7 +155,7 @@ describe('OperationsService organization scoping', () => {
         } as any,
         { id: 'user-1' },
       ),
-    ).toThrow(UnauthorizedException);
+    ).rejects.toThrow(UnauthorizedException);
   });
 
   it('allows unscoped reads only when public operations are explicitly enabled', async () => {
