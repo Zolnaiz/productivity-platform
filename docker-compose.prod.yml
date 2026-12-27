@@ -263,8 +263,11 @@ services:
   # the files. The image is the live server's, so "it restores" means into what production runs.
   # See scripts/verify-backup.sh.
   backup-check:
-    image: postgres:15-alpine
+    build:
+      context: ./scripts
+      dockerfile: backup-check.Dockerfile
     container_name: productivity-backup-check-prod
+    logging: *rotated-log
     restart: unless-stopped
     profiles: ["backup"]
     environment:
@@ -274,6 +277,10 @@ services:
       SCHEDULE: ${BACKUP_CHECK_SCHEDULE:-0 5 * * *}
       BACKUP_COPY_DIR: ${BACKUP_COPY_DIR:-}
       COPY_KEEP_DAYS: ${BACKUP_COPY_KEEP_DAYS:-30}
+      BACKUP_NAS_SHARE: ${BACKUP_NAS_SHARE:-}
+      BACKUP_NAS_DIR: ${BACKUP_NAS_DIR:-/}
+      BACKUP_NAS_USER: ${BACKUP_NAS_USER:-}
+      BACKUP_NAS_PASSWORD: ${BACKUP_NAS_PASSWORD:-}
     command: ["sh", "-c", "mkdir -p /etc/crontabs && echo \"$$SCHEDULE sh /usr/local/bin/verify-backup.sh > /proc/1/fd/1 2>&1\" > /etc/crontabs/root && exec crond -f -l 8"]
     volumes:
       - ./backups:/backups

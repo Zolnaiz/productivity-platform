@@ -165,8 +165,11 @@ With the `backup` profile on, `backup-check` runs `scripts/verify-backup.sh` eve
 the newest attachments archive to its end, and refuses either when it is older than 26 hours. It has no connection to
 the live database. The answer is in `backups/last-check.txt`, and a failure goes to `ALERT_WEBHOOK_URL`.
 
-Set `BACKUP_COPY_DIR` to a folder on another disk, a network share or a synced folder, and each checked pair is copied
-there too. If that disk is not mounted, Docker creates an empty folder in its place and the copies land on the
+With `BACKUP_NAS_SHARE` and its account set, each checked pair is also put on a NAS over SMB 3 with encryption, read
+back and compared; a NAS that is off or full is a failed check, and is said so. Setting one up, and getting a copy
+back from it: OPERATIONS.md §6.
+
+Set `BACKUP_COPY_DIR` to a folder on another disk or a synced folder, and each checked pair is copied there too. If that disk is not mounted, Docker creates an empty folder in its place and the copies land on the
 server's own disk, so look at the place itself once after setting it. The files are not encrypted.
 
 To check now:
