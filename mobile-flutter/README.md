@@ -71,20 +71,14 @@ typed into the sign-in screen as `http://` fails its check there. Debug builds
 also allow a LAN address, for testing against a computer on the same Wi-Fi.
 
 The APK is in `build/app/outputs/flutter-apk/app-production-release.apk`. To
-sign it with the organization's own key rather than the debug key, create
-`android/key.properties` (git ignores it, and the keystore):
-
-```properties
-storeFile=C:/path/to/release.jks
-storePassword=...
-keyAlias=release
-keyPassword=...
-```
-
-Without it the build warns and signs with the debug key, which installs for
-testing but cannot be published or updated from. Keep the keystore and its
-passwords somewhere backed up: an app signed with a lost key cannot be
-updated in place.
+sign it with the organization's own key rather than the debug key, run
+`scripts/new-android-key.ps1` once. It puts the key and its password in
+`productivity-keys` in your user folder, outside the repository, and the
+build finds them there. (`android/key.properties`, which git ignores, wins
+over it when there is one.) Without either the build warns and signs with the
+debug key, which installs for testing but cannot be published or updated from.
+Keep a second copy of both files (`docs/OPERATIONS.md` section 7): an app
+signed with a lost key cannot be updated in place.
 
 The release build shrinks the code, and was checked to install and open on
 an Android 35 emulator; the first attempt crashed on launch, because a

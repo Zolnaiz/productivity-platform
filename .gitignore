@@ -136,6 +136,11 @@ secrets/
 *.pem
 *.key
 *.crt
+# The Android signing key and its password (scripts/new-android-key.ps1), wherever somebody puts them.
+*.jks
+*.keystore
+key.properties
+productivity-keys/
 
 # Project specific
 uploads/
