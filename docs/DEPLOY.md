@@ -44,7 +44,7 @@ From Git Bash, put `MSYS_NO_PATHCONV=1` in front of every `docker compose` comma
 
 `DB_MIGRATIONS_RUN=true` is the Compose default, so migrations are applied when the API starts. To apply them by hand from `backend` with the production database settings, run `npm run migration:run`. To undo the last one, run `npm run migration:revert`.
 
-These services are optional and are switched on with `--profile`: `cache` (Redis), `backup` (scheduled `pg_dump`) and `monitoring` (Prometheus and Grafana).
+These services are optional and are switched on with `--profile`: `cache` (Redis), `backup` (scheduled `pg_dump` and attachments archive, both proved restorable every day; see POSTGRES_BACKUP_RESTORE.md) and `monitoring` (Prometheus and Grafana).
 
 ## 3. First organisation
 

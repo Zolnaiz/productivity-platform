@@ -370,6 +370,9 @@ jobs:
       - name: Validate cache production profile
         run: docker compose --env-file .env.production.example -f docker-compose.prod.yml --profile cache config > /dev/null
 
+      - name: Test the backup check
+        run: docker run --rm -v "$PWD/scripts:/scripts:ro" postgres:15-alpine sh /scripts/verify-backup.test.sh
+
       - name: Validate backup production profile
         run: docker compose --env-file .env.production.example -f docker-compose.prod.yml --profile backup config > /dev/null
 
