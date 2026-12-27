@@ -27,6 +27,7 @@ const allowed: Record<string, string> = {
   'pages/AccountPage.tsx': 'language names',
   // Recognises the Mongolian column headings and role words people type in their own spreadsheets.
   'utils/sheetImport.ts': 'spreadsheet headings people write',
+  'utils/taskSheet.ts': 'spreadsheet headings people write',
 };
 
 const isComment = (line: string) => /^\s*(\/\/|\*|\/\*|\{\/\*)/.test(line);

@@ -30,6 +30,8 @@ export const useTaskList = (canAssign: boolean, me?: string) => {
   const [overLimit, setOverLimit] = useState<TaskDraft | null>(null);
   /** Tasks made on this visit, newest first: they head their column, so what was just added is seen. */
   const [made, setMade] = useState<string[]>([]);
+  /** Raised to read everything again, when many records changed at once (an import). */
+  const [reading, setReading] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -49,7 +51,7 @@ export const useTaskList = (canAssign: boolean, me?: string) => {
       active = false;
     };
     // Once per visit: the words of a failure may be in the other language after a switch, the records do not change.
-  }, [canAssign]);
+  }, [canAssign, reading]);
 
   /** Everybody in my own department, me included; empty when nobody has said which one is mine. */
   const unit = useMemo(() => {
@@ -182,6 +184,7 @@ export const useTaskList = (canAssign: boolean, me?: string) => {
     error, notice, overLimit: Boolean(overLimit),
     clearNotice: () => setNotice(null),
     clearError: () => setError(null),
+    readAgain: () => setReading((count) => count + 1),
     create, askAdministrator, update, move, handIn, reviewed, remove,
   };
 };

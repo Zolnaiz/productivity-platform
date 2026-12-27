@@ -6,7 +6,7 @@
  * rules of what is shown where are components/tasks/board.ts; this page puts them together.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Button from '../components/common/Button';
@@ -18,6 +18,7 @@ import { raisedTitle } from '../components/common/raisedText';
 import {
   BoardFilter, byFinished, bySoonest, finishedThisWeek, inScope, isLate, isOpen, shownBy, TASK_COLUMNS,
 } from '../components/tasks/board';
+import ImportTasks from '../components/tasks/ImportTasks';
 import NewTaskForm, { TASK_PRIORITIES, TaskDraft } from '../components/tasks/NewTaskForm';
 import TaskCard from '../components/tasks/TaskCard';
 import TaskColumn from '../components/tasks/TaskColumn';
@@ -28,6 +29,7 @@ import TaskPanel from '../components/tasks/TaskPanel';
 import TaskTable from '../components/tasks/TaskTable';
 import { useTaskList } from '../components/tasks/useTaskList';
 import { useAuth } from '../contexts/AuthContext';
+import { isDemoMode } from '../services/api';
 import { fiveSLayoutService } from '../services/fiveSLayout.service';
 import { FiveSLayoutPlan } from '../types/fiveS.types';
 import { WorkTask } from '../types/operations.types';
@@ -55,11 +57,14 @@ const TasksPage: React.FC = () => {
   // anybody else, so they are offered only where they would work.
   const canAssign = hasPermission('tasks:create');
   const canDelete = hasPermission('tasks:delete');
+  // Bringing the organization's work in from a file; the demo has no server to check it.
+  const canImport = hasPermission('org:update') && !isDemoMode();
   const { taskId } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [view, setView] = useState<View>(readView);
   const [form, setForm] = useState<Partial<TaskDraft> | null>(null);
+  const [importing, setImporting] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<WorkTask | null>(null);
   const [plans, setPlans] = useState<FiveSLayoutPlan[] | null>(null);
   const list = useTaskList(canAssign, user?.id);
@@ -213,6 +218,11 @@ const TasksPage: React.FC = () => {
             value={view}
             onChange={chooseView}
           />
+          {canImport && (
+            <Button icon={Upload} type="button" size="touch" variant="secondary" onClick={() => setImporting(true)}>
+              {t('taskImport.open')}
+            </Button>
+          )}
           {canAssign && (
             <Button icon={Plus} type="button" size="touch" onClick={() => {
               // An error left from something else is not this form's.
@@ -351,6 +361,10 @@ const TasksPage: React.FC = () => {
           }}
           onCancel={() => setForm(null)}
         />
+      </Modal>
+
+      <Modal isOpen={importing} onClose={() => setImporting(false)} title={t('taskImport.title')}>
+        <ImportTasks onDone={list.readAgain} />
       </Modal>
 
       <ConfirmDialog
