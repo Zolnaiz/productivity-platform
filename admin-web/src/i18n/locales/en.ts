@@ -1034,6 +1034,7 @@ const en = {
     title: 'Morning huddle',
     subtitle: 'Ten minutes at the start of the shift: yesterday, today, and what needs a decision',
     readAt: 'read at {{time}}',
+    notAllRead: 'Some records could not be read. The figures shown are the last ones that came.',
     department: 'For',
     everybody: 'Everybody',
     fullScreen: 'Full screen',
@@ -1199,6 +1200,7 @@ const en = {
     someone: 'Someone',
   },
   myDay: {
+    checksNotRead: 'The 5S areas could not be read. A check due today may be missing here.',
     title: 'To do',
     allWork: 'All work',
     addLabel: 'Add a task for myself',
@@ -1263,6 +1265,7 @@ const en = {
     noneWaiting: 'nothing is waiting',
   },
   decisions: {
+    notAllRead: 'Some lists could not be read. More may be waiting for you than is shown here.',
     title: 'Waiting for your decision',
     none: 'Nothing is waiting for your decision.',
     kind: {

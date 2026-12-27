@@ -22,18 +22,19 @@ import { raisedTitle } from '../common/raisedText';
 import { dueInWords } from './myDay';
 import { Decision, decisionsFor } from './managerDay';
 import { DECISIONS_ID } from './ManagerFigures';
-import type { ChangeHome, HomeDay } from './useHomeDay';
+import type { ChangeHome, HomeDay, HomeFailures } from './useHomeDay';
 
 /** Lines shown before "show the rest". */
 const SHOWN = 6;
 
 interface DecisionListProps {
   day: HomeDay;
+  failed: HomeFailures;
   change: ChangeHome;
   assign: (taskId: string, userId: string) => Promise<'given' | 'asked'>;
 }
 
-const DecisionList: React.FC<DecisionListProps> = ({ day, change, assign }) => {
+const DecisionList: React.FC<DecisionListProps> = ({ day, failed, change, assign }) => {
   const { t } = useTranslation();
   const { user, hasPermission } = useAuth();
   const [busy, setBusy] = useState<string | null>(null);
@@ -49,6 +50,14 @@ const DecisionList: React.FC<DecisionListProps> = ({ day, change, assign }) => {
 
   const today = localDay();
   const decisions = decisionsFor(day, user.id, today, hasPermission('deliverables:review'));
+  // "Nothing waits for you" is said only when every list it stands on has been read.
+  const lists = [
+    'requests' as const,
+    ...(hasPermission('ideas:review') ? ['ideas' as const] : []),
+    ...(hasPermission('expenses:update') ? ['expenses' as const] : []),
+  ];
+  const notRead = lists.some((key) => failed.has(key));
+  const whole = lists.every((key) => day[key]);
   const shown = all ? decisions : decisions.slice(0, SHOWN);
 
   const hoursOf = new Map((day.team ?? []).map((person) => [person.userId, person.hours]));
@@ -225,6 +234,11 @@ const DecisionList: React.FC<DecisionListProps> = ({ day, change, assign }) => {
           {notice}
         </p>
       )}
+      {notRead && (
+        <p role="alert" className="mx-5 mb-3 text-sm text-amber-800 dark:text-amber-300">
+          {t('decisions.notAllRead')}
+        </p>
+      )}
       <ul>
         {shown.map((decision) => {
           const line = lineOf(decision);
@@ -277,7 +291,7 @@ const DecisionList: React.FC<DecisionListProps> = ({ day, change, assign }) => {
           );
         })}
       </ul>
-      {!decisions.length && <p className="px-5 pb-5 text-[15px] text-gray-600 dark:text-gray-400">{t('decisions.none')}</p>}
+      {whole && !decisions.length && <p className="px-5 pb-5 text-[15px] text-gray-600 dark:text-gray-400">{t('decisions.none')}</p>}
       {shown.length < decisions.length && (
         <button
           type="button"

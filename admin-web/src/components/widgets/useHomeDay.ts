@@ -3,11 +3,13 @@
  * hours for everybody, and - for whoever runs other people's work - the team's load and what waits for a decision.
  *
  * Each list is read on its own, so one the server refuses leaves out only what stands on it. A list that is not
- * there yet, or was refused, is undefined: a widget then says nothing rather than "0". Only what the person's
+ * there yet, or was refused, is undefined: a widget then says nothing rather than "0". Those that could not be read
+ * are named in `failed`, so a list that stands on several says it is not whole (DecisionList, MyDayCard). Only what the person's
  * permissions allow is asked for (e2e/operator.spec.ts fails on a refused request).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { errorCodeOf } from '../../i18n/apiError';
 import { checkinService, mondayOf, WeeklyCheckin } from '../../services/checkin.service';
 import { financeService } from '../../services/finance.service';
 import { fiveSLayoutService } from '../../services/fiveSLayout.service';
@@ -45,6 +47,8 @@ interface HomeRecords {
 }
 
 export type HomeDay = Partial<HomeRecords>;
+/** The lists that could not be read. */
+export type HomeFailures = ReadonlySet<keyof HomeRecords>;
 
 /** Puts a changed copy of one list in place; nothing happens while that list is not there. */
 export type ChangeHome = <K extends keyof HomeRecords>(key: K, next: (current: HomeRecords[K]) => HomeRecords[K]) => void;
@@ -56,11 +60,23 @@ export const useHomeDay = (manager: boolean) => {
   /** Of my tasks, the one list the page cannot do without. */
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
 
+  const [failed, setFailed] = useState<HomeFailures>(new Set());
+
   const read = useCallback(
     <K extends keyof HomeRecords>(key: K, request: () => Promise<HomeRecords[K]>) =>
       Promise.resolve()
         .then(request)
-        .then((value) => setDay((current) => ({ ...current, [key]: value }))),
+        .then(
+          (value) => {
+            setDay((current) => ({ ...current, [key]: value }));
+            setFailed((current) => (current.has(key) ? new Set([...current].filter((each) => each !== key)) : current));
+          },
+          (failure) => {
+            // Refused to this person for good is not a list that went missing.
+            if (errorCodeOf(failure) !== 'ACCESS_DENIED') setFailed((current) => new Set(current).add(key));
+            throw failure;
+          },
+        ),
     [],
   );
 
@@ -119,5 +135,5 @@ export const useHomeDay = (manager: boolean) => {
     [change, refreshTeam],
   );
 
-  return { day, state, change, assign };
+  return { day, failed, state, change, assign };
 };

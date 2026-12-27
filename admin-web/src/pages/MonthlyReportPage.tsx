@@ -3,7 +3,7 @@
  * at, the written conclusion, two weekly lines and the month by department (components/reports/monthHead.ts). Below
  * them the full record: K1-K6 with their counts, the weekly table, history and every breakdown.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
@@ -60,6 +60,9 @@ const monthFromAddress = () => {
 const MonthlyReportPage: React.FC = () => {
   const { t } = useTranslation();
   const [selectedMonth, setSelectedMonth] = useState(() => monthFromAddress() ?? currentMonth());
+  /** The month on screen now, for an answer that comes back after another was chosen (changeClose). */
+  const shownMonth = useRef(selectedMonth);
+  shownMonth.current = selectedMonth;
   const [report, setReport] = useState<OperationsMonthlyReport | null>(null);
   /**
    * The people the report is about.
@@ -103,6 +106,9 @@ const MonthlyReportPage: React.FC = () => {
     const loadReport = async () => {
       setLoading(true);
       setError(null);
+      // The month before stays on screen under no other month's name: its close button would close the one chosen.
+      setReport(null);
+      setReopenReason(null);
 
       try {
         const reportData = await operationsService.getMonthlyReport(selectedMonth);
@@ -275,18 +281,21 @@ const MonthlyReportPage: React.FC = () => {
 
   /** Closes or reopens the month shown, and shows the report that comes back. */
   const changeClose = async (action: 'close' | 'reopen') => {
+    const month = selectedMonth;
     setChangingClose(true);
     setError(null);
 
     try {
       const next =
         action === 'close'
-          ? await operationsService.closeMonth(selectedMonth)
-          : await operationsService.reopenMonth(selectedMonth, (reopenReason ?? '').trim());
+          ? await operationsService.closeMonth(month)
+          : await operationsService.reopenMonth(month, (reopenReason ?? '').trim());
+      // Another month was chosen while this one was being closed: its own report is on screen now.
+      if (month !== shownMonth.current) return;
       setReopenReason(null);
       setReport(next);
     } catch (closeError) {
-      setError(apiErrorMessage(closeError, t));
+      if (month === shownMonth.current) setError(apiErrorMessage(closeError, t));
     } finally {
       setChangingClose(false);
     }

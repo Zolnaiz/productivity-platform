@@ -20,7 +20,7 @@ import { raisedTitle } from '../common/raisedText';
 import { areaName } from '../fives/areas';
 import { zonePath } from '../fives/zoneLink';
 import { DayGroupKey, DayLine, dueInWords, groupMyDay } from './myDay';
-import type { ChangeHome, HomeDay } from './useHomeDay';
+import type { ChangeHome, HomeDay, HomeFailures } from './useHomeDay';
 
 /** Lines shown under a heading before "show the rest". */
 const SHOWN = 6;
@@ -35,10 +35,11 @@ const headingTone: Record<DayGroupKey, string> = {
 
 interface MyDayCardProps {
   day: HomeDay;
+  failed: HomeFailures;
   change: ChangeHome;
 }
 
-const MyDayCard: React.FC<MyDayCardProps> = ({ day, change }) => {
+const MyDayCard: React.FC<MyDayCardProps> = ({ day, failed, change }) => {
   const { t } = useTranslation();
   const { user, hasPermission } = useAuth();
   const notSaved = useSaveFailure();
@@ -216,7 +217,13 @@ const MyDayCard: React.FC<MyDayCardProps> = ({ day, change }) => {
           </section>
         );
       })}
-      {!groups.length && (
+      {failed.has('plans') && (
+        <p role="alert" className="px-5 pt-3 text-sm text-amber-800 dark:text-amber-300">
+          {t('myDay.checksNotRead')}
+        </p>
+      )}
+      {/* An area to check may still be on its way: the day is called clear only once the areas are read. */}
+      {day.plans && !groups.length && (
         <p className="px-5 pt-3 text-[15px] text-gray-600 dark:text-gray-400" data-testid="my-day-clear">
           {t('myDay.clear')}
         </p>

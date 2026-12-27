@@ -9,7 +9,7 @@ import { WorkTask } from '../../types/operations.types';
 import { TeamUser } from '../../types/people.types';
 import DecisionList from './DecisionList';
 import TeamLoadCard from './TeamLoadCard';
-import type { ChangeHome, HomeDay } from './useHomeDay';
+import type { ChangeHome, HomeDay, HomeFailures } from './useHomeDay';
 
 const mocks = vi.hoisted(() => ({ approve: vi.fn(), returnRequest: vi.fn(), reviewIdea: vi.fn(), assign: vi.fn() }));
 
@@ -32,12 +32,14 @@ const start: HomeDay = {
   ],
 };
 
+const none: HomeFailures = new Set();
+
 const Page = () => {
   const [day, setDay] = useState(start);
   const change = useCallback<ChangeHome>((key, next) => setDay((current) => ({ ...current, [key]: next(current[key]!) })), []);
   return (
     <MemoryRouter>
-      <DecisionList day={day} change={change} assign={mocks.assign} />
+      <DecisionList day={day} failed={none} change={change} assign={mocks.assign} />
       <TeamLoadCard day={day} assign={mocks.assign} />
     </MemoryRouter>
   );
@@ -101,5 +103,25 @@ describe('decisions on the home page', () => {
 
     fireEvent.click(card.getByRole('button', { name: 'Move' }));
     await waitFor(() => expect(mocks.assign.mock.calls).toEqual([['t8', 'b'], ['t9', 'b']]));
+  });
+});
+
+describe('decisions that could not all be read', () => {
+  const show = (day: HomeDay, failed: HomeFailures) =>
+    render(
+      <MemoryRouter>
+        <DecisionList day={{ tasks: [], ...day }} failed={failed} change={vi.fn()} assign={mocks.assign} />
+      </MemoryRouter>,
+    );
+
+  it('says a list is missing instead of saying that nothing waits', () => {
+    show({ ideas: [], expenses: [] }, new Set(['requests']));
+    expect(screen.getByRole('alert').textContent).toContain('could not be read');
+    expect(screen.queryByText('Nothing is waiting for your decision.')).toBeNull();
+  });
+
+  it('says nothing waits once every list is read', () => {
+    show({ requests: [], ideas: [], expenses: [] }, none);
+    expect(screen.getByText('Nothing is waiting for your decision.')).toBeTruthy();
   });
 });

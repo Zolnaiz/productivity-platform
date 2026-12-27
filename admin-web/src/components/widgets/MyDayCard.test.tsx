@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FiveSLayoutPlan } from '../../types/fiveS.types';
 import { WorkTask } from '../../types/operations.types';
 import MyDayCard from './MyDayCard';
-import type { ChangeHome, HomeDay } from './useHomeDay';
+import type { ChangeHome, HomeDay, HomeFailures } from './useHomeDay';
 
 const mocks = vi.hoisted(() => ({ updateTask: vi.fn(), createOwnTask: vi.fn(), removeOwnTask: vi.fn(), can: vi.fn() }));
 
@@ -14,10 +14,10 @@ vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1
 vi.mock('../../services/operations.service', () => ({ operationsService: mocks }));
 
 /** The card on the page's own state, as useHomeDay keeps it. */
-const Page = ({ start }: { start: HomeDay }) => {
+const Page = ({ start, failed = new Set() }: { start: HomeDay; failed?: HomeFailures }) => {
   const [day, setDay] = useState(start);
   const change = useCallback<ChangeHome>((key, next) => setDay((current) => ({ ...current, [key]: next(current[key]!) })), []);
-  return <MyDayCard day={day} change={change} />;
+  return <MyDayCard day={day} failed={failed} change={change} />;
 };
 
 const renderCard = (tasks: WorkTask[], rest: HomeDay = {}) =>
@@ -64,8 +64,18 @@ describe('my day', () => {
     expect(upcoming).toContain('monday 28/9');
   });
 
+  it('does not call the day clear when the areas to check could not be read', () => {
+    render(
+      <MemoryRouter>
+        <Page start={{ tasks: [] }} failed={new Set(['plans'])} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('alert').textContent).toContain('could not be read');
+    expect(screen.queryByTestId('my-day-clear')).toBeNull();
+  });
+
   it('says so when nothing of mine is late or due', () => {
-    renderCard([]);
+    renderCard([], { plans: [] });
     expect(screen.getByTestId('my-day-clear')).toBeTruthy();
   });
 

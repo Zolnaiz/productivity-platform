@@ -56,7 +56,7 @@ const OperationsDashboardPage: React.FC = () => {
   const manager = runsOthersWork(user?.roles || []);
   const now = new Date();
   const firstName = (user?.name || '').split(' ')[0];
-  const { day, state, change, assign } = useHomeDay(manager);
+  const { day, failed, state, change, assign } = useHomeDay(manager);
   const [summary, setSummary] = useState<OperationsSummary | null>(null);
   const [actions, setActions] = useState<ActionItem[]>([]);
   // The person's own order of widgets (M10); the page's default until theirs arrives, and when it cannot be read.
@@ -102,9 +102,9 @@ const OperationsDashboardPage: React.FC = () => {
     // Until the organization is set up, that is the first thing an administrator does.
     setup: <SetupChecklist hideWhenDone />,
     figures: <ManagerFigures day={day} />,
-    decisions: <DecisionList day={day} change={change} assign={assign} />,
+    decisions: <DecisionList day={day} failed={failed} change={change} assign={assign} />,
     teamLoad: <TeamLoadCard day={day} assign={assign} />,
-    myDay: <MyDayCard day={day} change={change} />,
+    myDay: <MyDayCard day={day} failed={failed} change={change} />,
     dayLog: (
       <div className="space-y-5 empty:hidden">
         <DayLogCard day={day} change={change} />

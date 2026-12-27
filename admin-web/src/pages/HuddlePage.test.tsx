@@ -140,8 +140,20 @@ describe('HuddlePage', () => {
     open();
 
     expect(await screen.findAllByText('Fix the conveyor guard')).not.toHaveLength(0);
-    expect(number('below-standard')).toBe('0');
-    expect(screen.getByText('Nothing raised this week.')).toBeTruthy();
+    expect(number('below-standard')).toBe('–');
+    // The ideas were not read, so nobody can say that none was raised.
+    expect(screen.queryByText('Nothing raised this week.')).toBeNull();
+  });
+
+  it('shows a dash for what was never read, and accuses nobody of a missing check-in', async () => {
+    mocks.permissions = new Set(['checkins:team']);
+    mocks.getTasks.mockRejectedValue(new Error('offline'));
+    mocks.getTeam.mockRejectedValue(new Error('offline'));
+    open();
+    expect((await screen.findByRole('status')).textContent).toContain('could not be read');
+    expect(number('late')).toBe('–');
+    expect(number('below-standard')).toBe('1');
+    expect(screen.queryByTestId('no-checkin')).toBeNull();
   });
 
   it('reads the figures again every two minutes, while the screen is on show', async () => {

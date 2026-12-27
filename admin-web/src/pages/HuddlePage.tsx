@@ -7,7 +7,7 @@ import Select from '../components/common/Select';
 import { raisedTitle } from '../components/common/raisedText';
 import GembaAdherence from '../components/huddle/GembaAdherence';
 import { AT_RISK_DAYS } from '../components/huddle/huddle';
-import { useHuddle } from '../components/huddle/useHuddle';
+import { HuddleList, useHuddle } from '../components/huddle/useHuddle';
 import { useAuth } from '../contexts/AuthContext';
 import { memberName } from '../types/people.types';
 
@@ -27,12 +27,15 @@ const HuddlePage: React.FC = () => {
   const wall = useRef<HTMLDivElement>(null);
 
   const [departmentId, setDepartmentId] = useState('');
-  const { figures, members, departments, people, today, readAt } = useHuddle(departmentId);
+  const { figures, members, departments, people, today, readAt, known, stale } = useHuddle(departmentId);
 
   const nameOf = (id?: string) => {
     const member = members.find((candidate) => candidate.id === id);
     return member ? memberName(member) : t('huddle.nobody');
   };
+
+  /** A count, or a dash while the list it stands on has not been read. */
+  const count = (list: HuddleList, items: unknown[]) => (known.has(list) ? items.length : '–');
 
   const fullScreen = () => {
     wall.current?.requestFullscreen?.().catch(() => undefined);
@@ -79,6 +82,12 @@ const HuddlePage: React.FC = () => {
         </div>
       </div>
 
+      {stale && (
+        <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-base text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+          {t('huddle.notAllRead')}
+        </p>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-3">
         <section className={panel} aria-labelledby="huddle-yesterday">
           <h2 id="huddle-yesterday" className={heading}>
@@ -87,7 +96,7 @@ const HuddlePage: React.FC = () => {
           </h2>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <div className={big} data-testid="finished-yesterday">{figures.finishedYesterday.length}</div>
+              <div className={big} data-testid="finished-yesterday">{count('tasks', figures.finishedYesterday)}</div>
               <div className="text-sm text-gray-600 dark:text-gray-400">{t('huddle.tasksFinished')}</div>
             </div>
             <div>
@@ -112,7 +121,7 @@ const HuddlePage: React.FC = () => {
             <Sunrise className="h-5 w-5 text-amber-700 dark:text-amber-400" aria-hidden="true" />
             {t('huddle.today')}
           </h2>
-          <div className={big} data-testid="due-today">{figures.dueToday.length}</div>
+          <div className={big} data-testid="due-today">{count('tasks', figures.dueToday)}</div>
           <div className="text-sm text-gray-600 dark:text-gray-400">{t('huddle.dueToday')}</div>
           <ul className="mt-3 divide-y divide-gray-100 dark:divide-gray-700">
             {figures.dueToday.slice(0, 8).map((task) => (
@@ -131,15 +140,15 @@ const HuddlePage: React.FC = () => {
           </h2>
           <div className="grid grid-cols-3 gap-4">
             <div>
-              <div className={`${big} text-red-700 dark:text-red-300`} data-testid="late">{figures.late.length}</div>
+              <div className={`${big} text-red-700 dark:text-red-300`} data-testid="late">{count('tasks', figures.late)}</div>
               <div className="text-sm text-gray-600 dark:text-gray-400">{t('huddle.late')}</div>
             </div>
             <div>
-              <div className={big} data-testid="nobody">{figures.nobodyOnIt.length}</div>
+              <div className={big} data-testid="nobody">{count('tasks', figures.nobodyOnIt)}</div>
               <div className="text-sm text-gray-600 dark:text-gray-400">{t('huddle.nobodyOnIt')}</div>
             </div>
             <div>
-              <div className={`${big} text-amber-700 dark:text-amber-300`} data-testid="at-risk">{figures.atRisk.length}</div>
+              <div className={`${big} text-amber-700 dark:text-amber-300`} data-testid="at-risk">{count('tasks', figures.atRisk)}</div>
               <div className="text-sm text-gray-600 dark:text-gray-400">{t('huddle.atRisk', { count: AT_RISK_DAYS })}</div>
             </div>
           </div>
@@ -172,11 +181,11 @@ const HuddlePage: React.FC = () => {
           </h2>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <div className={big} data-testid="below-standard">{figures.belowStandard.length}</div>
+              <div className={big} data-testid="below-standard">{count('plans', figures.belowStandard)}</div>
               <div className="text-sm text-gray-600 dark:text-gray-400">{t('huddle.belowStandard')}</div>
             </div>
             <div>
-              <div className={big} data-testid="open-tags">{figures.openRedTags.length}</div>
+              <div className={big} data-testid="open-tags">{count('plans', figures.openRedTags)}</div>
               <div className="text-sm text-gray-600 dark:text-gray-400">{t('huddle.openRedTags')}</div>
             </div>
           </div>
@@ -203,7 +212,7 @@ const HuddlePage: React.FC = () => {
               {figures.noCheckin.map((member) => memberName(member)).join(', ')}
             </p>
           )}
-          {figures.problems.length === 0 && figures.ideasWaiting.length === 0 && (
+          {known.has('ideas') && (known.has('checkins') || !hasPermission('checkins:team')) && figures.problems.length === 0 && figures.ideasWaiting.length === 0 && (
             <p className="text-base text-gray-600 dark:text-gray-400">{t('huddle.nothingRaised')}</p>
           )}
           <ul className="space-y-2" data-testid="voices">

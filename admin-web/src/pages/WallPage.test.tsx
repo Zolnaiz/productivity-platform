@@ -59,6 +59,8 @@ describe('WallPage', () => {
       people: null,
       today,
       readAt: null,
+      known: new Set(['tasks', 'plans']),
+      stale: false,
       load: mocks.load,
     };
   });
@@ -69,6 +71,20 @@ describe('WallPage', () => {
     expect(screen.getByTestId('wall-below').textContent).toContain('1of 2 areas');
     expect(within(screen.getByRole('list', { name: 'Area scores, worst first' })).getAllByRole('listitem')[0].textContent).toContain('Storage61');
     expect(screen.getByRole('link', { name: 'Close' }).getAttribute('href')).toBe('/huddle');
+  });
+
+  it('says nothing is known, not that all is well, while the server does not answer', async () => {
+    mocks.list.mockRejectedValue(new Error('offline'));
+    mocks.huddle.value = { ...(mocks.huddle.value as object), figures: { late: [], belowStandard: [], dueToday: [] }, tasks: [], plans: [], known: new Set(), stale: true };
+    render(
+      <MemoryRouter>
+        <WallPage />
+      </MemoryRouter>,
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain('could not be read');
+    expect(screen.getByTestId('wall-late').textContent).toBe('Late tasks–');
+    expect(screen.queryByText('Nothing recorded.')).toBeNull();
+    expect(screen.getByTestId('wall-decisions').querySelector('ol')?.previousElementSibling?.tagName).toBe('H2');
   });
 
   it('gives a task to somebody on its own line, says so, and takes it off the list', async () => {

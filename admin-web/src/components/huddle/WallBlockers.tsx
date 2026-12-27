@@ -11,7 +11,8 @@ import { blockersByKind } from './wall';
 import { wallButton, wallField, wallPanel } from './wallStyles';
 
 interface WallBlockersProps {
-  blockers: Blocker[];
+  /** Null until they are read. */
+  blockers: Blocker[] | null;
   departmentId: string;
   /** Names worth offering while a place is typed: the areas. */
   places: string[];
@@ -25,7 +26,7 @@ const WallBlockers: React.FC<WallBlockersProps> = ({ blockers, departmentId, pla
   const [place, setPlace] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const groups = blockersByKind(blockers, departmentId);
+  const groups = blockersByKind(blockers ?? [], departmentId);
 
   const run = async (request: () => Promise<Blocker[]>, after?: () => void) => {
     setBusy(true);
@@ -45,7 +46,7 @@ const WallBlockers: React.FC<WallBlockersProps> = ({ blockers, departmentId, pla
       <h2 id="wall-blockers" className="mb-3 text-[1.42em] font-bold">
         {t('wall.blockers')}
       </h2>
-      {groups.length === 0 && <p className="mb-4 text-[1.17em] text-gray-300">{t('wall.noBlockers')}</p>}
+      {blockers && groups.length === 0 && <p className="mb-4 text-[1.17em] text-gray-300">{t('wall.noBlockers')}</p>}
       <ul className="mb-4">
         {groups.map((group) => (
           <li key={group.kind} className="border-t border-gray-700 py-3">

@@ -28,8 +28,10 @@ const WallPage: React.FC = () => {
   const { hasPermission } = useAuth();
   const [search] = useSearchParams();
   const departmentId = search.get('department') ?? '';
-  const { figures, tasks, plans, members, departments, people, today, readAt, load } = useHuddle(departmentId);
-  const [blockers, setBlockers] = useState<Blocker[]>([]);
+  const { figures, tasks, plans, members, departments, people, today, readAt, known, stale, load } = useHuddle(departmentId);
+  /** Null until read: the screen does not say that nothing is in the way before it knows. */
+  const [blockers, setBlockers] = useState<Blocker[] | null>(null);
+  const [blockersFailed, setBlockersFailed] = useState(false);
   /** Settled in this meeting: they do not come back as the next thing to settle. */
   const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
 
@@ -38,8 +40,12 @@ const WallPage: React.FC = () => {
     let current = true;
     blockersService
       .list()
-      .then((value) => current && setBlockers(value ?? []))
-      .catch(() => undefined);
+      .then((value) => {
+        if (!current) return;
+        setBlockers(value ?? []);
+        setBlockersFailed(false);
+      })
+      .catch(() => current && setBlockersFailed(true));
     return () => {
       current = false;
     };
@@ -59,11 +65,13 @@ const WallPage: React.FC = () => {
   const lateHolders = new Set(figures.late.map((task) => task.assigneeId).filter(Boolean)).size;
   const [year, month, day] = today.split('-').map(Number);
 
+  // A figure whose list has not been read is a dash with nothing said under it, never a nought.
   const cards = [
-    { key: 'late', value: figures.late.length, bad: figures.late.length > 0, note: figures.late.length ? t('wall.lateWith', { count: lateHolders }) : t('wall.noneLate') },
-    { key: 'below', value: figures.belowStandard.length, bad: figures.belowStandard.length > 0, note: t('wall.ofAreas', { count: areas.length }) },
+    { key: 'late', list: 'tasks' as const, value: figures.late.length, bad: figures.late.length > 0, note: figures.late.length ? t('wall.lateWith', { count: lateHolders }) : t('wall.noneLate') },
+    { key: 'below', list: 'plans' as const, value: figures.belowStandard.length, bad: figures.belowStandard.length > 0, note: t('wall.ofAreas', { count: areas.length }) },
     {
       key: 'today',
+      list: 'tasks' as const,
       value: figures.dueToday.length,
       bad: false,
       note: dueNames.length > NAMES_SHOWN ? t('wall.andMore', { names: dueNames.slice(0, NAMES_SHOWN).join(', '), count: dueNames.length - NAMES_SHOWN }) : dueNames.join(', ') || t('wall.noneToday'),
@@ -96,19 +104,26 @@ const WallPage: React.FC = () => {
         </div>
       </header>
 
+      {(stale || blockersFailed) && (
+        <p role="alert" className="rounded-2xl bg-amber-200 px-[1em] py-[0.5em] text-[1.17em] font-semibold text-amber-950">
+          {t('huddle.notAllRead')}
+        </p>
+      )}
+
       <div className="flex min-h-0 flex-1 flex-col gap-[1.1em] xl:flex-row">
         <ul className="flex flex-col gap-[0.8em] sm:flex-row xl:w-[17.5em] xl:shrink-0 xl:flex-col">
-          {cards.map(({ key, value, bad, note }) => (
+          {cards.map(({ key, list, value, bad, note }) => (
             <li key={key} className={`${wallPanel} flex flex-1 flex-col justify-center`} data-testid={`wall-${key}`}>
               <p className="text-[1.17em] font-medium">{t(`wall.${key}`, { standard: AUDIT_PASSING_SCORE })}</p>
-              <p className={`my-1 text-[4.3em] font-bold leading-none tabular-nums ${bad ? 'text-red-300' : ''}`}>{value}</p>
-              <p className="text-gray-300">{note}</p>
+              <p className={`my-1 text-[4.3em] font-bold leading-none tabular-nums ${bad ? 'text-red-300' : ''}`}>{known.has(list) ? value : '–'}</p>
+              <p className="text-gray-300">{known.has(list) && note}</p>
             </li>
           ))}
         </ul>
 
         <WallDecisions
           decisions={wallDecisions(inScope, today, settled)}
+          known={known.has('tasks')}
           people={members
             .filter((member) => member.isActive && member.role !== 'viewer')
             .map((member) => ({ id: member.id, name: memberName(member) }))

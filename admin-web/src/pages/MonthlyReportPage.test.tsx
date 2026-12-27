@@ -517,6 +517,21 @@ describe('closing a month', () => {
     );
   });
 
+  it('takes the report before off the screen when the month chosen cannot be read, and its close button with it', async () => {
+    may('reports:close');
+    serviceMocks.getMonthlyReport.mockImplementation((month: string) =>
+      month === '2026-05' ? Promise.reject(new Error('offline')) : Promise.resolve({ ...report, closed: null }),
+    );
+
+    await showJune();
+    await screen.findByRole('button', { name: 'Close month' });
+    fireEvent.change(screen.getByLabelText('Report month'), { target: { value: '2026-05' } });
+
+    expect(await screen.findByText('Could not load the monthly report.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Close month' })).toBeNull();
+    expect(screen.queryByText('Build report endpoint')).toBeNull();
+  });
+
   it('keeps the close button switched off while the month is still running', async () => {
     // Freezing it would keep a report with the rest of the month missing.
     may('reports:close');

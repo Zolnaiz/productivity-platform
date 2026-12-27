@@ -13,6 +13,8 @@ import { wallButton, wallField, wallPanel } from './wallStyles';
 
 interface WallDecisionsProps {
   decisions: WallDecision[];
+  /** Whether the tasks have been read: until then the list is not said to be empty. */
+  known: boolean;
   people: Array<{ id: string; name: string }>;
   nameOf: (id?: string) => string;
   today: string;
@@ -21,7 +23,7 @@ interface WallDecisionsProps {
   onSettled: (taskId: string) => void;
 }
 
-const WallDecisions: React.FC<WallDecisionsProps> = ({ decisions, people, nameOf, today, canDecide, onSettled }) => {
+const WallDecisions: React.FC<WallDecisionsProps> = ({ decisions, known, people, nameOf, today, canDecide, onSettled }) => {
   const { t } = useTranslation();
   /** The line being settled, and what has been chosen for it. */
   const [open, setOpen] = useState<{ id: string; act: WallAct; value: string } | null>(null);
@@ -68,7 +70,7 @@ const WallDecisions: React.FC<WallDecisionsProps> = ({ decisions, people, nameOf
       <h2 id="wall-decisions" className="mb-3 text-[1.42em] font-bold">
         {decisions.length ? t('wall.decide', { count: decisions.length }) : t('wall.decideNone')}
       </h2>
-      {decisions.length === 0 && <p className="text-[1.17em] text-gray-300">{t('wall.nothingToDecide')}</p>}
+      {known && decisions.length === 0 && <p className="text-[1.17em] text-gray-300">{t('wall.nothingToDecide')}</p>}
       <ol>
         {decisions.map((decision, index) => {
           const { task, act } = decision;
