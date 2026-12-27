@@ -1,0 +1,10 @@
+# HTTPS for the public address: the `https` service in docker-compose.prod.yml, on when its profile is.
+# Caddy gets the certificate of DOMAIN and renews it, and sends http:// visitors to https://.
+{$DOMAIN} {
+	# A browser that has been here once does not try plain http again for 30 days. This host only, never its parent
+	# domain: the organization's other sites are not ours to decide for.
+	header Strict-Transport-Security "max-age=2592000"
+
+	# nginx in the web container serves the application and passes /api on to the backend (admin-web/nginx.conf).
+	reverse_proxy admin-web:3001
+}

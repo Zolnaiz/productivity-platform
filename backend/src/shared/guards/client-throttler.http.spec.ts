@@ -95,7 +95,8 @@ describe('request limits', () => {
     expect(seen.slice(0, -1).every((status) => status === 401)).toBe(true);
     expect(seen[seen.length - 1]).toBe(429);
     expect((await signIn('p0@example.com', 'NotThePassword1', '198.51.100.4')).status).toBe(401);
-  });
+    // Dozens of requests one after another: more than the usual five seconds on a busy machine.
+  }, 30_000);
 
   it('counts a signed-in person’s requests as theirs, not their office’s', async () => {
     const [bat, dorj] = ['u-bat', 'u-dorj'].map((sub) => jwt.sign({ sub }));

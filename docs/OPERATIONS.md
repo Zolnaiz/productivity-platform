@@ -9,6 +9,23 @@
 function pp { docker compose --env-file .env.production -f docker-compose.prod.yml -p productivity-prod @args }
 ```
 
+## 0. Домэйн, и-мэйл тавих
+
+Кодод биш, зөвхөн `.env.production`-д бичнэ. Дараалал чухал:
+
+1. **DNS** (cPanel → Zone Editor): дэд домэйнд (жишээ нь `buteemj`) `A` бичлэг нэмж, серверийн нийтийн IP-г заана. Бусад
+   бичлэгт хүрэхгүй. Серверийн 80, 443 порт гаднаас нээлттэй байх ёстой.
+2. **Домэйн:** `DOMAIN=buteemj.mpo.mn`, `COMPOSE_PROFILES=https,backup`, `BIND_ADDRESS=127.0.0.1`. HTTPS гэрчилгээг
+   систем өөрөө авч, сунгана. Нийтийн IP-гүй сервер бол `https`-ийг хасаж, туннель эсвэл байгууллагын proxy ашиглана.
+3. **И-мэйл** (cPanel → Email Accounts): `noreply@mpo.mn` хайрцаг үүсгэнэ. **Connect Devices** хэсэгт бичсэн сервер,
+   портыг `SMTP_HOST`, `SMTP_PORT`-д, нууц үгийг `SMTP_PASSWORD`-д бичиж, `MAIL_TRANSPORT=smtp` болгоно.
+   Нууц үгэнд `$` байвал `$$` гэж, эсвэл бүхэлд нь дан хашилтад (`'...'`) бичнэ.
+4. `pp up -d --wait`, дараа нь туршилтын и-мэйл илгээнэ. Алдаа гарвал аль тохиргоог шалгахыг хэлнэ:
+
+   ```powershell
+   pp exec backend node dist/cli/mail-test таны@хаяг.mn
+   ```
+
 ## 1. Тогтмол шалгах
 
 | Хэзээ | Юу | Яаж |
