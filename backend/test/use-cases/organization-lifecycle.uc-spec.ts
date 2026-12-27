@@ -86,6 +86,30 @@ describe('Suspending an organization', () => {
   });
 });
 
+describe('Handing an organization over', () => {
+  it('makes one of its people the owner, the one before an administrator, and writes both in its log', async () => {
+    const [owner, manager] = [data(await team.owner.get('/auth/me')), data(await team.manager.get('/auth/me'))];
+    const stranger = data(await other.manager.get('/auth/me'));
+    await expect(runOrganizations(db, ['owner', organizationId])).rejects.toThrow(/Usage/);
+    await expect(runOrganizations(db, ['owner', organizationId, stranger.email])).rejects.toThrow(/Nobody in/);
+
+    expect(await runOrganizations(db, ['owner', organizationId, manager.email.toUpperCase()])).toMatch(/now owns/);
+    expect(await runOrganizations(db, ['owner', organizationId, manager.email])).toMatch(/already owns/);
+
+    // From the next request, on the tokens they hold: the log is the owner's alone to read.
+    expect((await team.owner.get('/audit-log')).status).toBe(403);
+    const written = await db.query("SELECT target_id, changes, before_values FROM audit_log_entries WHERE organization_id = $1 AND actor_name = 'Server operator' ORDER BY created_at", [organizationId]);
+    const role = (value: string) => ({ fields: ['role'], values: { role: value } });
+    expect(written).toHaveLength(2);
+    expect(written).toEqual(expect.arrayContaining([
+      { target_id: owner.id, changes: role('admin'), before_values: role('organization_admin') },
+      { target_id: manager.id, changes: role('organization_admin'), before_values: role('manager') },
+    ]));
+    expect(JSON.stringify(data(await team.manager.get('/audit-log')))).toContain('Server operator');
+    expect((await team.manager.post(`/users/${owner.id}/deactivate`)).status).toBeLessThan(300);
+  });
+});
+
 describe('A token already in somebody’s hands', () => {
   // The other team, last in the file: registering a team for each would meet the sign-up limit.
   const refusal = async (client: Client) => {
