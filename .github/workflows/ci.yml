@@ -57,6 +57,11 @@ jobs:
       - name: Build
         run: npm run build
 
+      # tsconfig.json lists what is built, and nothing the app imports needs this: left off the list, the command is
+      # missing from the image and only the operator who needs it finds out.
+      - name: The operator's command is in the build
+        run: node -e "require('./dist/cli/organizations')"
+
       - name: Audit
         run: npm audit --audit-level=moderate
 

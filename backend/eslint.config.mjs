@@ -11,6 +11,7 @@ export default [
       'src/app.module.ts',
       'src/app.controller.ts',
       'src/app.service.ts',
+      'src/cli/**/*.ts',
       'src/operations/**/*.ts',
       'src/shared/database/**/*.ts',
       'src/shared/filters/**/*.ts',
