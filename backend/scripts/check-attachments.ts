@@ -7,6 +7,7 @@ import { config } from 'dotenv';
 import { DataSource } from 'typeorm';
 import { Attachment } from '../src/operations/entities/attachment.entity';
 import { createAttachmentStore } from '../src/operations/attachment-store';
+import { databaseTls } from '../src/shared/database/connection';
 
 config();
 
@@ -40,7 +41,7 @@ const dataSource = new DataSource({
   username: process.env.DB_USERNAME || 'postgres',
   password: process.env.DB_PASSWORD || 'postgres',
   database: process.env.DB_DATABASE || 'questionnaire_db',
-  ssl: String(process.env.DB_SSL).toLowerCase() === 'true',
+  ssl: databaseTls((name) => process.env[name]),
   entities: [Attachment],
   synchronize: false,
   logging: false,

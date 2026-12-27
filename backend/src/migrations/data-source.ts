@@ -5,14 +5,9 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { config } from 'dotenv';
+import { databaseTls, toBoolean } from '../shared/database/connection';
 
 config();
-
-const toBoolean = (value: unknown, defaultValue = false) => {
-  if (value === undefined || value === null || value === '') return defaultValue;
-  if (typeof value === 'boolean') return value;
-  return String(value).toLowerCase() === 'true';
-};
 
 export default new DataSource({
   type: 'postgres',
@@ -21,7 +16,7 @@ export default new DataSource({
   username: process.env.DB_USERNAME || 'postgres',
   password: process.env.DB_PASSWORD || 'postgres',
   database: process.env.DB_DATABASE || 'questionnaire_db',
-  ssl: toBoolean(process.env.DB_SSL, false),
+  ssl: databaseTls((name) => process.env[name]),
   entities: [],
   // Only the operations-platform migrations run. The two 1700000000xxx files
   // belong to the legacy questionnaire schema and are deliberately excluded.

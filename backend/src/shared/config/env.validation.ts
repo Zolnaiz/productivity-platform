@@ -31,7 +31,12 @@ export const envValidationSchema = Joi.object({
     }),
   DB_LOGGING: Joi.boolean().truthy('true').falsy('false').default(false),
   DB_MIGRATIONS_RUN: Joi.boolean().truthy('true').falsy('false').default(false),
+  // TLS to the database and the limits of the connection pool; what each does is in shared/database/connection.ts.
   DB_SSL: Joi.boolean().truthy('true').falsy('false').default(false),
+  DB_SSL_CA: Joi.string().allow('').default(''),
+  DB_SSL_VERIFY: Joi.boolean().truthy('true').falsy('false').empty('').default(true),
+  DB_POOL_MAX: Joi.number().integer().min(2).max(200).default(20),
+  DB_STATEMENT_TIMEOUT_MS: Joi.number().integer().min(1000).default(30000),
   /*
     Where attachment bytes live.
 
