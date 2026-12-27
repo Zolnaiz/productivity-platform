@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import Button from '../common/Button';
 import { apiErrorMessage } from '../../i18n/apiError';
 import { BulkInviteResult, peopleService } from '../../services/people.service';
+import { downloadCsv } from '../../utils/csvFile';
+import { invitationLink } from '../../utils/invitationLink';
 import { InviteRow, invitesFromSheet, readSheet } from '../../utils/sheetImport';
 
 /**
@@ -54,6 +56,7 @@ const BulkInvite: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   };
 
   const shown = done ?? preview;
+  const links = done?.rows.flatMap((row) => (row.token ? [[row.email, invitationLink(row.token)]] : [])) ?? [];
 
   return (
     <div className="space-y-4">
@@ -110,6 +113,14 @@ const BulkInvite: React.FC<{ onDone: () => void }> = ({ onDone }) => {
               </tbody>
             </table>
           </div>
+          {links.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm text-gray-600 dark:text-gray-400">{t('bulkInvite.linksHint')}</p>
+              <Button type="button" variant="secondary" onClick={() => downloadCsv('invitations.csv', [[t('bulkInvite.email'), t('bulkInvite.link')], ...links])}>
+                {t('bulkInvite.links')}
+              </Button>
+            </div>
+          )}
           {preview && (
             <Button type="button" onClick={send} disabled={busy || preview.valid === 0}>
               {t('bulkInvite.send', { count: preview.valid })}

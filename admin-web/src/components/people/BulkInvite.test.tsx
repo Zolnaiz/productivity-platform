@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BulkInvite from './BulkInvite';
 
-const mocks = vi.hoisted(() => ({ importInvitations: vi.fn() }));
+const mocks = vi.hoisted(() => ({ importInvitations: vi.fn(), downloadCsv: vi.fn() }));
+vi.mock('../../utils/csvFile', () => ({ downloadCsv: mocks.downloadCsv }));
 vi.mock('../../services/people.service', () => ({ peopleService: mocks }));
 
 const csv = (text: string) => new File([text], 'people.csv', { type: 'text/csv' });
@@ -18,7 +19,7 @@ describe('inviting people from a file', () => {
       total: rows?.length ?? -1,
       valid: 1,
       rows: [
-        { row: 1, email: 'bat@x.mn', role: 'user', status: 'ok' },
+        { row: 1, email: 'bat@x.mn', role: 'user', status: 'ok', ...(dryRun ? {} : { token: 'only copy' }) },
         { row: 2, email: 'bad', role: 'user', status: 'error', error: 'email_invalid' },
       ],
     }));
@@ -39,7 +40,14 @@ describe('inviting people from a file', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Invite 1 people' }));
     await waitFor(() => expect(mocks.importInvitations).toHaveBeenLastCalledWith(expect.any(Array), false));
     expect(onDone).toHaveBeenCalled();
-    expect((await screen.findByRole('status')).textContent).toContain('Invitations sent to 1 of 2');
+    expect((await screen.findByRole('status')).textContent).toContain('Invitations made for 1 of 2');
+
+    // Where no mail is set up, this file is the only way the links reach anybody.
+    await userEvent.click(screen.getByRole('button', { name: 'Download the links' }));
+    expect(mocks.downloadCsv).toHaveBeenCalledWith('invitations.csv', [
+      ['Email', 'Link'],
+      ['bat@x.mn', `${window.location.origin}/accept-invitation?token=only%20copy`],
+    ]);
   });
 
   it('says so when the file has no rows, and sends nothing', async () => {
