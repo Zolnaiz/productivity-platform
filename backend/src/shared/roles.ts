@@ -208,7 +208,8 @@ const admin = [
 ];
 
 // The boss: gives directives to managers and sees the big picture (M14).
-const organizationAdmin = [...admin, 'organization:update', 'auditlog:read', 'directives:create'];
+// Taking the organization's whole record away as a file is the owner's alone (operations/organization-export.ts).
+const organizationAdmin = [...admin, 'organization:update', 'organization:export', 'auditlog:read', 'directives:create'];
 
 const rolePermissions: Record<UserRole, string[]> = {
   [UserRole.SUPER_ADMIN]: [
