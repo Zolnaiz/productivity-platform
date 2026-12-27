@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
 import '../utils/phase_one_strings.dart';
+import '../services/telemetry.dart';
 
 Map<String, dynamic> _map(Object? value) => value is Map ? value.cast<String, dynamic>() : const {};
 
@@ -66,8 +67,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                 title: Text('${project['name'] ?? ''}'),
                 subtitle: _day(project['dueDate']) == null ? null : Text(strings.dueOn(_day(project['dueDate'])!)),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => ProjectPlanScreen(
+                onTap: () => Navigator.of(context).push(screenRoute(ProjectPlanScreen(
                         api: widget.api, projectId: '${project['id']}', name: '${project['name'] ?? ''}'))),
               ),
             ),

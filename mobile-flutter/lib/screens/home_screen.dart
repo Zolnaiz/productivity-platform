@@ -20,6 +20,7 @@ import 'today_screen.dart';
 import 'work_log_screen.dart';
 import '../services/zone_links.dart';
 import '../widgets/may_write.dart';
+import '../services/telemetry.dart';
 
 /// What somebody on shift does with the app: see their work, write up their
 /// day, check their area, and read what they have been told. Kept side by side so writing up is
@@ -31,7 +32,14 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  int _tab = 0;
+  static const _tabNames = ['today', 'work-log', 'fives', 'ideas', 'inbox'];
+
+  int _shownTab = 0;
+  int get _tab => _shownTab;
+  set _tab(int tab) {
+    if (tab != _shownTab) Telemetry.instance.tab(_tabNames[tab]);
+    _shownTab = tab;
+  }
 
   /// Each press of "check an area by QR" on the Today tab, for the 5S tab to answer.
   final _scanRequests = ValueNotifier<int>(0);
@@ -76,7 +84,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() => _tab = tab);
     if (tab == 0 && item.sourceType == 'work_task') {
       Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => const TasksScreen()));
+          .push(screenRoute(const TasksScreen()));
     }
   }
 

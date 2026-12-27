@@ -7,6 +7,7 @@ import { ErrorBoundary } from 'react-error-boundary';
 import App from './App';
 import AppErrorFallback from './components/common/AppErrorFallback';
 import { reloadAfterDeploy } from './utils/reloadAfterDeploy';
+import { reportError, watchForErrors } from './utils/telemetry';
 // Initialises i18next before the first render, so no screen paints untranslated.
 import './i18n';
 import '@fontsource-variable/golos-text';
@@ -15,6 +16,7 @@ import './styles/global.css';
 const isDevelopment = import.meta.env.DEV;
 
 reloadAfterDeploy();
+watchForErrors();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,7 +32,7 @@ const queryClient = new QueryClient({
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <ErrorBoundary FallbackComponent={AppErrorFallback}>
+      <ErrorBoundary FallbackComponent={AppErrorFallback} onError={reportError}>
         <BrowserRouter>
           <App />
         </BrowserRouter>

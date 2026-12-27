@@ -136,6 +136,13 @@ export const envValidationSchema = Joi.object({
   // Discord, Mattermost) and/or an address mailed through SMTP. Both empty: alerts are only logged.
   ALERT_WEBHOOK_URL: Joi.string().uri({ scheme: ['https', 'http'] }).allow('').default(''),
   ALERT_EMAIL: Joi.string().email().allow('').default(''),
+  // Error tracking and usage counts (shared/telemetry). Empty: off, and nothing is sent.
+  SENTRY_DSN: Joi.string()
+    .pattern(/^https?:\/\/[0-9a-z]+(:[0-9a-z]+)?@[^/\s]+(\/[^/\s]+)*\/\d+$/i, 'Sentry DSN')
+    .allow('')
+    .default(''),
+  POSTHOG_KEY: Joi.string().pattern(/^phc_\w+$/, 'PostHog project key').allow('').default(''),
+  POSTHOG_HOST: Joi.string().uri({ scheme: ['https', 'http'] }).allow('').default(''),
   // Android App Links (app.controller.ts assetlinks): the app a zone label's https link may open, and the SHA-256
   // fingerprints of the certificates its releases are signed with, comma-separated, as `keytool -list` prints them.
   // No fingerprint: the file lists no app, and a label opens in the browser as before.

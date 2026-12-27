@@ -16,6 +16,7 @@ import { UsersModule } from './users/users.module';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { MailModule } from './shared/mail/mail.module';
 import { AlertModule } from './shared/alerts/alert.module';
+import { TelemetryModule } from './shared/telemetry/telemetry.module';
 import { AuditModule } from './audit/audit.module';
 import { AuditLogInterceptor } from './audit/audit-log.interceptor';
 import { IdempotencyModule } from './shared/idempotency/idempotency.module';
@@ -45,6 +46,7 @@ import { MetricsService } from './shared/metrics/metrics.service';
     // Global, so an invitation from `auth` and a notification from
     // `operations` go out through the same configured transport.
     MailModule,
+    TelemetryModule,
     AlertModule,
     AuditModule,
     IdempotencyModule,

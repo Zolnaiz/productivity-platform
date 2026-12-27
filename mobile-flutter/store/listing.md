@@ -57,6 +57,8 @@ No advertising and no tracking analytics.
 
 ## Data safety answers
 
+**If the server has `SENTRY_DSN` or `POSTHOG_KEY` set** (off by default), also declare *App info and performance: crash logs* and *App activity: app interactions*, purpose analytics, not linked to a person, and publish the matching "Error and usage reports" section of the web's /privacy at the policy address above.
+
 | Question | Answer |
 |---|---|
 | Does the app collect or share user data? | Yes, collects. Not shared (see AI note below). |

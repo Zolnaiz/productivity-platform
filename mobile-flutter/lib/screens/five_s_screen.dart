@@ -13,6 +13,7 @@ import 'gemba_screen.dart';
 import '../services/outbox.dart';
 import 'five_s_walk_screen.dart';
 import '../widgets/may_write.dart';
+import '../services/telemetry.dart';
 
 export 'five_s_walk_screen.dart';
 
@@ -23,7 +24,7 @@ typedef LabelScanner = Future<({String planId, String zoneId})?> Function(
 Future<({String planId, String zoneId})?> scanWithCamera(
         BuildContext context) =>
     Navigator.of(context).push<({String planId, String zoneId})>(
-        MaterialPageRoute(builder: (_) => const ScanLabelScreen()));
+        screenRoute(const ScanLabelScreen()));
 
 /// The areas on the organization's floor plans, each with how it scored last.
 /// Tapping one walks its checklist; scanning its label opens it too.
@@ -114,8 +115,7 @@ class _FiveSScreenState extends State<FiveSScreen> {
       return;
     }
     final (plan, zone) = found;
-    navigator.push(MaterialPageRoute(
-        builder: (_) => FiveSZoneScreen(plan: plan, zone: zone)));
+    navigator.push(screenRoute(FiveSZoneScreen(plan: plan, zone: zone)));
   }
 
   @override
@@ -137,8 +137,7 @@ class _FiveSScreenState extends State<FiveSScreen> {
               } catch (_) {
                 outbox = null;
               }
-              Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => GembaWalkScreen(
+              Navigator.of(context).push(screenRoute(GembaWalkScreen(
                       api: fiveS.api,
                       outbox: outbox,
                       zones: [for (final plan in fiveS.plans) ...plan.zones])));
@@ -191,8 +190,7 @@ class _FiveSScreenState extends State<FiveSScreen> {
                       ? strings.text('neverChecked')
                       : strings.lastChecked(zone.lastAuditAt!)),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => FiveSZoneScreen(plan: plan, zone: zone))),
+                  onTap: () => Navigator.of(context).push(screenRoute(FiveSZoneScreen(plan: plan, zone: zone))),
                 ),
             ],
           ]),
@@ -382,8 +380,7 @@ class _FiveSZoneScreenState extends State<FiveSZoneScreen> {
             key: const Key('zone-walk'),
             icon: const Icon(Icons.fact_check_outlined),
             label: Text(strings.text('walkChecklist')),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => FiveSWalkScreen(
+            onPressed: () => Navigator.of(context).push(screenRoute(FiveSWalkScreen(
                     plan: plan, zone: zone, pickPhoto: widget.pickPhoto))),
           ),
           const SizedBox(height: 8),

@@ -3,11 +3,14 @@
  * Mattermost) and/or ALERT_EMAIL (through the application's mailer, so only when SMTP is set up). With neither set
  * it only logs. Sending never throws and never waits on the caller's request: an alert that cannot be sent is a
  * log line, not a second failure.
+ *
+ * Every failure also goes to TelemetryService (Sentry, when set up), which groups and counts by itself.
  */
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MAILER, Mailer } from '../mail/mailer';
-import { Alert, alertText, AlertThrottle, crashAlert, errorName, serverErrorAlert, startedAlert, webhookBody } from './alerts';
+import { TelemetryService } from '../telemetry/telemetry.service';
+import { Alert, alertText, AlertThrottle, crashAlert, errorName, serverErrorAlert, startedAlert, routeOf, webhookBody } from './alerts';
 
 /** How long a webhook may take before the alert is given up. */
 const WEBHOOK_TIMEOUT_MS = 5000;
@@ -38,6 +41,7 @@ export class AlertService {
   constructor(
     config: ConfigService,
     @Inject(MAILER) private readonly mailer: Mailer,
+    @Optional() private readonly telemetry?: TelemetryService,
   ) {
     this.webhook = config.get<string>('ALERT_WEBHOOK_URL') ?? '';
     this.email = config.get<string>('ALERT_EMAIL') ?? '';
@@ -69,10 +73,22 @@ export class AlertService {
   /** A request answered 5xx (HttpExceptionFilter). Not awaited by the request. */
   serverError(input: { status: number; method: string; url: string; error: unknown; requestId?: string }) {
     void this.send(serverErrorAlert({ ...input, server: this.server, error: errorName(input.error) }));
+    void this.report(input.error, `${input.status} ${input.method} ${routeOf(input.url)}`, input.requestId);
   }
 
   crash(kind: 'uncaughtException' | 'unhandledRejection', error: unknown) {
-    return this.send(crashAlert({ server: this.server, kind, error: errorName(error) }));
+    return Promise.all([this.send(crashAlert({ server: this.server, kind, error: errorName(error) })), this.report(error, kind)]);
+  }
+
+  private async report(error: unknown, where: string, requestId?: string) {
+    await this.telemetry?.error({
+      platform: 'server',
+      type: errorName(error),
+      where,
+      stack: error instanceof Error ? error.stack : undefined,
+      version: process.env.npm_package_version || '1.0.0',
+      requestId,
+    });
   }
 
   started(version: string) {

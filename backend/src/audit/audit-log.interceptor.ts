@@ -10,6 +10,7 @@ import { AuditLogService } from './audit-log.service';
 import { API_PREFIX } from '../app-config';
 import { hidePrivate, summariseChange } from './change-summary';
 import { auditBefore } from './audit-context';
+import { NOT_AUDITED } from '../shared/decorators/not-audited.decorator';
 
 const readOnlyMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -95,7 +96,7 @@ export class AuditLogInterceptor implements NestInterceptor {
     const request = context.switchToHttp().getRequest();
     const method = String(request.method || '').toUpperCase();
 
-    if (readOnlyMethods.has(method)) {
+    if (readOnlyMethods.has(method) || Reflect.getMetadata(NOT_AUDITED, context.getHandler?.() ?? {})) {
       return next.handle();
     }
 

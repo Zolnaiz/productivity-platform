@@ -20,6 +20,7 @@ import 'requests_screen.dart';
 import 'team_workload_screen.dart';
 import '../services/api_service.dart';
 import '../widgets/may_write.dart';
+import '../services/telemetry.dart';
 
 /// The first thing on the phone: what is due today, whether today's work is
 /// written up and the morning's messages read, and one large button to check
@@ -142,7 +143,7 @@ class _TodayScreenState extends State<TodayScreen> {
             alignment: Alignment.centerLeft,
             child: TextButton(
               key: const Key('today-all-tasks'),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TasksScreen())),
+              onPressed: () => Navigator.of(context).push(screenRoute(const TasksScreen())),
               child: Text(strings.todayAllTasks(open)),
             ),
           ),
@@ -212,7 +213,7 @@ class TodayShortcuts extends StatelessWidget {
         child: InkWell(
           key: Key('shortcut-$label'),
           borderRadius: BorderRadius.circular(12),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => open())),
+          onTap: () => Navigator.of(context).push(screenRoute(open())),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
             child: Column(children: [

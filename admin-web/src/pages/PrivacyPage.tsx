@@ -32,7 +32,7 @@ import { useTranslation } from 'react-i18next';
  *               backend/src/operations/account.controller.ts; an administrator's
  *               deletion closes the account (UsersService.remove)
  */
-const sections = ['collect', 'use', 'ai', 'device', 'storage', 'retention', 'rights', 'contact'] as const;
+const sections = ['collect', 'use', 'ai', 'reports', 'device', 'storage', 'retention', 'rights', 'contact'] as const;
 
 const PrivacyPage: React.FC = () => {
   const { t } = useTranslation();
