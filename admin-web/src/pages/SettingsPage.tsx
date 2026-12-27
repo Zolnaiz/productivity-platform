@@ -1,5 +1,5 @@
 /**
- * /settings - organisation settings: time zone, language, month-close day, attachment store check.
+ * /settings - organisation settings: time zone, language, month-close day, attachment store check, the data export.
  */
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +9,9 @@ import Card from '../components/common/Card';
 import Input from '../components/common/Input';
 import Select from '../components/common/Select';
 import AttachmentCheck from '../components/settings/AttachmentCheck';
+import OrganizationExport from '../components/settings/OrganizationExport';
 import { useAuth } from '../contexts/AuthContext';
+import { isDemoMode } from '../services/api';
 import { adminService } from '../services/admin.service';
 import { WorkspaceSettings } from '../types/admin.types';
 import { useSaveFailure } from '../hooks/useSaveFailure';
@@ -113,6 +115,7 @@ const SettingsPage: React.FC = () => {
       </Card>
 
       {hasPermission('attachments:check') && <AttachmentCheck />}
+      {hasPermission('organization:export') && !isDemoMode() && <OrganizationExport />}
 
       {/*
         Four switches stood here — automatic monthly reports, notify on overdue

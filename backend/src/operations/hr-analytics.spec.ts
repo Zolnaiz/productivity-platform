@@ -1,5 +1,6 @@
 // HR analytics (hr-analytics.ts): counts and averages, with small groups hidden.
-import { creditUse, gradeStructure, kpiByDepartment, levelDistribution, retention, toCsv } from './hr-analytics';
+import { creditUse, gradeStructure, kpiByDepartment, levelDistribution, retention } from './hr-analytics';
+import { toCsv } from '../shared/csv/csv';
 
 describe('HR analytics', () => {
   it('counts people per level and positions per approved grade', () => {

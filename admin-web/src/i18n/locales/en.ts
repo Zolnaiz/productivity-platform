@@ -3834,6 +3834,15 @@ const en = {
     monthCloseDayHint: 'Last month’s report closes by itself on this day (1–28), unless a manager closed it sooner.',
     saveSettings: 'Save settings',
     saved: 'Saved',
+    export: {
+      title: 'Take the data away',
+      hint: "Everything your organization has recorded, as one ZIP: a table for Excel for each kind of record, and every attached photo and file. It holds people's personal data, so keep it safe.",
+      leftOut: 'Left out: private notes, own goals, feelings, anonymous survey answers and passwords.',
+      run: 'Download the data',
+      running: 'Preparing… keep this page open',
+      done: 'Saved to your downloads. The audit log shows who took it.',
+      failed: 'The download was not finished. Please try again.',
+    },
     attachmentCheck: {
       title: 'Photographs and files',
       hint: 'After restoring a backup, check that every photograph and file still has its contents. The database comes back complete even when the files do not.',
