@@ -28,6 +28,8 @@ import { PersonalNote } from './entities/personal-note.entity';
 import { FocusSession } from './entities/focus-session.entity';
 import { PersonalController } from './personal.controller';
 import { PersonalService } from './personal.service';
+import { TaskImportController } from './task-import.controller';
+import { TaskImportService } from './task-import.service';
 import { NotesController } from './notes.controller';
 import { NotesService } from './notes.service';
 import { AccountController } from './account.controller';
@@ -196,7 +198,7 @@ import { NotificationsService } from './notifications.service';
       Notification,
     ]),
   ],
-  controllers: [OperationsController, AttachmentsController, NotificationsController, ReportsController, IdeasController, CheckinsController, SusController, GembaController, AccountController, FeedbackController, NotesController, PersonalController, WorkloadController, DeliverablesController, TaskCommentsController, BlockersController, ProjectPlanController, ProjectTemplatesController, TrashController, PeopleController, ApprovalsController, SkillsController, PerformanceController, CareerController, DevelopmentController, PayController, HrAnalyticsController, MyCalendarController, OrgSetupController, DashboardLayoutController, LeaveController, MeController, CvFileController, PositionsController],
+  controllers: [OperationsController, AttachmentsController, NotificationsController, ReportsController, IdeasController, CheckinsController, SusController, GembaController, AccountController, FeedbackController, NotesController, PersonalController, WorkloadController, DeliverablesController, TaskCommentsController, BlockersController, ProjectPlanController, ProjectTemplatesController, TrashController, PeopleController, ApprovalsController, SkillsController, PerformanceController, CareerController, DevelopmentController, PayController, HrAnalyticsController, MyCalendarController, OrgSetupController, DashboardLayoutController, LeaveController, MeController, CvFileController, PositionsController, TaskImportController],
   providers: [
     OperationsService,
     IdeasService,
@@ -235,6 +237,7 @@ import { NotificationsService } from './notifications.service';
     OrgSetupService,
     FeedbackService,
     NotesService,
+    TaskImportService,
     PersonalService,
     AttachmentsService,
     /*
