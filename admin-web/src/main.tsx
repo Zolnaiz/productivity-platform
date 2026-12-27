@@ -6,12 +6,15 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { ErrorBoundary } from 'react-error-boundary';
 import App from './App';
 import AppErrorFallback from './components/common/AppErrorFallback';
+import { reloadAfterDeploy } from './utils/reloadAfterDeploy';
 // Initialises i18next before the first render, so no screen paints untranslated.
 import './i18n';
 import '@fontsource-variable/golos-text';
 import './styles/global.css';
 
 const isDevelopment = import.meta.env.DEV;
+
+reloadAfterDeploy();
 
 const queryClient = new QueryClient({
   defaultOptions: {
