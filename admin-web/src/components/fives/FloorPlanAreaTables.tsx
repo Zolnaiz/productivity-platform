@@ -101,7 +101,7 @@ const FloorPlanAreaTables: React.FC<FloorPlanAreaTablesProps> = ({
                 <div className="text-base font-semibold text-gray-900 dark:text-white">{owner.zones}</div>
                 {t('fiveS.ownerCard.zones', { count: owner.zones })}
               </div>
-              <div className="text-center text-xs text-red-600">
+              <div className="text-center text-xs text-red-700">
                 <div className="text-base font-semibold">{owner.redTags}</div>
                 {t('fiveS.ownerCard.tags', { count: owner.redTags })}
               </div>

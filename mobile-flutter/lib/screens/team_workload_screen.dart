@@ -9,6 +9,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import '../theme.dart';
 import '../utils/phase_one_strings.dart';
 
 /// Roles that hold workload:read (backend shared/roles.ts): the menu offers this screen only to them.
@@ -160,9 +161,9 @@ class _TeamWorkloadScreenState extends State<TeamWorkloadScreen> {
     final level = '${person['level'] ?? 'free'}';
     final percent = ((person['percent'] ?? 0) as num).toDouble();
     final color = switch (level) {
-      'over' => Colors.red.shade600,
-      'busy' => Colors.amber.shade700,
-      _ => Colors.green.shade600,
+      'over' => theme.colorScheme.bad,
+      'busy' => theme.colorScheme.watch,
+      _ => theme.colorScheme.good,
     };
     final overdue = (person['overdue'] ?? 0) as num;
     return Padding(

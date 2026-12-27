@@ -77,7 +77,7 @@ const DirectiveRow = ({
           <div className="text-xs text-gray-500">
             {mine ? t('home.directiveFrom', { name: nameOf(directive.createdBy) }) : t('home.directiveTo', { name: nameOf(directive.assigneeId) })}
             {directive.dueDate && <> · {t('plan.due', { date: directive.dueDate.slice(0, 10) })}</>}
-            {directive.late && <span className="ml-1 font-medium text-red-600">{t('plan.late')}</span>}
+            {directive.late && <span className="ml-1 font-medium text-red-700">{t('plan.late')}</span>}
           </div>
         </div>
         <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs dark:bg-gray-800">{t(`home.directiveStatus.${directive.status}`)}</span>
@@ -159,7 +159,7 @@ const DirectiveRow = ({
           </Button>
         )}
       </div>
-      {error && <p role="alert" className="mt-1 text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-sm text-red-700">{error}</p>}
     </li>
   );
 };
@@ -240,7 +240,7 @@ const RoleHome = () => {
             </div>
             <div>
               <div className="text-xs text-gray-500">{t('home.overCapacity')}</div>
-              <div className={`text-xl font-semibold tabular-nums ${map.tree.counts.over ? 'text-red-600' : ''}`}>{map.tree.counts.over}</div>
+              <div className={`text-xl font-semibold tabular-nums ${map.tree.counts.over ? 'text-red-700' : ''}`}>{map.tree.counts.over}</div>
             </div>
             <div>
               <div className="text-xs text-gray-500">{t('home.withLateWork')}</div>
@@ -293,7 +293,7 @@ const RoleHome = () => {
                 <Input label={t('home.directiveDue')} type="date" value={draft.dueDate} onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })} />
                 <div className="sm:col-span-2">
                   <Button type="submit" disabled={sending}>{t('home.giveDirective')}</Button>
-                  {formError && <span role="alert" className="ml-3 text-sm text-red-600">{formError}</span>}
+                  {formError && <span role="alert" className="ml-3 text-sm text-red-700">{formError}</span>}
                 </div>
               </form>
             )}

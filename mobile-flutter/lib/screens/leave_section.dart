@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import '../theme.dart';
 import '../utils/phase_one_strings.dart';
 
 const leaveKinds = ['vacation', 'sick', 'training', 'other'];
@@ -206,7 +207,7 @@ class _LeaveSectionState extends State<LeaveSection> {
           padding: const EdgeInsets.only(top: 8),
           child: Text(_message!,
               key: const Key('leave-message'),
-              style: TextStyle(color: _failed ? theme.colorScheme.error : Colors.green.shade700)),
+              style: TextStyle(color: _failed ? theme.colorScheme.error : theme.colorScheme.good)),
         ),
     ]);
   }

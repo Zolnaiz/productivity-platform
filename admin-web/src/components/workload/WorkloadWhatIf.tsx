@@ -102,7 +102,7 @@ const WorkloadWhatIf = ({ members, nameOf }: Props) => {
         <Button type="submit" size="sm" variant="secondary" loading={busy}>{t('workload.whatIf.compare')}</Button>
       </form>
 
-      {error && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-400">{error}</p>}
       {result && (
         <div className="mt-4 space-y-3 text-sm" data-testid="what-if-result">
           <p className="text-gray-700 dark:text-gray-300">

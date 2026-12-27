@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../utils/phase_one_strings.dart';
+import '../widgets/brand_mark.dart';
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
@@ -16,6 +17,8 @@ class SplashScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const BrandMark(size: 64),
+            const SizedBox(height: 32),
             const CircularProgressIndicator(),
             const SizedBox(height: 12),
             Text(strings.text('loading')),

@@ -60,7 +60,7 @@ const TypeTemplate = () => {
               role="radio"
               aria-checked={type === key}
               onClick={() => { setType(key); setChosen(null); }}
-              className={`rounded-full border px-3 py-1.5 font-medium ${type === key ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900' : 'border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-300'}`}
+              className={`rounded-lg border px-3 py-1.5 font-medium ${type === key ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900' : 'border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-300'}`}
             >
               {t(`setup.template.types.${key}`)}
             </button>
@@ -97,7 +97,7 @@ const TypeTemplate = () => {
           </div>
         )}
         <Button type="button" onClick={apply}>{t('setup.template.apply')}</Button>
-        {message && <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>{message.text}</p>}
+        {message && <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}>{message.text}</p>}
       </div>
     </Card>
   );

@@ -18,7 +18,7 @@ import LanguageToggle from './LanguageToggle';
 import ThemeToggle from './ThemeToggle';
 
 const squareButton =
-  'relative inline-flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800';
+  'relative inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800';
 
 const HeaderActions: React.FC = () => {
   const { t } = useTranslation();
@@ -57,7 +57,7 @@ const HeaderActions: React.FC = () => {
   const firstName = (user?.name || user?.email || '').trim().split(/\s+/)[0];
 
   return (
-    <div className="ml-auto flex shrink-0 items-center gap-2">
+    <div className="ml-auto flex shrink-0 items-center gap-1">
       <Link
         to="/notifications"
         className={squareButton}
@@ -68,7 +68,7 @@ const HeaderActions: React.FC = () => {
         {unread > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -right-1.5 -top-1.5 min-w-[20px] rounded-full bg-red-700 px-1.5 text-center text-xs font-bold leading-5 text-white"
+            className="absolute right-0 top-0 min-w-[20px] rounded-full bg-red-700 px-1.5 text-center text-xs font-bold leading-5 text-white"
           >
             {unread}
           </span>
@@ -85,11 +85,11 @@ const HeaderActions: React.FC = () => {
           aria-controls="account-menu"
           aria-label={t('header.accountMenu', { name: user?.name || user?.email || '' })}
           onClick={() => setOpen((value) => !value)}
-          className="inline-flex min-h-[44px] items-center gap-2.5 rounded-lg border border-gray-200 bg-white py-1 pl-1.5 pr-3 text-[15px] font-medium text-gray-900 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:hover:bg-gray-800"
+          className="inline-flex min-h-[44px] items-center gap-2.5 rounded-lg py-1 pl-1.5 pr-2 text-[15px] font-medium text-gray-900 hover:bg-gray-100 dark:text-white dark:hover:bg-gray-800"
         >
           <span
             aria-hidden="true"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-blue-700 text-xs font-bold text-white"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-xs font-semibold text-white dark:bg-gray-700"
           >
             {initialsOf(user?.name, user?.email)}
           </span>
@@ -102,7 +102,7 @@ const HeaderActions: React.FC = () => {
         {open && (
           <div
             id="account-menu"
-            className="absolute right-0 top-12 z-50 w-72 rounded-lg border border-gray-200 bg-white p-3 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+            className="absolute right-0 top-12 z-50 w-72 rounded-xl border border-gray-200 bg-white p-3 shadow-lg dark:border-gray-700 dark:bg-gray-900"
           >
             <div className="border-b border-gray-100 px-1 pb-3 dark:border-gray-800">
               <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{user?.name || user?.email}</p>

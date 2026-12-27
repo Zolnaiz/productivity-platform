@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart' show ServerUnreachable;
 import '../utils/phase_one_strings.dart';
+import '../widgets/brand_mark.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -63,23 +64,21 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.work_outline, size: 64),
-                  const SizedBox(height: 16),
+                  const Align(
+                      alignment: Alignment.centerLeft, child: BrandMark()),
+                  const SizedBox(height: 24),
                   // The app's name, not a tab's: "My tasks" here read as if
                   // the task list had opened empty.
                   Text(strings.text('appName'),
-                      style: Theme.of(context).textTheme.headlineMedium,
-                      textAlign: TextAlign.center),
+                      style: Theme.of(context).textTheme.displayMedium),
                   const SizedBox(height: 8),
                   Text(strings.text('signInHint'),
-                      style: Theme.of(context).textTheme.bodyMedium,
-                      textAlign: TextAlign.center),
+                      style: Theme.of(context).textTheme.bodyMedium),
                   // Which organization's server this signs in to. One app
                   // from the store serves every organization, each on its
                   // own server, so the address is shown and can be changed.
                   Consumer<AuthProvider>(
                       builder: (context, auth, _) => Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Flexible(
                                     child: Text(

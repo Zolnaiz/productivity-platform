@@ -16,17 +16,16 @@ const Loading: React.FC<LoadingProps> = ({
   text,
 }) => {
   const { t } = useTranslation();
-  // Tailwind ships no border-3; it would silently fall back to a hairline ring.
   const sizeClasses = {
     sm: 'h-6 w-6 border-2',
-    md: 'h-8 w-8 border-4',
-    lg: 'h-12 w-12 border-4',
+    md: 'h-8 w-8 border-2',
+    lg: 'h-12 w-12 border-[3px]',
   };
 
   const spinner = (
     <div className="flex flex-col items-center justify-center" role="status">
       <div
-        className={`${sizeClasses[size]} animate-spin rounded-full border-blue-500 border-t-transparent`}
+        className={`${sizeClasses[size]} animate-spin rounded-full border-blue-600 dark:border-blue-400 border-t-transparent`}
       />
       {text ? (
         <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">{text}</p>

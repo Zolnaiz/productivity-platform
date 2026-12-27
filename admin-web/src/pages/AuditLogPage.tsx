@@ -38,7 +38,7 @@ const AuditLogPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('auditLog.title')}</h1>
+        <h1 className="page-title">{t('auditLog.title')}</h1>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('auditLog.subtitle')}</p>
       </div>
 
@@ -55,7 +55,7 @@ const AuditLogPage: React.FC = () => {
         </Card>
         <Card>
           <div className="text-sm text-gray-500">{t('auditLog.critical')}</div>
-          <div className="mt-2 text-2xl font-semibold text-red-600">
+          <div className="mt-2 text-2xl font-semibold text-red-700">
             {logs.filter((log) => log.severity === 'critical').length}
           </div>
         </Card>

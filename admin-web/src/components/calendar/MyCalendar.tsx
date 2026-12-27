@@ -137,7 +137,7 @@ const MyCalendar = () => {
               role="radio"
               aria-checked={span === days}
               onClick={() => setSpan(days)}
-              className={`rounded-full border px-2.5 py-1 text-xs ${span === days ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900' : 'border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-300'}`}
+              className={`rounded-md border px-2.5 py-1 text-xs ${span === days ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900' : 'border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-300'}`}
             >
               {t(days === 7 ? 'calendar.week' : 'calendar.month')}
             </button>

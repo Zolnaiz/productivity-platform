@@ -15,6 +15,8 @@ import SectionTabs from './SectionTabs';
 const Layout: React.FC = () => {
   const { t } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // The side menu folded to its icons: the page moves over into the room it leaves.
+  const [folded, setFolded] = useState(false);
   const { pathname } = useLocation();
   const drawerRef = useRef<HTMLDivElement>(null);
 
@@ -52,7 +54,7 @@ const Layout: React.FC = () => {
         onClick={() => setSidebarOpen(false)}
       >
         <div
-          className="fixed inset-0 bg-gray-600 bg-opacity-75"
+          className="fixed inset-0 bg-gray-950/70"
           aria-hidden="true"
         />
         <div className="fixed inset-0 flex">
@@ -61,7 +63,7 @@ const Layout: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-label={t('common.menu')}
-            className="relative flex w-full max-w-xs flex-1 flex-col bg-white dark:bg-gray-800 pt-5 pb-4"
+            className="relative flex w-full max-w-xs flex-1 flex-col bg-gray-900 dark:bg-gray-950"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="absolute top-0 right-0 -mr-12 pt-2">
@@ -92,15 +94,15 @@ const Layout: React.FC = () => {
       </div>
 
       {/* Static sidebar for desktop. Printing leaves the whole frame out (global.css .no-print): only the page. */}
-      <div className="no-print hidden lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col">
-        <Sidebar />
+      <div className={`no-print hidden lg:fixed lg:inset-y-0 lg:flex lg:flex-col ${folded ? 'lg:w-[72px]' : 'lg:w-64'}`}>
+        <Sidebar collapsed={folded} onCollapse={setFolded} />
       </div>
 
       {/* Main content */}
-      <div className="lg:pl-64 print:pl-0">
+      <div className={`print:pl-0 ${folded ? 'lg:pl-[72px]' : 'lg:pl-64'}`}>
         <DemoStrip />
         <Header onMenuClick={() => setSidebarOpen(true)} />
-        <main className="py-6 px-4 sm:px-6 lg:px-8">
+        <main className="px-4 pb-6 pt-3 sm:px-6 lg:px-8">
           <SectionTabs />
           <NotReadNotice />
           {/* A page still loading keeps the menu and header on screen. */}

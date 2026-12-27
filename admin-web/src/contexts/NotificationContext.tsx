@@ -179,7 +179,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                     notification.action?.onClick();
                     removeNotification(notification.id);
                   }}
-                  className="mt-2 text-sm font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
+                  className="mt-2 text-sm font-medium text-blue-600 hover:text-blue-700 dark:hover:text-blue-300 dark:text-blue-400 dark:hover:text-blue-300"
                 >
                   {notification.action.label}
                 </button>

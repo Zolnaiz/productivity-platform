@@ -146,7 +146,7 @@ const IndicatorCard = ({ indicator, month, departmentName, canType, canEdit, onC
         </p>
       )}
       {message && (
-        <p role={message.ok ? 'status' : 'alert'} className={`mt-2 text-sm ${message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+        <p role={message.ok ? 'status' : 'alert'} className={`mt-2 text-sm ${message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
           {message.text}
         </p>
       )}

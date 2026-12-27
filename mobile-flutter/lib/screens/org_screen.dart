@@ -11,6 +11,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import '../theme.dart';
 import '../utils/phase_one_strings.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -260,10 +261,11 @@ class _StatusDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final color = switch (status) {
-      'strained' => Colors.red.shade600,
-      'busy' => Colors.amber.shade700,
-      _ => Colors.green.shade600,
+      'strained' => colors.bad,
+      'busy' => colors.watch,
+      _ => colors.good,
     };
     return Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle));
   }

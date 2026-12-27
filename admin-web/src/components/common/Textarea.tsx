@@ -51,7 +51,7 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
         />
 
         {error && (
-          <p id={`${textareaId}-error`} className="mt-1 text-sm text-red-600 dark:text-red-400">
+          <p id={`${textareaId}-error`} className="mt-1 text-sm text-red-700 dark:text-red-400">
             {error}
           </p>
         )}

@@ -38,7 +38,7 @@ const light: CanvasColours = {
   grid: '#d1d5db',
   ink: '#1f2937',
   roomFill: '#0f172a08',
-  roomSelected: '#2563eb',
+  roomSelected: '#2450cc',
   measure: '#334155',
   dark: false,
 };

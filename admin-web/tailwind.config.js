@@ -1,100 +1,78 @@
-/** @type {import('tailwindcss').Config} */
+/**
+ * The design system's values: one steel grey, one cobalt blue, and the marking-tape yellow of a 5S floor.
+ *
+ * Every page names its colours by Tailwind's own names (gray, blue), so the scales are redefined here once instead of
+ * in each page. The phone app carries the same values (mobile-flutter/lib/theme.dart): change them together.
+ *
+ * gray-500 is the faintest grey text may have on white, gray-50 and gray-100 (4.5:1 or better), and blue-600 the
+ * lightest blue under white text; e2e/accessibility.spec.ts measures both on every page.
+ *
+ * @type {import('tailwindcss').Config}
+ */
+import colors from 'tailwindcss/colors';
+
+const steel = {
+  50: '#f5f7fa',
+  100: '#eceff4',
+  200: '#dde2ea',
+  300: '#c3cbd7',
+  400: '#96a2b4',
+  500: '#5c697d',
+  600: '#465266',
+  700: '#344054',
+  800: '#1c2637',
+  900: '#111a2b',
+  950: '#0a101c',
+};
+
+const cobalt = {
+  50: '#eef3fe',
+  100: '#dce6fd',
+  200: '#bccffb',
+  300: '#90aef7',
+  400: '#7397f4',
+  500: '#4068e4',
+  600: '#2450cc',
+  700: '#1c3fa6',
+  800: '#1a3585',
+  900: '#192f6b',
+  950: '#111d42',
+};
+
 export default {
   darkMode: 'class',
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
-    container: {
-      center: true,
-      padding: "2rem",
-      screens: {
-        "2xl": "1400px",
-      },
-    },
     extend: {
       colors: {
-        border: "rgb(var(--color-border) / <alpha-value>)",
-        input: "rgb(var(--color-input) / <alpha-value>)",
-        ring: "rgb(var(--color-ring) / <alpha-value>)",
-        background: "rgb(var(--color-background) / <alpha-value>)",
-        foreground: "rgb(var(--color-foreground) / <alpha-value>)",
-        primary: {
-          DEFAULT: "rgb(var(--color-primary) / <alpha-value>)",
-          foreground: "rgb(var(--color-primary-foreground) / <alpha-value>)",
-        },
-        secondary: {
-          DEFAULT: "rgb(var(--color-secondary) / <alpha-value>)",
-          foreground: "rgb(var(--color-secondary-foreground) / <alpha-value>)",
-        },
-        destructive: {
-          DEFAULT: "rgb(var(--color-danger) / <alpha-value>)",
-          foreground: "rgb(var(--color-danger-foreground) / <alpha-value>)",
-        },
-        muted: {
-          DEFAULT: "rgb(var(--color-muted) / <alpha-value>)",
-          foreground: "rgb(var(--color-muted-foreground) / <alpha-value>)",
-        },
-        accent: {
-          DEFAULT: "rgb(var(--color-accent) / <alpha-value>)",
-          foreground: "rgb(var(--color-accent-foreground) / <alpha-value>)",
-        },
-        popover: {
-          DEFAULT: "rgb(var(--color-popover) / <alpha-value>)",
-          foreground: "rgb(var(--color-popover-foreground) / <alpha-value>)",
-        },
-        card: {
-          DEFAULT: "rgb(var(--color-card) / <alpha-value>)",
-          foreground: "rgb(var(--color-card-foreground) / <alpha-value>)",
-        },
-        success: {
-          DEFAULT: "rgb(var(--color-success) / <alpha-value>)",
-          foreground: "rgb(var(--color-success-foreground) / <alpha-value>)",
-        },
-        warning: {
-          DEFAULT: "rgb(var(--color-warning) / <alpha-value>)",
-          foreground: "rgb(var(--color-warning-foreground) / <alpha-value>)",
-        },
-        info: {
-          DEFAULT: "rgb(var(--color-info) / <alpha-value>)",
-          foreground: "rgb(var(--color-info-foreground) / <alpha-value>)",
-        },
+        gray: steel,
+        blue: cobalt,
+        // Two names for one meaning looked like two meanings: an "indigo" beside a blue, an "emerald" beside a green.
+        indigo: cobalt,
+        emerald: colors.green,
+        yellow: colors.amber,
+        /** Floor-marking tape. For marks only (where somebody is, the brand): never for text or a warning. */
+        tape: '#f5b90a',
       },
+      // Tight corners, and tighter the smaller the thing: a chip 5px, a button or field 7px, a card 10px.
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        sm: '3px',
+        md: '5px',
+        lg: '7px',
+        xl: '10px',
+        '2xl': '12px',
+      },
+      boxShadow: {
+        // Only what floats over the page (menus, dialogs) has a shadow; a card is told apart by its line.
+        sm: 'none',
+        lg: '0 10px 28px -8px rgb(17 26 43 / 0.22)',
+        xl: '0 24px 56px -12px rgb(17 26 43 / 0.34)',
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
-        mono: ["JetBrains Mono", "monospace"],
-      },
-      animation: {
-        "accordion-down": "accordion-down 0.2s ease-out",
-        "accordion-up": "accordion-up 0.2s ease-out",
-        "pulse-glow": "pulse-glow 2s infinite",
-        "float": "float 3s ease-in-out infinite",
-      },
-      keyframes: {
-        "accordion-down": {
-          from: { height: "0" },
-          to: { height: "var(--radix-accordion-content-height)" },
-        },
-        "accordion-up": {
-          from: { height: "var(--radix-accordion-content-height)" },
-          to: { height: "0" },
-        },
-        "pulse-glow": {
-          "0%, 100%": { boxShadow: "0 0 0 0 rgba(59, 130, 246, 0.7)" },
-          "50%": { boxShadow: "0 0 0 10px rgba(59, 130, 246, 0)" },
-        },
-        "float": {
-          "0%, 100%": { transform: "translateY(0)" },
-          "50%": { transform: "translateY(-10px)" },
-        },
+        // Drawn for Cyrillic first, with the Mongolian ө and ү; served by the app itself (main.tsx).
+        sans: ['"Golos Text Variable"', 'system-ui', 'sans-serif'],
       },
     },
   },
   plugins: [],
-}
+};

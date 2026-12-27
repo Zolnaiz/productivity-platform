@@ -274,7 +274,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
           <input
             ref={inputRef}
-            className="w-full rounded-lg border border-gray-300 bg-gray-50 py-2 pl-9 pr-16 text-sm dark:border-gray-700 dark:bg-gray-800"
+            className="w-full rounded-lg border border-transparent bg-gray-100 py-2 pl-9 pr-2 text-sm sm:pr-16 placeholder:text-gray-600 focus:border-blue-600 focus:bg-white focus:outline-none dark:bg-gray-800 dark:placeholder:text-gray-400 dark:focus:border-blue-400 dark:focus:bg-gray-900"
             placeholder={t('common.search')}
             aria-label={t('search.label')}
             type="search"
@@ -331,7 +331,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => goTo(item)}
                   >
-                    <span className="mt-0.5 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+                    <span className="mt-0.5 rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
                       {item.type}
                     </span>
                     <span className="min-w-0">

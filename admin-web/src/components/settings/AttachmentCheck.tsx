@@ -40,7 +40,7 @@ const AttachmentCheck: React.FC = () => {
           {running ? t('settings.attachmentCheck.running') : t('settings.attachmentCheck.run')}
         </Button>
         {failed && (
-          <span role="alert" className="text-sm text-red-600 dark:text-red-400">
+          <span role="alert" className="text-sm text-red-700 dark:text-red-400">
             {t('settings.attachmentCheck.failed')}
           </span>
         )}

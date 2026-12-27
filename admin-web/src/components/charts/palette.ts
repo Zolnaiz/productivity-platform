@@ -1,25 +1,24 @@
 /**
  * Chart palette.
  *
- * Every value below was checked with the data-viz validator against the two
- * surfaces charts actually render on — the card background, white in light mode
- * and #1f2937 in dark — not against a generic surface. Re-run the validator if
- * you change a hex or a card background.
+ * The blues and greys are the design system's (tailwind.config.js), measured
+ * against the two surfaces charts render on: the card, white in light mode and
+ * gray-800 in dark. palette.test.ts holds what they must keep.
  *
- *   single hue      light #2a78d6 / dark #3987e5 — all categorical checks pass
- *   ordinal ramp    5 steps, monotone lightness, adjacent ΔL ≥ 0.06, and the
- *                   step nearest the surface clears the 2:1 floor in both modes
+ *   single hue      blue-600 light / blue-400 dark, 3:1 or better on its card
+ *   ordinal ramp    5 steps, monotone lightness, and the step nearest the
+ *                   surface clears the 2:1 floor in both modes
  */
 
 export const chartSurface = {
   light: '#ffffff',
-  dark: '#1f2937',
+  dark: '#1c2637',
 } as const;
 
 /** One measure, one colour. Bars that only compare magnitude use this. */
 export const seriesHue = {
-  light: '#2a78d6',
-  dark: '#3987e5',
+  light: '#2450cc',
+  dark: '#7397f4',
 } as const;
 
 /**
@@ -27,8 +26,8 @@ export const seriesHue = {
  * this for nominal categories: it would encode bar length twice.
  */
 export const ordinalRamp = {
-  light: ['#86b6ef', '#5598e7', '#2a78d6', '#1c5cab', '#104281'],
-  dark: ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf'],
+  light: ['#90aef7', '#7397f4', '#4068e4', '#2450cc', '#1a3585'],
+  dark: ['#dce6fd', '#bccffb', '#90aef7', '#7397f4', '#4068e4'],
 } as const;
 
 /**
@@ -83,23 +82,23 @@ export const auditBandFor = (score?: number): AuditBand => {
 /** Chrome and ink. Labels never wear a series colour. */
 export const chartInk = {
   light: {
-    grid: '#e1e0d9',
-    axis: '#c3c2b7',
-    muted: '#898781',
+    grid: '#dde2ea',
+    axis: '#c3cbd7',
+    muted: '#5c697d',
     /** Direct value labels carry data, so they sit a step above axis ticks. */
-    secondary: '#52514e',
-    primary: '#0b0b0b',
+    secondary: '#465266',
+    primary: '#111a2b',
     tooltipBg: '#ffffff',
-    tooltipBorder: '#e5e7eb',
+    tooltipBorder: '#dde2ea',
   },
   dark: {
-    grid: '#374151',
-    axis: '#4b5563',
-    muted: '#9ca3af',
-    secondary: '#c3c2b7',
-    primary: '#f9fafb',
-    tooltipBg: '#111827',
-    tooltipBorder: '#374151',
+    grid: '#344054',
+    axis: '#465266',
+    muted: '#96a2b4',
+    secondary: '#c3cbd7',
+    primary: '#f5f7fa',
+    tooltipBg: '#111a2b',
+    tooltipBorder: '#344054',
   },
 } as const;
 

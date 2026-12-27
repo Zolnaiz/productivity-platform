@@ -58,7 +58,7 @@ const FiveSTemplateLibrary: React.FC<{ existing: AuditTemplate[]; onAdded: (temp
       <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t('fiveSLibrary.title')}</h2>
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t('fiveSLibrary.hint')}</p>
       {error && (
-        <p className="mt-3 text-sm text-red-600 dark:text-red-400" role="alert">
+        <p className="mt-3 text-sm text-red-700 dark:text-red-400" role="alert">
           {error}
         </p>
       )}

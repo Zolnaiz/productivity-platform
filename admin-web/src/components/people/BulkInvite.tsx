@@ -74,7 +74,7 @@ const BulkInvite: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       </label>
 
       {error && (
-        <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+        <p className="text-sm text-red-700 dark:text-red-400" role="alert">
           {error}
         </p>
       )}
@@ -102,7 +102,7 @@ const BulkInvite: React.FC<{ onDone: () => void }> = ({ onDone }) => {
                     <td className="px-2 py-1">{row.row}</td>
                     <td className="px-2 py-1">{row.email || '—'}</td>
                     <td className="px-2 py-1">{row.role}</td>
-                    <td className={`px-2 py-1 ${row.status === 'ok' ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                    <td className={`px-2 py-1 ${row.status === 'ok' ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
                       {row.status === 'ok' ? t('bulkInvite.ok') : t(`bulkInvite.error.${row.error}`)}
                     </td>
                   </tr>

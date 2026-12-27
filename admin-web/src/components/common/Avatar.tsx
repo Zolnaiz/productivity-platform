@@ -5,7 +5,7 @@ import { initialsOf } from './initials';
 const Avatar: React.FC<{ name: string }> = ({ name }) => (
   <span
     aria-hidden="true"
-    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-bold text-indigo-800 dark:bg-indigo-900 dark:text-indigo-100"
+    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-200 text-[10px] font-semibold text-gray-800 dark:bg-gray-600 dark:text-white"
   >
     {initialsOf(name)}
   </span>

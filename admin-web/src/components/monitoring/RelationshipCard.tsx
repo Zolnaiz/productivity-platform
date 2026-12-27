@@ -69,7 +69,7 @@ const RelationshipCard = ({ indicators }: { indicators: Indicator[] }) => {
         </div>
       </form>
 
-      {error && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-400">{error}</p>}
       {result && !result.regression && (
         <p className="mt-3 text-sm text-gray-700 dark:text-gray-300" data-testid="relationship-short">
           {t('monitoring.relationship.tooFew', { count: result.observations })}

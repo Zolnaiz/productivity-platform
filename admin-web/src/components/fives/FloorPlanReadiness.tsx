@@ -30,7 +30,7 @@ interface Tile {
 
 const tones: Record<Tile['tone'], { border: string; caption: string; figure: string }> = {
   plain: { border: 'border-gray-200 dark:border-gray-700', caption: 'text-gray-500', figure: 'text-gray-900 dark:text-white' },
-  red: { border: 'border-red-200 dark:border-red-900/70', caption: 'text-red-600 dark:text-red-300', figure: 'text-red-700 dark:text-red-300' },
+  red: { border: 'border-red-200 dark:border-red-900/70', caption: 'text-red-700 dark:text-red-300', figure: 'text-red-700 dark:text-red-300' },
   blue: { border: 'border-blue-200 dark:border-blue-900/70', caption: 'text-blue-700 dark:text-blue-300', figure: 'text-blue-700 dark:text-blue-300' },
   amber: { border: 'border-amber-200 dark:border-amber-900/70', caption: 'text-amber-700 dark:text-amber-300', figure: 'text-amber-700 dark:text-amber-300' },
 };

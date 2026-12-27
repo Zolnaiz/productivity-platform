@@ -51,15 +51,15 @@ const ManagerFigures: React.FC<{ day: HomeDay }> = ({ day }) => {
     },
   ];
   const box =
-    'block rounded-xl border border-gray-200 bg-white px-4 py-[18px] sm:px-5 transition-colors hover:border-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-gray-700 dark:bg-gray-800';
+    'block px-4 py-4 sm:px-5 transition-colors hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 dark:hover:bg-gray-700/60';
 
   return (
-    <ul className="grid grid-cols-2 gap-4 xl:grid-cols-4" data-testid="organization-figures">
+    <ul className="figure-strip [&>li]:basis-[42%] xl:[&>li]:basis-0" data-testid="organization-figures">
       {cards.map(({ key, to, count, tone, note }) => {
         const body = (
           <>
-            <span className="block text-[15px] font-medium text-gray-900 dark:text-white">{t(`figures.${key}`)}</span>
-            <span className={`mb-0.5 mt-1 block text-[40px] font-bold leading-[1.15] tabular-nums ${count ? tone : 'text-gray-900 dark:text-white'}`}>
+            <span className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t(`figures.${key}`)}</span>
+            <span className={`mb-0.5 mt-1 block text-[34px] font-semibold leading-[1.2] tabular-nums ${count ? tone : 'text-gray-900 dark:text-white'}`}>
               {count ?? '–'}
             </span>
             <span className="block text-sm text-gray-600 dark:text-gray-400">{note}</span>

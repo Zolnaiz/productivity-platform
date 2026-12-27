@@ -30,7 +30,7 @@ const RoomDensityCard = () => {
   if (error) {
     return (
       <Card title={t('roomDensity.title')}>
-        <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+        <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
       </Card>
     );
   }

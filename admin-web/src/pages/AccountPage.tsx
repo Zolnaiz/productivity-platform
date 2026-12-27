@@ -86,7 +86,7 @@ const AccountPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('account.title')}</h1>
+        <h1 className="page-title">{t('account.title')}</h1>
         <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t('account.subtitle')}</p>
       </div>
 
@@ -108,7 +108,7 @@ const AccountPage: React.FC = () => {
             </select>
           </label>
           {detailsError && (
-            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+            <p className="text-sm text-red-700 dark:text-red-400" role="alert">
               {detailsError}
             </p>
           )}
@@ -138,7 +138,7 @@ const AccountPage: React.FC = () => {
             onChange={(e) => setNewPassword(e.target.value)}
           />
           {passwordError && (
-            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+            <p className="text-sm text-red-700 dark:text-red-400" role="alert">
               {passwordError}
             </p>
           )}
@@ -157,7 +157,7 @@ const AccountPage: React.FC = () => {
           <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t('account.deletion')}</h2>
           <p className="text-sm text-gray-600 dark:text-gray-400">{t('account.deletionExplain')}</p>
           {deletionError && (
-            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+            <p className="text-sm text-red-700 dark:text-red-400" role="alert">
               {deletionError}
             </p>
           )}

@@ -66,7 +66,7 @@ const AreaCards: React.FC<AreaCardsProps> = ({ cards, plans, filter, onFilter, c
       </div>
 
       {shown.length ? (
-        <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr))]" data-testid="area-cards">
+        <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr))]" data-testid="area-cards">
           {(all ? shown : shown.slice(0, FIRST_CARDS)).map((card) => (
             <AreaCard
               key={`${card.planId}-${card.zone.id}`}

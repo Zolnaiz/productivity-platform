@@ -25,7 +25,7 @@ const SectionTabs: React.FC = () => {
       data-testid="section-tabs"
       className="no-print mb-6 overflow-x-auto border-b border-gray-200 dark:border-gray-700"
     >
-      <ul className="flex min-w-max gap-1">
+      <ul className="flex min-w-max gap-5">
         {here.section.pages.map((page) => {
           const active = page.path === here.page.path;
           return (
@@ -33,9 +33,9 @@ const SectionTabs: React.FC = () => {
               <Link
                 to={page.path}
                 aria-current={active ? 'page' : undefined}
-                className={`-mb-px inline-block whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+                className={`-mb-px inline-block whitespace-nowrap border-b-2 px-0.5 py-2.5 text-sm font-medium transition-colors ${
                   active
-                    ? 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300'
+                    ? 'border-blue-600 text-gray-900 dark:border-blue-400 dark:text-white'
                     : 'border-transparent text-gray-600 hover:border-gray-300 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'
                 }`}
               >

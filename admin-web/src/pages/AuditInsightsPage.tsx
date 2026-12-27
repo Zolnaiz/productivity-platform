@@ -87,13 +87,13 @@ const AuditInsightsPage: React.FC = () => {
   // The "vital few": the questions it takes to reach four failures in five.
   const vitalFew = pareto.filter((_, index) => index === 0 || pareto[index - 1].cumulative < 80);
 
-  const tile = 'rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800';
+  const tile = 'basis-[200px] px-5 py-4';
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('insights.title')}</h1>
+          <h1 className="page-title">{t('insights.title')}</h1>
           <p className="mt-2 max-w-3xl text-sm text-gray-600 dark:text-gray-400">{t('insights.subtitle')}</p>
         </div>
         <div className="w-64">
@@ -114,7 +114,7 @@ const AuditInsightsPage: React.FC = () => {
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="figure-strip">
         <div className={tile}>
           <div className="text-sm text-gray-600 dark:text-gray-400">{t('insights.thisMonth')}</div>
           <div className="mt-1 text-3xl font-semibold tabular-nums text-gray-900 dark:text-white" data-testid="this-month">

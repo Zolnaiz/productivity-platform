@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import '../providers/inbox_provider.dart';
 import '../providers/task_provider.dart';
 import '../providers/work_log_provider.dart';
+import '../theme.dart';
 import '../utils/phase_one_strings.dart';
 import 'sus_screen.dart';
 import 'tasks_screen.dart';
@@ -85,11 +86,11 @@ class _TodayScreenState extends State<TodayScreen> {
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.all(16), children: [
           SizedBox(
-            height: 72,
+            height: 64,
             child: FilledButton.icon(
               key: const Key('today-scan'),
               onPressed: widget.onScan,
-              icon: const Icon(Icons.qr_code_scanner, size: 32),
+              icon: const Icon(Icons.qr_code_scanner, size: 28),
               label: Text(strings.text(writes ? 'todayScan' : 'scanLabel'),
                   style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onPrimary)),
             ),
@@ -99,7 +100,7 @@ class _TodayScreenState extends State<TodayScreen> {
             child: ListTile(
               key: const Key('today-log-state'),
               leading: Icon(logged ? Icons.check_circle : Icons.pending_actions,
-                  color: logged ? Colors.green.shade700 : theme.colorScheme.error),
+                  color: logged ? theme.colorScheme.good : theme.colorScheme.error),
               title: Text(logged ? strings.text('todayLogged') : strings.text('todayNotLogged')),
               subtitle: Text(logged
                   ? strings.hoursValue(logs.hoursToday)
@@ -118,7 +119,7 @@ class _TodayScreenState extends State<TodayScreen> {
           // Only while the usability questionnaire is open and not yet answered.
           SusReminderCard(key: _survey, api: tasks.api),
           const SizedBox(height: 8),
-          Text('${strings.text('todayDue')} (${due.length})', style: theme.textTheme.titleSmall),
+          Text('${strings.text('todayDue')} (${due.length})', style: theme.textTheme.headlineSmall),
           const SizedBox(height: 4),
           if (tasks.loading && tasks.tasks.isEmpty)
             const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
@@ -190,11 +191,16 @@ class TodayShortcuts extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(children: [
         for (var start = 0; start < places.length; start += perRow)
-          Row(children: [
-            for (var index = start; index < start + perRow; index++)
-              // A short last row keeps the same widths: the empty places hold their room.
-              index < places.length ? _place(context, strings, places[index]) : const Spacer(),
-          ]),
+          // One height for the row, however many lines a name takes.
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var index = start; index < start + perRow; index++) ...[
+                if (index > start) const SizedBox(width: 8),
+                // A short last row keeps the same widths: the empty places hold their room.
+                index < places.length ? _place(context, strings, places[index]) : const Spacer(),
+              ],
+            ]),
+          ),
       ]),
     );
   }
@@ -210,7 +216,7 @@ class TodayShortcuts extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
             child: Column(children: [
-              Icon(icon),
+              Icon(icon, color: Theme.of(context).colorScheme.primary),
               const SizedBox(height: 6),
               Text(strings.text(label),
                   textAlign: TextAlign.center,

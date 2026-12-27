@@ -54,7 +54,7 @@ const AreaCard: React.FC<AreaCardProps> = ({ card, place, canCheck, today }) => 
       {place && <p className="text-[13px] text-gray-600 dark:text-gray-400">{place}</p>}
 
       <div className="mt-1.5 flex items-baseline gap-2.5">
-        <span className={`text-4xl font-bold leading-[1.15] tabular-nums ${below ? 'text-red-700 dark:text-red-300' : 'text-gray-900 dark:text-white'}`}>
+        <span className={`text-[32px] font-semibold leading-[1.15] tabular-nums ${below ? 'text-red-700 dark:text-red-300' : 'text-gray-900 dark:text-white'}`}>
           {score === undefined ? '–' : `${Math.round(score)}%`}
         </span>
         {change !== undefined && (
@@ -92,7 +92,7 @@ const AreaCard: React.FC<AreaCardProps> = ({ card, place, canCheck, today }) => 
         to={to}
         data-testid={`area-${step}`}
         aria-label={`${t(`areas.step.${step}`)}: ${areaName(card)}`}
-        className={buttonClass({ size: 'touch', fullWidth: true, variant: step === 'check' && isDue ? 'primary' : 'outline', className: 'mt-auto' })}
+        className={buttonClass({ size: 'touch', fullWidth: true, variant: step === 'check' && isDue ? 'soft' : 'outline', className: 'mt-auto' })}
       >
         {t(`areas.step.${step}`)}
       </Link>

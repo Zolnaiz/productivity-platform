@@ -41,16 +41,16 @@ const HuddlePage: React.FC = () => {
     wall.current?.requestFullscreen?.().catch(() => undefined);
   };
 
-  const panel = 'rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800';
-  const heading = 'mb-3 flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white';
-  const big = 'text-4xl font-bold tabular-nums text-gray-900 dark:text-white';
+  const panel = 'rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800';
+  const heading = 'mb-3 flex items-center gap-2 text-[17px] font-semibold text-gray-900 dark:text-white';
+  const big = 'text-4xl font-semibold tabular-nums';
   const line = 'flex items-baseline justify-between gap-3 py-1.5 text-base';
 
   return (
     <div ref={wall} className="space-y-6 bg-gray-50 dark:bg-gray-900" data-testid="huddle">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{t('huddle.title')}</h1>
+          <h1 className="page-title">{t('huddle.title')}</h1>
           <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
             {t('huddle.subtitle')}
             {readAt && ` · ${t('huddle.readAt', { time: readAt.toTimeString().slice(0, 5) })}`}
@@ -96,11 +96,11 @@ const HuddlePage: React.FC = () => {
           </h2>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <div className={big} data-testid="finished-yesterday">{count('tasks', figures.finishedYesterday)}</div>
+              <div className={`${big} text-gray-900 dark:text-white`} data-testid="finished-yesterday">{count('tasks', figures.finishedYesterday)}</div>
               <div className="text-sm text-gray-600 dark:text-gray-400">{t('huddle.tasksFinished')}</div>
             </div>
             <div>
-              <div className={big}>{figures.averageYesterday === null ? '-' : `${figures.averageYesterday}%`}</div>
+              <div className={`${big} text-gray-900 dark:text-white`}>{figures.averageYesterday === null ? '-' : `${figures.averageYesterday}%`}</div>
               <div className="text-sm text-gray-600 dark:text-gray-400">
                 {t('huddle.auditAverage', { count: figures.auditsYesterday.length })}
               </div>
@@ -121,7 +121,7 @@ const HuddlePage: React.FC = () => {
             <Sunrise className="h-5 w-5 text-amber-700 dark:text-amber-400" aria-hidden="true" />
             {t('huddle.today')}
           </h2>
-          <div className={big} data-testid="due-today">{count('tasks', figures.dueToday)}</div>
+          <div className={`${big} text-gray-900 dark:text-white`} data-testid="due-today">{count('tasks', figures.dueToday)}</div>
           <div className="text-sm text-gray-600 dark:text-gray-400">{t('huddle.dueToday')}</div>
           <ul className="mt-3 divide-y divide-gray-100 dark:divide-gray-700">
             {figures.dueToday.slice(0, 8).map((task) => (
@@ -144,7 +144,7 @@ const HuddlePage: React.FC = () => {
               <div className="text-sm text-gray-600 dark:text-gray-400">{t('huddle.late')}</div>
             </div>
             <div>
-              <div className={big} data-testid="nobody">{count('tasks', figures.nobodyOnIt)}</div>
+              <div className={`${big} text-gray-900 dark:text-white`} data-testid="nobody">{count('tasks', figures.nobodyOnIt)}</div>
               <div className="text-sm text-gray-600 dark:text-gray-400">{t('huddle.nobodyOnIt')}</div>
             </div>
             <div>
@@ -181,11 +181,11 @@ const HuddlePage: React.FC = () => {
           </h2>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <div className={big} data-testid="below-standard">{count('plans', figures.belowStandard)}</div>
+              <div className={`${big} text-gray-900 dark:text-white`} data-testid="below-standard">{count('plans', figures.belowStandard)}</div>
               <div className="text-sm text-gray-600 dark:text-gray-400">{t('huddle.belowStandard')}</div>
             </div>
             <div>
-              <div className={big} data-testid="open-tags">{count('plans', figures.openRedTags)}</div>
+              <div className={`${big} text-gray-900 dark:text-white`} data-testid="open-tags">{count('plans', figures.openRedTags)}</div>
               <div className="text-sm text-gray-600 dark:text-gray-400">{t('huddle.openRedTags')}</div>
             </div>
           </div>

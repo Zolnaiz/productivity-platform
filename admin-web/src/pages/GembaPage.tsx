@@ -118,7 +118,7 @@ const GembaPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('gemba.title')}</h1>
+          <h1 className="page-title">{t('gemba.title')}</h1>
           <p className="mt-2 max-w-3xl text-sm text-gray-600 dark:text-gray-400">{t('gemba.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2" role="group" aria-label={t('gemba.weekLabel')}>

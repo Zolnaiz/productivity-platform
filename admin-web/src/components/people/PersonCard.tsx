@@ -157,7 +157,7 @@ const PersonCard = ({ card, compact, onOpen }: PersonCardProps) => {
               <span className="text-gray-600 dark:text-gray-300">{t('people.pressure')}</span>
               <Meter score={load.pressure.score} label={t('people.pressureOf', { score: load.pressure.score })} />
             </div>
-            {load.overdue > 0 && <p className="mt-1 text-red-600 dark:text-red-400">{t('people.overdue', { count: load.overdue })}</p>}
+            {load.overdue > 0 && <p className="mt-1 text-red-700 dark:text-red-400">{t('people.overdue', { count: load.overdue })}</p>}
           </section>
         )}
 

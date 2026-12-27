@@ -125,7 +125,7 @@ const NotificationsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('notifications.title')}</h1>
+        <h1 className="page-title">{t('notifications.title')}</h1>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('notifications.subtitle')}</p>
       </div>
 
@@ -193,7 +193,7 @@ const NotificationsPage: React.FC = () => {
                   </button>
                 )}
                 <Link
-                  className="text-sm font-medium text-blue-600 hover:text-blue-500"
+                  className="text-sm font-medium text-blue-600 hover:text-blue-700 dark:hover:text-blue-300"
                   to={item.link}
                   onClick={() => (item.readAt ? undefined : markRead(item.id))}
                 >

@@ -110,7 +110,7 @@ const FloorPlanContextMenu: React.FC<FloorPlanContextMenuProps> = ({
             disabled={!item.enabled}
             className={`flex w-full items-center justify-between gap-6 px-3 py-1.5 text-left text-sm focus:outline-none focus-visible:bg-gray-100 disabled:opacity-35 dark:focus-visible:bg-gray-800 ${
               item.destructive
-                ? 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30'
+                ? 'text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30'
                 : 'text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800'
             }`}
             onClick={() => onRun(item.run)}

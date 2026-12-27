@@ -342,7 +342,7 @@ const MonthlyReportPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight text-gray-900 dark:text-white">{t('monthlyReport.title')}</h1>
+          <h1 className="page-title">{t('monthlyReport.title')}</h1>
         </div>
         <div className="no-print flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1">

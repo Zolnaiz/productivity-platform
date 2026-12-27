@@ -2,7 +2,7 @@
   "name": "Продактивити Платформ Админ",
   "short_name": "Productivity Admin",
   "description": "Продактивити Платформын админ панел",
-  "theme_color": "#3b82f6",
+  "theme_color": "#111a2b",
   "background_color": "#ffffff",
   "display": "standalone",
   "orientation": "portrait",

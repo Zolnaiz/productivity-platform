@@ -120,7 +120,7 @@ const MonthPlanPage: React.FC = () => {
       </div>
       <span
         className={`shrink-0 tabular-nums ${
-          carried ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-400'
+          carried ? 'text-red-700 dark:text-red-400' : 'text-gray-600 dark:text-gray-400'
         }`}
       >
         {task.dueDate?.slice(0, 10)}
@@ -132,7 +132,7 @@ const MonthPlanPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('monthPlan.title')}</h1>
+          <h1 className="page-title">{t('monthPlan.title')}</h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('monthPlan.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

@@ -139,7 +139,7 @@ const ExpensesPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('expenses.title')}</h1>
+        <h1 className="page-title">{t('expenses.title')}</h1>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('expenses.subtitle')}</p>
       </div>
 
@@ -164,7 +164,7 @@ const ExpensesPage: React.FC = () => {
 
       <Card title={t('expenses.newExpense')}>
         {error && (
-          <p role="alert" className="mb-3 text-sm text-red-600 dark:text-red-400">
+          <p role="alert" className="mb-3 text-sm text-red-700 dark:text-red-400">
             {error}
           </p>
         )}
@@ -283,7 +283,7 @@ const ExpensesPage: React.FC = () => {
                   )}
                   {mayDecide(expense) && expense.status !== 'rejected' && (
                     <button
-                      className="text-xs font-medium text-red-600"
+                      className="text-xs font-medium text-red-700"
                       onClick={() => updateStatus(expense, 'rejected')}
                       type="button"
                     >

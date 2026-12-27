@@ -146,7 +146,7 @@ const ZoneHistory: React.FC<ZoneHistoryProps> = ({ zone }) => {
       </div>
 
       {error && (
-        <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+        <p className="text-xs text-red-700 dark:text-red-400" role="alert">
           {error}
         </p>
       )}

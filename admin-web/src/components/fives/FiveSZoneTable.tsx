@@ -226,7 +226,7 @@ const FiveSZoneTable: React.FC<FiveSZoneTableProps> = ({ onUnsaved }) => {
       </div>
 
       {error && (
-        <p className="mt-4 text-sm text-red-600 dark:text-red-400" role="alert">
+        <p className="mt-4 text-sm text-red-700 dark:text-red-400" role="alert">
           {error}
         </p>
       )}
@@ -299,7 +299,7 @@ const FiveSZoneTable: React.FC<FiveSZoneTableProps> = ({ onUnsaved }) => {
                         onChange={(event) => edit(zone.id, { name: event.target.value })}
                       />
                       {rowProblems.map((problem) => (
-                        <p key={problem} className="mt-1 text-xs text-red-600 dark:text-red-400">
+                        <p key={problem} className="mt-1 text-xs text-red-700 dark:text-red-400">
                           {t(`fiveSTable.problem.${problem}`)}
                         </p>
                       ))}
@@ -412,7 +412,7 @@ const FiveSZoneTable: React.FC<FiveSZoneTableProps> = ({ onUnsaved }) => {
                         <button
                           type="button"
                           aria-label={t('fiveSTable.removeOf', { code: zone.code })}
-                          className="rounded p-1 text-gray-500 hover:text-red-600"
+                          className="rounded p-1 text-gray-500 hover:text-red-700"
                           disabled={saving}
                           onClick={() => setPendingRemoval(zone)}
                         >

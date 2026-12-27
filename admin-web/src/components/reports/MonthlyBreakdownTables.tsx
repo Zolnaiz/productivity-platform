@@ -125,7 +125,7 @@ export const DepartmentMonthTable: React.FC<{ departmentRows: DepartmentMonth[] 
                   {row.openRedTags}
                 </td>
                 <td
-                  className={`py-2 tabular-nums ${row.auditsDue ? 'font-medium text-red-600 dark:text-red-400' : ''}`}
+                  className={`py-2 tabular-nums ${row.auditsDue ? 'font-medium text-red-700 dark:text-red-400' : ''}`}
                 >
                   {row.auditsDue}
                 </td>
@@ -176,7 +176,7 @@ export const SiteMonthTable: React.FC<{ siteRows: SiteMonth[] }> = ({ siteRows }
                   {row.openRedTags}
                 </td>
                 <td
-                  className={`py-2 tabular-nums ${row.auditsDue ? 'font-medium text-red-600 dark:text-red-400' : ''}`}
+                  className={`py-2 tabular-nums ${row.auditsDue ? 'font-medium text-red-700 dark:text-red-400' : ''}`}
                 >
                   {row.auditsDue}
                 </td>

@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:productivity_mobile/theme.dart';
 import 'package:productivity_mobile/screens/monitoring_screen.dart';
 
 import 'support/fake_api.dart';
@@ -49,7 +50,8 @@ void main() {
     expect(meValue(3.456), '3.46');
     expect(meValue(null), '-');
     expect(latestPoint(framework['composite'] as List)?['value'], 112);
-    expect(statusColour('off_track'), isNot(statusColour('on_track')));
+    final colors = buildLightTheme().colorScheme;
+    expect(statusColour(colors, 'off_track'), isNot(statusColour(colors, 'on_track')));
   });
 
   testWidgets('shows each indicator under its pillar and saves a department output', (tester) async {

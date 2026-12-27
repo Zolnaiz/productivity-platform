@@ -30,8 +30,6 @@ dependencies:
   flutter_dotenv: ^6.0.1
 
   # UI Components
-  google_fonts: ^8.1.0
-
   # Navigation
   go_router: ^17.0.0
 
@@ -62,3 +60,16 @@ flutter:
     - assets/icons/
     - assets/animations/
     - .env.example
+    - assets/fonts/OFL.txt
+
+  # Golos Text (SIL Open Font License), the web app's typeface too.
+  fonts:
+    - family: Golos Text
+      fonts:
+        - asset: assets/fonts/GolosText-Regular.ttf
+        - asset: assets/fonts/GolosText-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/GolosText-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/GolosText-Bold.ttf
+          weight: 700

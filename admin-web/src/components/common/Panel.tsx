@@ -22,7 +22,7 @@ const Panel: React.FC<PanelProps> = ({ id, title, action, padded = false, childr
     className={`rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800 ${className}`}
   >
     <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 pb-3 pt-[18px]">
-      <h2 id={id} className="scroll-mt-24 text-[19px] font-semibold text-gray-900 dark:text-white">
+      <h2 id={id} className="scroll-mt-24 text-[17px] font-semibold text-gray-900 dark:text-white">
         {title}
       </h2>
       {action}

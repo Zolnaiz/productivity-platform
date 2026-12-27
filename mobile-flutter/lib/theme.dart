@@ -1,284 +1,277 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 // The app's two themes, here rather than in main.dart so a test can draw a
 // screen in the colours people see.
+//
+// The values are the web app's (admin-web/tailwind.config.js): one steel grey,
+// one cobalt blue and the yellow of 5S marking tape. Change them together.
 
 /// The largest text the app follows the phone's setting to. The accessibility
 /// tests draw every screen at this size.
 const double maxTextScale = 2.0;
 
-ThemeData buildLightTheme() {
-  return ThemeData(
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xFF4361EE),
-      brightness: Brightness.light,
-      primary: const Color(0xFF4361EE),
-      secondary: const Color(0xFF3A0CA3),
-      tertiary: const Color(0xFF7209B7),
-    ),
-    useMaterial3: true,
-    fontFamily: GoogleFonts.inter().fontFamily,
-    appBarTheme: AppBarTheme(
-      elevation: 0,
-      centerTitle: true,
-      backgroundColor: Colors.transparent,
-      foregroundColor: Colors.black87,
-      titleTextStyle: GoogleFonts.inter(
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
-        color: Colors.black87,
+/// Drawn for Cyrillic first, with the Mongolian ө and ү. Bundled with the app
+/// (assets/fonts): a phone that first opens without a network has it too.
+const _font = 'Golos Text';
+
+/// Floor-marking tape. For marks only (the brand), never text or a warning.
+const tapeYellow = Color(0xFFF5B90A);
+
+/// Corners: tighter the smaller the thing, as on the web.
+const _control = BorderRadius.all(Radius.circular(8));
+const _box = BorderRadius.all(Radius.circular(12));
+
+ThemeData buildLightTheme() => _build(
+      ColorScheme.fromSeed(seedColor: const Color(0xFF2450CC)).copyWith(
+        primary: const Color(0xFF2450CC),
+        onPrimary: Colors.white,
+        primaryContainer: const Color(0xFFDCE6FD),
+        onPrimaryContainer: const Color(0xFF1A3585),
+        secondary: const Color(0xFF465266),
+        onSecondary: Colors.white,
+        secondaryContainer: const Color(0xFFDCE6FD),
+        onSecondaryContainer: const Color(0xFF1A3585),
+        tertiaryContainer: const Color(0xFFFEF3C7),
+        onTertiaryContainer: const Color(0xFF78350F),
+        error: const Color(0xFFB91C1C),
+        onError: Colors.white,
+        errorContainer: const Color(0xFFFEE2E2),
+        onErrorContainer: const Color(0xFF991B1B),
+        surface: const Color(0xFFF5F7FA),
+        onSurface: const Color(0xFF111A2B),
+        onSurfaceVariant: const Color(0xFF465266),
+        surfaceContainerLowest: Colors.white,
+        surfaceContainerLow: Colors.white,
+        surfaceContainer: Colors.white,
+        surfaceContainerHigh: Colors.white,
+        surfaceContainerHighest: const Color(0xFFECEFF4),
+        outline: const Color(0xFF7D8A9D),
+        outlineVariant: const Color(0xFFDDE2EA),
+        surfaceTint: Colors.transparent,
       ),
-    ),
-    cardTheme: CardThemeData(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      color: Colors.white,
-      surfaceTintColor: Colors.transparent,
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey.shade300, width: 1),
+    );
+
+ThemeData buildDarkTheme() => _build(
+      ColorScheme.fromSeed(
+              seedColor: const Color(0xFF2450CC), brightness: Brightness.dark)
+          .copyWith(
+        // The brand's blue is too deep to read on a dark ground: its light
+        // step reads at better than 4.5:1 both ways.
+        primary: const Color(0xFF90AEF7),
+        onPrimary: const Color(0xFF111D42),
+        primaryContainer: const Color(0xFF1A3585),
+        onPrimaryContainer: const Color(0xFFDCE6FD),
+        secondary: const Color(0xFFC3CBD7),
+        onSecondary: const Color(0xFF111A2B),
+        secondaryContainer: const Color(0xFF1A3585),
+        onSecondaryContainer: const Color(0xFFDCE6FD),
+        tertiaryContainer: const Color(0xFF78350F),
+        onTertiaryContainer: const Color(0xFFFEF3C7),
+        error: const Color(0xFFFCA5A5),
+        onError: const Color(0xFF450A0A),
+        errorContainer: const Color(0xFF7F1D1D),
+        onErrorContainer: const Color(0xFFFEE2E2),
+        surface: const Color(0xFF111A2B),
+        onSurface: const Color(0xFFF5F7FA),
+        onSurfaceVariant: const Color(0xFFC3CBD7),
+        surfaceContainerLowest: const Color(0xFF0A101C),
+        surfaceContainerLow: const Color(0xFF1C2637),
+        surfaceContainer: const Color(0xFF1C2637),
+        surfaceContainerHigh: const Color(0xFF1C2637),
+        surfaceContainerHighest: const Color(0xFF344054),
+        outline: const Color(0xFF7D8A9D),
+        outlineVariant: const Color(0xFF344054),
+        surfaceTint: Colors.transparent,
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey.shade300, width: 1),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF4361EE), width: 2),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE63946), width: 1),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE63946), width: 2),
-      ),
-      filled: true,
-      fillColor: Colors.grey.shade50,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 14,
-      ),
-      labelStyle: GoogleFonts.inter(
-        color: Colors.grey.shade600,
-        fontSize: 14,
-      ),
-      hintStyle: GoogleFonts.inter(color: Colors.grey.shade400, fontSize: 14),
-      errorStyle: GoogleFonts.inter(
-        color: const Color(0xFFE63946),
-        fontSize: 12,
-      ),
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF4361EE),
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        textStyle: GoogleFonts.inter(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-        ),
-        elevation: 2,
-        shadowColor: const Color(0xFF4361EE).withValues(alpha: 0.3),
-      ),
-    ),
-    // Same text size and padding as the (unthemed) FilledButton and the dark
-    // theme, so an outlined button beside a filled one - "Take photo" next to
-    // "Send for review" - reads as a pair instead of one shouting over the
-    // other and wrapping on a small phone.
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        side: const BorderSide(color: Color(0xFF4361EE), width: 1),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        textStyle: GoogleFonts.inter(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: const Color(0xFF4361EE),
-        ),
-      ),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        textStyle: GoogleFonts.inter(
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-    ),
-    textTheme: TextTheme(
-      displayLarge: GoogleFonts.inter(
-        fontSize: 32,
-        fontWeight: FontWeight.w700,
-        color: Colors.black87,
-      ),
-      displayMedium: GoogleFonts.inter(
-        fontSize: 24,
-        fontWeight: FontWeight.w600,
-        color: Colors.black87,
-      ),
-      displaySmall: GoogleFonts.inter(
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
-        color: Colors.black87,
-      ),
-      headlineMedium: GoogleFonts.inter(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-        color: Colors.black87,
-      ),
-      headlineSmall: GoogleFonts.inter(
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-        color: Colors.black87,
-      ),
-      titleLarge: GoogleFonts.inter(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        color: Colors.black87,
-      ),
-      bodyLarge: GoogleFonts.inter(
-        fontSize: 16,
-        fontWeight: FontWeight.w400,
-        color: Colors.black87,
-      ),
-      bodyMedium: GoogleFonts.inter(
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
-        color: Colors.black87,
-      ),
-      bodySmall: GoogleFonts.inter(
-        fontSize: 12,
-        fontWeight: FontWeight.w400,
-        color: Colors.grey.shade600,
-      ),
-      labelLarge: GoogleFonts.inter(
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-        color: Colors.black87,
-      ),
-      labelMedium: GoogleFonts.inter(
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-        color: Colors.grey.shade600,
-      ),
-      labelSmall: GoogleFonts.inter(
-        fontSize: 10,
-        fontWeight: FontWeight.w500,
-        color: Colors.grey.shade500,
-      ),
-    ),
-    chipTheme: ChipThemeData(
-      backgroundColor: Colors.grey.shade100,
-      // A colour of its own: without one the label took the chip's
-      // foreground and read white on the pale grey, like a disabled chip.
-      labelStyle: GoogleFonts.inter(
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-        color: const Color(0xFF1B1B1F),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-    ),
-    dividerTheme: DividerThemeData(
-      color: Colors.grey.shade200,
-      thickness: 1,
-      space: 0,
-    ),
-    snackBarTheme: SnackBarThemeData(
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      backgroundColor: Colors.black87,
-      contentTextStyle: GoogleFonts.inter(color: Colors.white, fontSize: 14),
-    ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(
-      color: Color(0xFF4361EE),
-    ),
-  );
+    );
+
+/// What a state is written or marked in, readable on the page and on a card
+/// in both themes (4.5:1): green, amber and red by one name on every screen.
+extension StatusTones on ColorScheme {
+  bool get _dark => brightness == Brightness.dark;
+
+  /// Done, on track, in order.
+  Color get good => _dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
+
+  /// Close to its limit, or sent back to be looked at again.
+  Color get watch => _dark ? const Color(0xFFFBBF24) : const Color(0xFF92400E);
+
+  /// Late, over, expired: the scheme's own error colour.
+  Color get bad => error;
+
+  /// Nothing to judge yet.
+  Color get neutral => onSurfaceVariant;
 }
 
-ThemeData buildDarkTheme() {
-  // Seeded from the same blue as the light theme and the web, so dark mode is
-  // the same app rather than a lilac one. No primary of our own: the brand's
-  // colours are too deep to read on a dark ground (1.9:1 as text), and the
-  // seed's dark tones read at better than 4.5:1 both ways.
-  final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF4361EE),
-    brightness: Brightness.dark,
-    surface: const Color(0xFF1E1E2E),
-  );
+ThemeData _build(ColorScheme scheme) {
+  TextStyle type(double size, FontWeight weight, {Color? color, double? height}) =>
+      TextStyle(
+          fontFamily: _font,
+          fontSize: size,
+          fontWeight: weight,
+          height: height,
+          // Material's own steps space Cyrillic out too far for this typeface.
+          letterSpacing: 0,
+          color: color ?? scheme.onSurface);
+
+  const strong = FontWeight.w600;
+  const medium = FontWeight.w500;
+  const plain = FontWeight.w400;
+  final card = scheme.surfaceContainerLow;
+
+  OutlineInputBorder field(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+          borderRadius: _control,
+          borderSide: BorderSide(color: color, width: width));
+
+  const buttonShape = RoundedRectangleBorder(borderRadius: _control);
+  // Every kind of button in one text size and height, so a filled one beside
+  // an outlined one - "Send for review" next to "Take photo" - reads as a pair.
+  const buttonPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
+  const buttonSize = Size(64, 48);
+  final buttonText = type(14, strong).copyWith(color: null);
+
   return ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
-    fontFamily: GoogleFonts.inter().fontFamily,
-    appBarTheme: const AppBarTheme(
+    fontFamily: _font,
+    scaffoldBackgroundColor: scheme.surface,
+    appBarTheme: AppBarTheme(
       elevation: 0,
-      centerTitle: true,
-      backgroundColor: Colors.transparent,
-      foregroundColor: Colors.white,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      backgroundColor: scheme.surface,
+      foregroundColor: scheme.onSurface,
+      titleTextStyle: type(21, strong),
     ),
+    // Told apart from the page by a line, not a shadow, as on the web.
     cardTheme: CardThemeData(
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      color: const Color(0xFF1E1E2E),
+      elevation: 0,
+      // Edge to edge with the buttons and headings around it.
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      shape: RoundedRectangleBorder(
+          borderRadius: _box, side: BorderSide(color: scheme.outlineVariant)),
+      color: card,
       surfaceTintColor: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
     ),
     inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey.shade700, width: 1),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey.shade700, width: 1),
-      ),
-      // The scheme's primary, not the deep purple it was: that ring sat at
-      // 1.7:1 on the field, under the 3:1 a focus mark needs to be seen.
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: scheme.primary, width: 2),
-      ),
+      border: field(scheme.outline),
+      enabledBorder: field(scheme.outline),
+      focusedBorder: field(scheme.primary, 2),
+      errorBorder: field(scheme.error),
+      focusedErrorBorder: field(scheme.error, 2),
       filled: true,
-      fillColor: Colors.grey.shade900,
+      fillColor: card,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      labelStyle: type(14, plain, color: scheme.onSurfaceVariant),
+      hintStyle: type(14, plain, color: scheme.onSurfaceVariant),
+      errorStyle: type(12, plain, color: scheme.error),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+          minimumSize: buttonSize,
+          padding: buttonPadding,
+          shape: buttonShape,
+          textStyle: buttonText),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: scheme.primary,
-        foregroundColor: scheme.onPrimary,
-      ),
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          elevation: 0,
+          minimumSize: buttonSize,
+          padding: buttonPadding,
+          shape: buttonShape,
+          textStyle: buttonText),
     ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+          foregroundColor: scheme.onSurface,
+          backgroundColor: card,
+          side: BorderSide(color: scheme.outline),
+          minimumSize: buttonSize,
+          padding: buttonPadding,
+          shape: buttonShape,
+          textStyle: buttonText),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          shape: buttonShape,
+          textStyle: buttonText),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: scheme.primary,
+      foregroundColor: scheme.onPrimary,
+      elevation: 2,
+      shape: const RoundedRectangleBorder(borderRadius: _box),
+      extendedTextStyle: buttonText,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: card,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      indicatorColor: scheme.primaryContainer,
+      indicatorShape: const RoundedRectangleBorder(borderRadius: _box),
+      iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+          color: states.contains(WidgetState.selected)
+              ? scheme.onPrimaryContainer
+              : scheme.onSurfaceVariant)),
+      labelTextStyle: WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.selected)
+              ? type(12, strong)
+              : type(12, medium, color: scheme.onSurfaceVariant)),
+    ),
+    listTileTheme: ListTileThemeData(iconColor: scheme.onSurfaceVariant),
     textTheme: TextTheme(
-      displayLarge: GoogleFonts.inter(
-        fontSize: 32,
-        fontWeight: FontWeight.w700,
-        color: Colors.white,
-      ),
-      displayMedium: GoogleFonts.inter(
-        fontSize: 24,
-        fontWeight: FontWeight.w600,
-        color: Colors.white,
-      ),
-      bodyLarge: GoogleFonts.inter(
-        fontSize: 16,
-        fontWeight: FontWeight.w400,
-        color: Colors.white,
-      ),
-      bodyMedium: GoogleFonts.inter(
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
-        color: Colors.white,
-      ),
+      displayLarge: type(32, FontWeight.w700),
+      displayMedium: type(24, strong),
+      displaySmall: type(20, strong),
+      headlineMedium: type(20, strong),
+      headlineSmall: type(17, strong),
+      titleLarge: type(17, strong),
+      titleMedium: type(16, medium),
+      titleSmall: type(15, strong),
+      bodyLarge: type(16, plain),
+      bodyMedium: type(14, plain),
+      bodySmall: type(12, plain, color: scheme.onSurfaceVariant),
+      labelLarge: type(14, medium),
+      labelMedium: type(12, medium, color: scheme.onSurfaceVariant),
+      labelSmall: type(11, medium, color: scheme.onSurfaceVariant),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: scheme.surfaceContainerHighest,
+      // A colour of its own: without one the label took the chip's
+      // foreground and read white on the pale grey, like a disabled chip.
+      labelStyle: type(12, medium),
+      side: BorderSide.none,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(6))),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: card,
+      shape: const RoundedRectangleBorder(borderRadius: _box),
+      titleTextStyle: type(18, strong),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: card,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
+    ),
+    dividerTheme:
+        DividerThemeData(color: scheme.outlineVariant, thickness: 1, space: 0),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: buttonShape,
+      backgroundColor: const Color(0xFF1C2637),
+      actionTextColor: const Color(0xFF90AEF7),
+      contentTextStyle: type(14, plain, color: Colors.white),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: scheme.primary,
+      linearTrackColor: scheme.surfaceContainerHighest,
     ),
   );
 }

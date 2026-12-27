@@ -105,7 +105,7 @@ const FloorPlanZoneInspector: React.FC<FloorPlanZoneInspectorProps> = ({
         <button
           type="button"
           onClick={deleteSelectedZone}
-          className="rounded-lg p-2 text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/30"
+          className="rounded-lg p-2 text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/30"
           aria-label={t('fiveS.ui.deleteSelectedZone')}
         >
           <Trash2 className="h-4 w-4" />
@@ -445,7 +445,7 @@ const FloorPlanZoneInspector: React.FC<FloorPlanZoneInspectorProps> = ({
                 <button
                   type="button"
                   onClick={() => deleteSelectedZoneRedTag(redTag.id)}
-                  className="rounded p-1 text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/30"
+                  className="rounded p-1 text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/30"
                   aria-label={t('fiveS.ui.deleteRedTag')}
                 >
                   <Trash2 className="h-4 w-4" />

@@ -127,7 +127,7 @@ const FloorPlanVersions: React.FC<FloorPlanVersionsProps> = ({ planId, editable,
         </ul>
       )}
 
-      {failed && <p className="text-xs text-red-600">{t('planVersions.failed')}</p>}
+      {failed && <p className="text-xs text-red-700">{t('planVersions.failed')}</p>}
 
       {/*
         Asked rather than done: putting a plan back is a change to the drawing

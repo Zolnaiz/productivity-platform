@@ -21,11 +21,11 @@ interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, '
 // board cards and table rows.
 export const fieldSizeClass: Record<FieldSize, string> = {
   sm: 'px-2 py-1 text-xs',
-  md: 'px-3 py-2 text-sm',
+  md: 'px-3 py-[9px] text-sm',
 };
 
 export const inputFieldClass =
-  'w-full rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:text-white';
+  'w-full rounded-lg border bg-white transition-colors placeholder:text-gray-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/25 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-400 dark:focus:border-blue-400 dark:focus:ring-blue-400/40';
 
 const Input = forwardRef<HTMLInputElement, InputProps>(
   (
@@ -101,7 +101,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         </div>
 
         {error && (
-          <p id={`${inputId}-error`} className="mt-1 text-sm text-red-600 dark:text-red-400">
+          <p id={`${inputId}-error`} className="mt-1 text-sm text-red-700 dark:text-red-400">
             {error}
           </p>
         )}

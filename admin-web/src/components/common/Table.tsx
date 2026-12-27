@@ -45,10 +45,10 @@ function Table<T>({ columns, rows, rowKey, empty, onRowClick, focusable = true }
   return (
     <div className={focusable ? scrollArea : undefined} tabIndex={focusable ? 0 : undefined}>
       <table className="w-full text-left text-sm">
-        <thead className="border-b text-gray-500 dark:border-gray-700">
+        <thead className="bg-gray-50 text-gray-600 dark:bg-gray-900/50 dark:text-gray-300">
           <tr>
             {columns.map((column) => (
-              <th key={column.key} scope="col" className={`py-3 font-medium ${column.headerClassName || ''}`}>
+              <th key={column.key} scope="col" className={`whitespace-nowrap px-3 py-2.5 text-[13px] font-medium first:rounded-l-md last:rounded-r-md ${column.headerClassName || ''}`}>
                 {column.header}
               </th>
             ))}
@@ -59,12 +59,12 @@ function Table<T>({ columns, rows, rowKey, empty, onRowClick, focusable = true }
             <tr
               key={rowKey(item)}
               onClick={onRowClick ? () => onRowClick(item) : undefined}
-              className={`border-b dark:border-gray-700 ${
-                onRowClick ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800' : ''
+              className={`border-b last:border-b-0 dark:border-gray-700 ${
+                onRowClick ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/40' : ''
               }`}
             >
               {columns.map((column) => (
-                <td key={column.key} className={`py-3 ${column.className || 'text-gray-600 dark:text-gray-300'}`}>
+                <td key={column.key} className={`px-3 py-3 ${column.className || 'text-gray-600 dark:text-gray-300'}`}>
                   {renderCell(item, column)}
                 </td>
               ))}

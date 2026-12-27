@@ -171,7 +171,7 @@ const ProjectPlanPage: React.FC = () => {
         <Link to="/projects" className="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline dark:text-blue-300">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {t('plan.back')}
         </Link>
-        {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : <Card loading><div /></Card>}
+        {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : <Card loading><div /></Card>}
       </div>
     );
   }
@@ -362,7 +362,7 @@ const ProjectPlanPage: React.FC = () => {
                   {t('plan.stepsDone', { done: counts?.done ?? 0, total: counts?.total ?? 0 })}
                   {phase?.dueDate && <> · {t('plan.due', { date: phase.dueDate.slice(0, 10) })}</>}
                   {phase && progressOf(phase.id)?.late && (
-                    <span className="ml-1 font-medium text-red-600 dark:text-red-400">{t('plan.late')}</span>
+                    <span className="ml-1 font-medium text-red-700 dark:text-red-400">{t('plan.late')}</span>
                   )}
                   {phase && <> · {t('plan.addedBy', { name: nameOf(phase.createdBy) ?? '-' })}</>}
                   {phase?.updatedBy && <> · {t('plan.changedBy', { name: nameOf(phase.updatedBy) ?? '-' })}</>}
@@ -428,7 +428,7 @@ const ProjectPlanPage: React.FC = () => {
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('plan.title', { name: plan.project.name })}</h1>
+          <h1 className="page-title">{t('plan.title', { name: plan.project.name })}</h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('plan.subtitle')}</p>
         </div>
         {canSaveTemplate && <SaveAsTemplateButton projectId={plan.project.id} projectName={plan.project.name} />}
@@ -446,7 +446,7 @@ const ProjectPlanPage: React.FC = () => {
           </div>
           <div>
             <div className="text-gray-500">{t('plan.overdue')}</div>
-            <div className={`font-medium tabular-nums ${progress.overdue ? 'text-red-600 dark:text-red-400' : ''}`}>{progress.overdue}</div>
+            <div className={`font-medium tabular-nums ${progress.overdue ? 'text-red-700 dark:text-red-400' : ''}`}>{progress.overdue}</div>
           </div>
           <div>
             <div className="text-gray-500">{t('plan.waiting')}</div>

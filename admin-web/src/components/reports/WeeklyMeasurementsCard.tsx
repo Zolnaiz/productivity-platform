@@ -81,7 +81,7 @@ export default function WeeklyMeasurementsCard() {
 
       {isDemoMode() && <p className="mb-3 text-sm text-amber-700 dark:text-amber-300">{t('weeklyMeasurements.demo')}</p>}
       {error && (
-        <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+        <p className="text-sm text-red-700 dark:text-red-400" role="alert">
           {error}
         </p>
       )}

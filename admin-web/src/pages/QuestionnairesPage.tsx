@@ -215,7 +215,7 @@ const QuestionnairesPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 md:flex-row md:items-end">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">
+          <h1 className="page-title">
             {t("assessments.title")}
           </h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">

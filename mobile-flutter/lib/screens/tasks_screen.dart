@@ -8,6 +8,7 @@ import '../models/work_log_model.dart' show localDay;
 import '../providers/auth_provider.dart';
 import '../providers/task_provider.dart';
 import '../services/api_service.dart';
+import '../theme.dart';
 import '../utils/phase_one_strings.dart';
 import 'calendar_screen.dart';
 import 'checklist_sheet.dart';
@@ -137,7 +138,7 @@ class _TaskCard extends StatelessWidget {
                       ? null
                       : () => _changeStatus(context, task, task.status == 'done' ? 'todo' : 'done'),
                   icon: Icon(task.status == 'done' ? Icons.check_circle : Icons.radio_button_unchecked,
-                      color: task.status == 'done' ? Colors.green.shade700 : null),
+                      color: task.status == 'done' ? Theme.of(context).colorScheme.good : null),
                 ),
                 Expanded(
                   child: Padding(
@@ -230,7 +231,7 @@ class _TaskCard extends StatelessWidget {
                       key: Key('review-${task.id}'),
                       style: TextStyle(
                           color: task.reviewStatus == 'returned'
-                              ? Colors.amber.shade900
+                              ? Theme.of(context).colorScheme.watch
                               : Theme.of(context).colorScheme.primary)),
               ]),
             ])),

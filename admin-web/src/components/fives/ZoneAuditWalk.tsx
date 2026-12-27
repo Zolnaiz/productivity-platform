@@ -259,7 +259,7 @@ const ZoneAuditWalk: React.FC<ZoneAuditWalkProps> = ({ plan, zone, role, onRecor
         </button>
       </div>
 
-      {failed && <p className="text-sm text-red-600">{t('zone.auditFailed')}</p>}
+      {failed && <p className="text-sm text-red-700">{t('zone.auditFailed')}</p>}
     </form>
   );
 };

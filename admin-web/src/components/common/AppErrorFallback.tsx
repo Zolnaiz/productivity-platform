@@ -11,8 +11,8 @@ const AppErrorFallback: React.FC<FallbackProps> = ({ error, resetErrorBoundary }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-gray-900">
-      <div className="w-full max-w-lg rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{t('common.errorTitle')}</h1>
+      <div className="w-full max-w-lg rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+        <h1 className="page-title">{t('common.errorTitle')}</h1>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
           {t('common.errorBody')}
         </p>

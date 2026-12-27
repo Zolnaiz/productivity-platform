@@ -1,7 +1,7 @@
 /**
  * Light/dark theme: follows the system unless the user picks one; remembered in localStorage.
  */
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useCallback } from 'react';
 
 type Theme = 'light' | 'dark' | 'system';
 type ColorScheme = 'light' | 'dark';
@@ -35,8 +35,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const [colorScheme, setColorScheme] = useState<ColorScheme>('light');
 
-  // System theme шалгах
-  useEffect(() => {
+  // System theme шалгах. A layout effect: before the first paint, so a dark page does not open white and fade.
+  useLayoutEffect(() => {
     const updateColorScheme = () => {
       let newColorScheme: ColorScheme = 'light';
       
@@ -55,7 +55,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (metaThemeColor) {
         metaThemeColor.setAttribute(
           'content',
-          newColorScheme === 'dark' ? '#1f2937' : '#ffffff'
+          newColorScheme === 'dark' ? '#111a2b' : '#ffffff'
         );
       }
     };

@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { HeadFigure } from './monthHead';
 
-const box = 'rounded-xl border border-gray-200 bg-white px-[18px] py-4 dark:border-gray-700 dark:bg-gray-800';
+const box = 'basis-[160px] px-[18px] py-4';
 const small = 'text-sm text-gray-600 dark:text-gray-400';
 
 const Change: React.FC<{ by: number; better?: boolean; unit?: string }> = ({ by, better, unit = '' }) => {
@@ -36,12 +36,12 @@ const MonthFigures: React.FC<MonthFiguresProps> = ({ figures, output }) => {
   const money = (value: number) => `${new Intl.NumberFormat('en-US').format(value)} \u20ae`;
 
   return (
-    <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))] gap-3.5" aria-label={t('monthHead.figures')} data-testid="month-figures">
+    <ul className="figure-strip" aria-label={t('monthHead.figures')} data-testid="month-figures">
       {figures.map(({ key, unit, value, before, change, better }) => (
         <li key={key} className={box}>
           <p className="text-[15px] font-medium text-gray-900 dark:text-white">{t(`monthHead.${key}`)}</p>
           <p className="mb-0.5 mt-1 flex items-baseline gap-2.5">
-            <span className="text-[32px] font-bold leading-tight tabular-nums text-gray-900 dark:text-white">{value === null ? '—' : `${value}${unit}`}</span>
+            <span className="text-[30px] font-semibold leading-tight tabular-nums text-gray-900 dark:text-white">{value === null ? '—' : `${value}${unit}`}</span>
             {change !== undefined && <Change by={change} better={better} />}
           </p>
           <p className={small}>{value === null ? t('monthHead.nothing') : before === null ? t('monthHead.noBefore') : t('monthHead.before', { value: `${before}${unit}` })}</p>
@@ -60,7 +60,7 @@ const MonthFigures: React.FC<MonthFiguresProps> = ({ figures, output }) => {
           ) : (
             <>
               <p className="mb-0.5 mt-1 flex flex-wrap items-baseline gap-x-2.5">
-                <span className="text-[26px] font-bold leading-tight tabular-nums text-gray-900 dark:text-white">{money(output.value)}</span>
+                <span className="text-[26px] font-semibold leading-tight tabular-nums text-gray-900 dark:text-white">{money(output.value)}</span>
                 {output.change !== undefined && <Change by={output.change} better={output.change > 0} unit="%" />}
               </p>
               <p className={small}>{output.before === null ? t('monthHead.noBefore') : t('monthHead.before', { value: money(output.before) })}</p>

@@ -4,17 +4,19 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import BrandMark from '../components/common/BrandMark';
 
 const LandingPage: React.FC = () => {
   const { t } = useTranslation();
 
   return (
-    <main className="min-h-screen bg-gray-950 text-white">
+    <main className="min-h-screen bg-gray-900 text-white">
       <section className="mx-auto flex min-h-screen max-w-6xl flex-col justify-center px-6 py-20">
-        <p className="text-sm font-semibold uppercase tracking-wide text-blue-300">
+        <p className="flex items-center gap-3 text-base font-semibold text-white">
+          <BrandMark />
           {t('landing.eyebrow')}
         </p>
-        <h1 className="mt-4 max-w-4xl text-4xl font-bold leading-tight md:text-6xl">
+        <h1 className="mt-4 max-w-4xl text-4xl font-semibold leading-[1.12] tracking-[-0.015em] md:text-[56px]">
           {t('landing.headline')}
         </h1>
         <p className="mt-6 max-w-2xl text-lg text-gray-300">{t('landing.lede')}</p>

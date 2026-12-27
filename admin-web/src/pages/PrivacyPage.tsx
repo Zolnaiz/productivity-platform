@@ -39,8 +39,8 @@ const PrivacyPage: React.FC = () => {
 
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-12 dark:bg-gray-900">
-      <article className="mx-auto max-w-3xl rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-800 md:p-10">
-        <h1 className="text-3xl font-semibold text-gray-900 dark:text-white">{t('privacy.title')}</h1>
+      <article className="mx-auto max-w-3xl rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-800 md:p-10">
+        <h1 className="page-title">{t('privacy.title')}</h1>
         <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{t('privacy.updated')}</p>
         <p className="mt-6 text-gray-700 dark:text-gray-300">{t('privacy.intro')}</p>
         {sections.map((id) => (

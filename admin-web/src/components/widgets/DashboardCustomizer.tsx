@@ -89,7 +89,7 @@ const DashboardCustomizer = ({ layout, available, onSave, onClose }: Props) => {
         <Button type="button" variant="secondary" onClick={() => setDraft(defaultLayout())}>{t('dashboard.arrange.reset')}</Button>
         <Button type="button" variant="secondary" onClick={onClose}>{t('dashboard.arrange.cancel')}</Button>
       </div>
-      {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">{error}</p>}
     </Card>
   );
 };

@@ -39,7 +39,7 @@ const ProductivityPanel = ({ canType, canSetSector }: Props) => {
   useEffect(() => void load(), []);
 
   if (!data) {
-    return message ? <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message.text}</p> : null;
+    return message ? <p role="alert" className="text-sm text-red-700 dark:text-red-400">{message.text}</p> : null;
   }
 
   const nameOf = (id: string) => data.departments.find((department) => department.id === id)?.name ?? id;
@@ -166,7 +166,7 @@ const ProductivityPanel = ({ canType, canSetSector }: Props) => {
           </form>
         )}
         {message && (
-          <p role={message.ok ? 'status' : 'alert'} className={`mt-2 text-sm ${message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+          <p role={message.ok ? 'status' : 'alert'} className={`mt-2 text-sm ${message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
             {message.text}
           </p>
         )}

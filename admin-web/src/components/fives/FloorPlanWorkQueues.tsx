@@ -180,7 +180,7 @@ export const FloorPlanAuditWalk: React.FC<FloorPlanAuditWalkProps> = ({
   const rows = active.length ? active : items.slice(0, WALK_ROWS_WHEN_NOTHING_DUE);
 
   const tiles: Array<{ label: string; value: number; border: string; caption: string; figure: string }> = [
-    { label: t('fiveS.ui.overdue'), value: summary.overdue, border: 'border-red-200 dark:border-red-900/70', caption: 'text-red-600 dark:text-red-300', figure: 'text-red-700 dark:text-red-300' },
+    { label: t('fiveS.ui.overdue'), value: summary.overdue, border: 'border-red-200 dark:border-red-900/70', caption: 'text-red-700 dark:text-red-300', figure: 'text-red-700 dark:text-red-300' },
     { label: t('fiveS.ui.dueToday'), value: summary.dueToday, border: 'border-blue-200 dark:border-blue-900/70', caption: 'text-blue-600 dark:text-blue-300', figure: 'text-blue-700 dark:text-blue-300' },
     { label: t('fiveS.ui.next7Days'), value: summary.upcoming, border: 'border-amber-200 dark:border-amber-900/70', caption: 'text-amber-700 dark:text-amber-300', figure: 'text-amber-700 dark:text-amber-300' },
     { label: t('fiveS.ui.scheduled'), value: summary.scheduled, border: 'border-gray-200 dark:border-gray-700', caption: 'text-gray-500', figure: 'text-gray-900 dark:text-white' },

@@ -142,9 +142,13 @@ class _DeliverablesSheetState extends State<DeliverablesSheet> {
               Container(
                 margin: const EdgeInsets.only(top: 8),
                 padding: const EdgeInsets.all(12),
-                color: Colors.amber.shade50,
+                color: Theme.of(context).colorScheme.tertiaryContainer,
                 child: Text('${strings.text('docs.returned')}\n$note',
-                    key: const Key('docs-note')),
+                    key: const Key('docs-note'),
+                    style: TextStyle(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onTertiaryContainer)),
               ),
             if (_state != null && _files.isEmpty)
               Padding(

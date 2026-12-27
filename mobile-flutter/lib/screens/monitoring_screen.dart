@@ -10,6 +10,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import '../theme.dart';
 import '../utils/phase_one_strings.dart';
 
 /// A number as people read it: no decimals from 1000 up, one under 1000, two under 10; a dash when missing.
@@ -26,11 +27,11 @@ String meValue(Object? value, [String unit = '']) {
 }
 
 /// The colour a status reads in: green achieved or on track, amber at risk, red off track, grey otherwise.
-Color statusColour(String status) => switch (status) {
-      'achieved' || 'on_track' => Colors.green.shade700,
-      'at_risk' => Colors.amber.shade800,
-      'off_track' => Colors.red.shade700,
-      _ => Colors.grey.shade600,
+Color statusColour(ColorScheme colors, String status) => switch (status) {
+      'achieved' || 'on_track' => colors.good,
+      'at_risk' => colors.watch,
+      'off_track' => colors.bad,
+      _ => colors.neutral,
     };
 
 /// The latest month of a composite index that has a value, or null.
@@ -212,7 +213,7 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
       child: ListTile(
         title: Text('${indicator['name']}'),
         subtitle: lines.isEmpty ? null : Text(lines.join('\n')),
-        trailing: Text(strings.text('me.status.$status'), style: TextStyle(color: statusColour(status), fontWeight: FontWeight.w600)),
+        trailing: Text(strings.text('me.status.$status'), style: TextStyle(color: statusColour(Theme.of(context).colorScheme, status), fontWeight: FontWeight.w600)),
         onTap: typed ? () => _typeValue(indicator, month, thisMonth) : null,
       ),
     );

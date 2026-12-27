@@ -44,7 +44,7 @@ const CalendarPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('calendar.title')}</h1>
+        <h1 className="page-title">{t('calendar.title')}</h1>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('calendar.subtitle')}</p>
       </div>
 
@@ -72,7 +72,7 @@ const CalendarPage: React.FC = () => {
                               : event.description}
                           </div>
                         </div>
-                        <Link className="text-sm font-medium text-blue-600 hover:text-blue-500" to={event.path}>
+                        <Link className="text-sm font-medium text-blue-600 hover:text-blue-700 dark:hover:text-blue-300" to={event.path}>
                           {t('notifications.open')}
                         </Link>
                       </div>

@@ -101,7 +101,7 @@ const FixVerificationCard: React.FC<FixVerificationCardProps> = ({
   return (
     <Card title={t('fixCheck.title')} subtitle={t('fixCheck.subtitle', { standard: result?.standard ?? 85 })}>
       {failed ? (
-        <p className="text-sm text-red-600 dark:text-red-400" role="alert">{t('fixCheck.failed')}</p>
+        <p className="text-sm text-red-700 dark:text-red-400" role="alert">{t('fixCheck.failed')}</p>
       ) : !result ? (
         <p className="text-sm text-gray-600 dark:text-gray-400">{t('common.loading')}</p>
       ) : result.fixes.length === 0 ? (
@@ -121,7 +121,7 @@ const FixVerificationCard: React.FC<FixVerificationCardProps> = ({
             ))}
           </ul>
           {problem && (
-            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+            <p className="text-sm text-red-700 dark:text-red-400" role="alert">
               {problem}
             </p>
           )}

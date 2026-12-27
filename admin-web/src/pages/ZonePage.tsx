@@ -253,7 +253,7 @@ const ZonePage: React.FC = () => {
   if (!zone) {
     return (
       <div className="mx-auto max-w-lg space-y-4 p-6">
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{t('zone.goneTitle')}</h1>
+        <h1 className="page-title">{t('zone.goneTitle')}</h1>
         <p className="text-sm text-gray-600 dark:text-gray-400">{t('zone.goneBody')}</p>
         <Link className="inline-flex items-center gap-2 text-sm font-medium text-blue-600" to="/fives">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -279,7 +279,7 @@ const ZonePage: React.FC = () => {
           <MapPin className="h-4 w-4" aria-hidden="true" />
           {[plan?.site, plan?.floor].filter(Boolean).join(' · ')}
         </div>
-        <h1 className="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+        <h1 className="page-title mt-1">
           {zone.code} · {zone.name}
         </h1>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
@@ -382,7 +382,7 @@ const ZonePage: React.FC = () => {
                 {t('common.cancel')}
               </button>
             </div>
-            {tagFailed && <p className="text-sm text-red-600">{t('zone.redTagFailed')}</p>}
+            {tagFailed && <p className="text-sm text-red-700">{t('zone.redTagFailed')}</p>}
           </form>
         )}
 
@@ -414,7 +414,7 @@ const ZonePage: React.FC = () => {
           </div>
           <div className="flex justify-between gap-4">
             <dt className="text-gray-500">{t('zone.nextAudit')}</dt>
-            <dd className={`tabular-nums ${due ? 'font-medium text-red-600 dark:text-red-400' : 'text-gray-800 dark:text-gray-200'}`}>
+            <dd className={`tabular-nums ${due ? 'font-medium text-red-700 dark:text-red-400' : 'text-gray-800 dark:text-gray-200'}`}>
               {getAuditDueDate(zone) || t('zone.now')}
             </dd>
           </div>
@@ -441,7 +441,7 @@ const ZonePage: React.FC = () => {
             {t('zone.markCleaned')}
           </button>
         )}
-        {cleanFailed && <p className="mt-2 text-sm text-red-600">{t('zone.cleanedFailed')}</p>}
+        {cleanFailed && <p className="mt-2 text-sm text-red-700">{t('zone.cleanedFailed')}</p>}
 
         {/*
           And the check itself. A daily audit is walked in the area, not

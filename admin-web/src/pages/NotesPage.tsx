@@ -95,7 +95,7 @@ const NotesPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('notes.title')}</h1>
+          <h1 className="page-title">{t('notes.title')}</h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
             {t('notes.subtitle')}
           </p>
@@ -181,7 +181,7 @@ const NotesPage: React.FC = () => {
                 <span>{note.createdAt}</span>
                 <button
                   type="button"
-                  className="rounded px-2 py-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
+                  className="rounded px-2 py-1 text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
                   aria-label={t('notes.deleteNamed', { title: note.title })}
                   onClick={() => setDeleting(note)}
                 >

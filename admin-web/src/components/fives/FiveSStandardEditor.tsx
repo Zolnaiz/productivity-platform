@@ -263,7 +263,7 @@ const FiveSStandardEditor: React.FC<FiveSStandardEditorProps> = ({ content, onSa
           {t('fiveSStandard.save')}
         </button>
         {saved && <span className="text-sm text-green-700 dark:text-green-400">{t('fiveSStandard.saved')}</span>}
-        {failed && <span className="text-sm text-red-600">{t('fiveSStandard.failed')}</span>}
+        {failed && <span className="text-sm text-red-700">{t('fiveSStandard.failed')}</span>}
       </div>
     </div>
   );

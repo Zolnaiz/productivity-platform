@@ -12,9 +12,9 @@ const Footer: React.FC = () => {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="no-print border-t border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-      <div className="px-6 py-4">
-        <p className="text-center text-sm text-gray-600 dark:text-gray-400 md:text-left">
+    <footer className="no-print">
+      <div className="px-4 py-5 sm:px-6 lg:px-8">
+        <p className="text-center text-[13px] text-gray-600 dark:text-gray-400 md:text-left">
           © {currentYear} Productivity Platform
         </p>
       </div>

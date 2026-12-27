@@ -83,7 +83,7 @@ const CareerPanel = ({ positions }: { positions: PositionNeeds[] }) => {
           <Button type="button" onClick={() => run(() => careerService.apply(reason))}>{t('career.apply')}</Button>
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
     </div>
   );
 };

@@ -235,7 +235,7 @@ const OrganizationPage: React.FC = () => {
   };
 
   if (!map) {
-    return error ? <p role="alert" className="text-sm text-red-600">{error}</p> : <Card loading><div /></Card>;
+    return error ? <p role="alert" className="text-sm text-red-700">{error}</p> : <Card loading><div /></Card>;
   }
 
   // The map as drawn: the saved one, or the copy with the drafted moves applied.
@@ -246,7 +246,7 @@ const OrganizationPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('org.title')}</h1>
+          <h1 className="page-title">{t('org.title')}</h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('org.subtitle')}</p>
         </div>
         <div role="radiogroup" aria-label={t('org.view')} className="flex gap-2">
@@ -257,7 +257,7 @@ const OrganizationPage: React.FC = () => {
               role="radio"
               aria-checked={view === key}
               onClick={() => setView(key)}
-              className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-medium ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm font-medium ${
                 view === key ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900' : 'border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-300'
               }`}
             >

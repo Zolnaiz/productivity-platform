@@ -209,14 +209,26 @@ class _ScoreBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return CircleAvatar(
-      backgroundColor: score == null
-          ? colors.surfaceContainerHighest
-          : score! >= passingScore
-              ? colors.primaryContainer
-              : colors.errorContainer,
-      child: Text(score == null ? '–' : '${score!.round()}',
-          style: Theme.of(context).textTheme.labelLarge),
+    // A plate, like the label on the area itself: red below the standard.
+    final (ground, ink) = score == null
+        ? (colors.surfaceContainerHighest, colors.onSurfaceVariant)
+        : score! >= passingScore
+            ? (colors.primaryContainer, colors.onPrimaryContainer)
+            : (colors.errorContainer, colors.onErrorContainer);
+    return Container(
+      constraints: const BoxConstraints(minWidth: 46, minHeight: 40),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+          color: ground, borderRadius: BorderRadius.circular(8)),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(score == null ? '–' : '${score!.round()}',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(color: ink, fontWeight: FontWeight.w600)),
+      ),
     );
   }
 }
@@ -396,7 +408,7 @@ class _FiveSZoneScreenState extends State<FiveSZoneScreen> {
             key: Key('redtag-${redTag.id}'),
             contentPadding: EdgeInsets.zero,
             leading:
-                const Icon(Icons.label_important_outline, color: Colors.red),
+                Icon(Icons.label_important_outline, color: Theme.of(context).colorScheme.error),
             title: Text(redTag.title),
             subtitle:
                 redTag.disposition.isEmpty ? null : Text(redTag.disposition),

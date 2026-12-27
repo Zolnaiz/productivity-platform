@@ -17,7 +17,7 @@ type Box = { x: number; y: number; width: number; height: number };
 type Point = { x: number; y: number };
 
 /** Selection blue: the same as the selected room's outline in the light theme, in both themes. */
-const SELECTION = '#2563eb';
+const SELECTION = '#2450cc';
 /** Calibration red: a measurement in progress, never mistaken for a wall. */
 const MEASURING = '#dc2626';
 

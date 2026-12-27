@@ -50,7 +50,7 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, today, projectName, owner, op
         aria-current={open ? 'true' : undefined}
         // The card is what is dragged; the browser would otherwise drag the link's address.
         draggable={false}
-        className={`block rounded-[10px] border bg-white p-3 text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:bg-gray-800 dark:text-white ${
+        className={`block rounded-lg border bg-white p-3 text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:bg-gray-800 dark:text-white ${
           open ? 'border-blue-600 ring-1 ring-blue-600' : 'border-gray-200 hover:border-gray-400 dark:border-gray-700 dark:hover:border-gray-500'
         }`}
       >

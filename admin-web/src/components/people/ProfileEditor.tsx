@@ -173,7 +173,7 @@ const ProfileEditor = ({ card, canManage, isSelf, onSaved }: ProfileEditorProps)
       <div className="flex items-center gap-3">
         <Button type="submit" size="sm" disabled={busy}>{t('common.save')}</Button>
         {message && (
-          <span role={message.ok ? 'status' : 'alert'} className={`text-sm ${message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+          <span role={message.ok ? 'status' : 'alert'} className={`text-sm ${message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
             {message.text}
           </span>
         )}

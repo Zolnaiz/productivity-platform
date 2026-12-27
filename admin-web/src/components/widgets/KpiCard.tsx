@@ -36,7 +36,7 @@ const KpiCard: React.FC<KpiCardProps> = ({
     trendType === 'up'
       ? 'text-green-700'
       : trendType === 'down'
-        ? 'text-red-600'
+        ? 'text-red-700'
         : 'text-gray-500';
 
   return (

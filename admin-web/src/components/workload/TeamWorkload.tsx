@@ -72,7 +72,7 @@ const TeamWorkload = ({ members, nameOf }: TeamWorkloadProps) => {
             <span className="w-56 text-right text-xs tabular-nums text-gray-600 dark:text-gray-400">
               {t('workload.row', { hours: row.hours, percent: row.percent, open: row.open })}
               {row.overdue > 0 && (
-                <span className="ml-1 font-semibold text-red-600 dark:text-red-400">
+                <span className="ml-1 font-semibold text-red-700 dark:text-red-400">
                   {t('workload.late', { count: row.overdue })}
                 </span>
               )}

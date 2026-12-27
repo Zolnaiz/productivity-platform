@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
+import EntryFrame from '../components/layout/EntryFrame';
 import { authService } from '../services/auth.service';
 import { apiErrorMessage } from '../i18n/apiError';
 
@@ -33,12 +34,12 @@ const ForgotPasswordPage: React.FC = () => {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-gray-900">
+    <EntryFrame>
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-800"
+        className="w-full"
       >
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('auth.forgotTitle')}</h1>
+        <h1 className="page-title">{t('auth.forgotTitle')}</h1>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('auth.forgotHint')}</p>
 
         {sent ? (
@@ -58,7 +59,7 @@ const ForgotPasswordPage: React.FC = () => {
               />
             </div>
             {error && (
-              <p className="mt-4 text-sm text-red-600 dark:text-red-400" role="alert">
+              <p className="mt-4 text-sm text-red-700 dark:text-red-400" role="alert">
                 {error}
               </p>
             )}
@@ -69,12 +70,12 @@ const ForgotPasswordPage: React.FC = () => {
         )}
 
         <div className="mt-4 text-sm">
-          <Link className="text-blue-600 hover:text-blue-500" to="/login">
+          <Link className="text-blue-600 hover:text-blue-700 dark:hover:text-blue-300" to="/login">
             {t('auth.backToLogin')}
           </Link>
         </div>
       </form>
-    </main>
+    </EntryFrame>
   );
 };
 

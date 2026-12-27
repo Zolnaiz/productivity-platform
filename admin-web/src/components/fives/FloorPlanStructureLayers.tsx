@@ -271,7 +271,7 @@ const FloorPlanStructureLayers: React.FC<FloorPlanStructureLayersProps> = ({
               y1={geometry.start.y}
               x2={geometry.end.x}
               y2={geometry.end.y}
-              stroke={selected ? '#2563eb' : '#94a3b8'}
+              stroke={selected ? '#2450cc' : '#94a3b8'}
               strokeWidth={opening.kind === 'window' ? jamb * 0.45 : 1.2}
               pointerEvents="none"
             />
@@ -293,14 +293,14 @@ const FloorPlanStructureLayers: React.FC<FloorPlanStructureLayersProps> = ({
                   y1={swing.hinge.y}
                   x2={swing.tip.x}
                   y2={swing.tip.y}
-                  stroke={selected ? '#2563eb' : '#1f2937'}
+                  stroke={selected ? '#2450cc' : '#1f2937'}
                   strokeWidth={2}
                   pointerEvents="none"
                 />
                 <path
                   d={swing.path}
                   fill="none"
-                  stroke={selected ? '#2563eb' : '#94a3b8'}
+                  stroke={selected ? '#2450cc' : '#94a3b8'}
                   strokeWidth={1}
                   strokeDasharray="4 3"
                   pointerEvents="none"
@@ -418,7 +418,7 @@ const FloorPlanStructureLayers: React.FC<FloorPlanStructureLayersProps> = ({
             y1={drawingWall.from.y}
             x2={drawingWall.to.x}
             y2={drawingWall.to.y}
-            stroke="#2563eb"
+            stroke="#2450cc"
             strokeWidth={10}
             strokeLinecap="square"
             opacity={0.7}

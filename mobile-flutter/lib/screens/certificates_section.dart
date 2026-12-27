@@ -6,19 +6,20 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import '../theme.dart';
 import '../utils/phase_one_strings.dart';
 
 /// The colour a certificate's state is shown in.
-Color certificateColour(String status) {
+Color certificateColour(ColorScheme colors, String status) {
   switch (status) {
     case 'expired':
-      return Colors.red.shade700;
+      return colors.bad;
     case 'expiring':
-      return Colors.orange.shade800;
+      return colors.watch;
     case 'valid':
-      return Colors.green.shade700;
+      return colors.good;
     default:
-      return Colors.grey.shade700;
+      return colors.neutral;
   }
 }
 
@@ -62,7 +63,7 @@ class _CertificatesSectionState extends State<CertificatesSection> {
             Expanded(child: Text('${certificate['name']}')),
             Text(
               strings.text('certificates.${certificate['status']}').replaceAll('{date}', '${certificate['expiresOn'] ?? ''}'),
-              style: theme.textTheme.bodySmall?.copyWith(color: certificateColour('${certificate['status']}')),
+              style: theme.textTheme.bodySmall?.copyWith(color: certificateColour(theme.colorScheme, '${certificate['status']}')),
             ),
           ]),
         ),

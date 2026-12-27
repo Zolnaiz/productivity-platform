@@ -6,7 +6,7 @@ import React from 'react';
 import { ChevronDown } from 'lucide-react';
 
 const pillClass = (chosen: boolean) =>
-  `min-h-[44px] shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+  `min-h-[44px] shrink-0 whitespace-nowrap rounded-lg border px-3.5 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
     chosen
       ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-200'
       : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300'

@@ -73,7 +73,7 @@ const PayPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('pay.title')}</h1>
+        <h1 className="page-title">{t('pay.title')}</h1>
         <p className="mt-2 max-w-3xl text-sm text-gray-600 dark:text-gray-400">{t('pay.subtitle')}</p>
       </div>
       <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">

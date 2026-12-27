@@ -167,7 +167,7 @@ const ProgressBoardPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('progressBoard.title')}</h1>
+          <h1 className="page-title">{t('progressBoard.title')}</h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('progressBoard.subtitle')}</p>
         </div>
         <div className="flex items-center gap-3">
@@ -205,7 +205,7 @@ const ProgressBoardPage: React.FC = () => {
                 <div
                   data-testid={`tile-${tile.key}`}
                   className={`mt-2 text-3xl font-semibold tabular-nums ${
-                    tile.alert ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'
+                    tile.alert ? 'text-red-700 dark:text-red-400' : 'text-gray-900 dark:text-white'
                   }`}
                 >
                   {tile.value}
@@ -339,7 +339,7 @@ const ProgressBoardPage: React.FC = () => {
                       <td className="py-2 pr-4 tabular-nums">{person.inProgress}</td>
                       <td
                         className={`py-2 pr-4 tabular-nums ${
-                          person.overdue ? 'font-semibold text-red-600 dark:text-red-400' : ''
+                          person.overdue ? 'font-semibold text-red-700 dark:text-red-400' : ''
                         }`}
                       >
                         {person.overdue}

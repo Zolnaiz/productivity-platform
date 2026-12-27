@@ -133,7 +133,7 @@ const MonitoringPage = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('monitoring.title')}</h1>
+          <h1 className="page-title">{t('monitoring.title')}</h1>
           <p className="text-sm text-gray-600 dark:text-gray-400">{t('monitoring.subtitle')}</p>
         </div>
         <div className="no-print flex flex-wrap items-center gap-2">
@@ -153,7 +153,7 @@ const MonitoringPage = () => {
       </div>
 
       {isDemoMode() && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">{t('monitoring.demo')}</p>}
-      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
 
       {tab === 'productivity' && <ProductivityPanel canType={canType} canSetSector={canEdit} />}
 

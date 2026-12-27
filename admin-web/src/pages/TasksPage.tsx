@@ -199,7 +199,7 @@ const TasksPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight text-gray-900 dark:text-white">{t('tasks.title')}</h1>
+          <h1 className="page-title">{t('tasks.title')}</h1>
           {!list.loading && (
             <p className="mt-1 text-[15px] text-gray-600 dark:text-gray-400">
               {late ? t('tasks.summary', { open, late }) : t('tasks.summaryOnTime', { open })}

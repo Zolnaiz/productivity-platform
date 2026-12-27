@@ -139,7 +139,7 @@ const FloorPlanZoneLayer: React.FC<FloorPlanZoneLayerProps> = ({
               ))}
             {showAuditControls && isAuditDue(zone) && (
               <g>
-                <rect x={zone.x + zone.width - 68} y={zone.y + 42} width="56" height="22" rx="11" fill="#2563eb" />
+                <rect x={zone.x + zone.width - 68} y={zone.y + 42} width="56" height="22" rx="11" fill="#2450cc" />
                 <text
                   x={zone.x + zone.width - 40}
                   y={zone.y + 57}

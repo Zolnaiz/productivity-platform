@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import '../theme.dart';
 import '../utils/phase_one_strings.dart';
 
 class MyRequestsScreen extends StatefulWidget {
@@ -73,8 +74,8 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   }
 
   Color? _statusColour(BuildContext context, String status) => switch (status) {
-        'approved' => Colors.green.shade700,
-        'returned' => Colors.amber.shade900,
+        'approved' => Theme.of(context).colorScheme.good,
+        'returned' => Theme.of(context).colorScheme.watch,
         'submitted' => Theme.of(context).colorScheme.primary,
         _ => null,
       };

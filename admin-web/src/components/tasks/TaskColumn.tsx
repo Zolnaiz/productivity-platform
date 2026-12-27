@@ -40,7 +40,7 @@ const TaskColumn: React.FC<TaskColumnProps> = ({ status, label, tasks, openId, f
       onDrop(event.dataTransfer.getData('text/plain'));
     },
   };
-  const surface = `rounded-xl border-2 ${over ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/40' : 'border-transparent bg-[#eef0f3] dark:bg-white/5'}`;
+  const surface = `rounded-xl border-2 ${over ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/40' : 'border-transparent bg-gray-100 dark:bg-white/5'}`;
 
   if (folded) {
     return (
