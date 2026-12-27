@@ -141,6 +141,11 @@ export const envValidationSchema = Joi.object({
     .pattern(/^\s*[0-9A-F]{2}(:[0-9A-F]{2}){31}\s*(,\s*[0-9A-F]{2}(:[0-9A-F]{2}){31}\s*)*$/i)
     .allow('')
     .default(''),
+  // What /version tells the phones (mobile-flutter/lib/widgets/app_update_gate.dart): the oldest app this server still
+  // works with, the newest one there is, and the page to get it from. Empty: nobody is asked to update.
+  APP_MIN_VERSION: Joi.string().pattern(/^\d+\.\d+\.\d+$/).allow('').default(''),
+  APP_LATEST_VERSION: Joi.string().pattern(/^\d+\.\d+\.\d+$/).allow('').default(''),
+  APP_DOWNLOAD_URL: Joi.string().uri({ scheme: 'https' }).allow('').default(''),
   ALLOW_PUBLIC_OPERATIONS: Joi.boolean()
     .truthy('true')
     .falsy('false')

@@ -77,7 +77,7 @@ Future<void> settleUntil(WidgetTester tester, bool Function() done,
 }
 
 Future<(ApiService, MockAdapter, MemoryTokens)> makeApi(Reply reply) async {
-  dotenv.loadFromString(envString: 'APP_VERSION=1.0.0');
+  dotenv.loadFromString(envString: 'APP_ENV=test');
   SharedPreferences.setMockInitialValues({});
   final adapter = MockAdapter(reply);
   final client = Dio(BaseOptions(baseUrl: 'http://localhost/api'))

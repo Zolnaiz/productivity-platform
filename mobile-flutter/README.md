@@ -90,6 +90,18 @@ The release build shrinks the code, and was checked to install and open on
 an Android 35 emulator; the first attempt crashed on launch, because a
 WorkManager dependency nothing used lost a class to shrinking.
 
+## Release an update
+
+1. Raise `version` in `pubspec.yaml` (both parts: Android installs an update only over a lower build number) and
+   `appVersion` in `lib/app_version.dart`; a test compares them.
+2. Build and sign with the same key as before, and put the APK, or the store page, at a fixed https address.
+3. On the server set `APP_LATEST_VERSION` and `APP_DOWNLOAD_URL` in `.env.production` and restart the backend. Older
+   apps then show a line offering the update.
+4. Raise `APP_MIN_VERSION` only when the server no longer works with older apps: those then show nothing but the
+   update. Work waiting to be sent stays on the phone.
+
+Version 1.0.0 does not know about any of this and has to be replaced by hand once.
+
 ## Run the Phase 1 backend integration test
 
 Start the backend and seed its database using the commands in the repository
