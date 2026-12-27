@@ -33,7 +33,7 @@ function pp { docker compose --env-file .env.production -f docker-compose.prod.y
 | Өдөр бүр өөрөө | Нөөц сэргээгдэж байгаа эсэх | `backups/last-check.txt`; алдаа нь `ALERT_WEBHOOK_URL` руу очно |
 | Минут бүр өөрөө | Backend хариулж байгаа эсэх | `watchdog` мөн тэр хаяг руу мэдэгдэнэ |
 | 7 хоногт | Дискний зай, контейнерийн төлөв | `docker system df`, `pp ps` |
-| Сард | Нөөцийн хоёр дахь хуулбар үнэхээр байгаа эсэх | `BACKUP_COPY_DIR`-ийн хавтсыг өөрийг нь нээж харна |
+| Сард | Нөөцийн хоёр дахь хуулбар үнэхээр байгаа эсэх | NAS-ын хавтсыг (§6) өөрийг нь нээж, сүүлийн өдрийн файлыг харна |
 
 `ALERT_WEBHOOK_URL` хоосон бол анхааруулга зөвхөн логт бичигдэж, хэнд ч очихгүй. Серверийн машин өөрөө унтарвал
 `watchdog` ч унтарна: гаднаас `/api/health`-ийг шалгадаг үйлчилгээ тусад нь хэрэгтэй.
@@ -127,3 +127,44 @@ pp exec backend node dist/cli/organizations owner <id> <и-мэйл>
 1. `.env.production`-ийн `JWT_SECRET`, `JWT_REFRESH_SECRET`-ийг шинээр үүсгэж `pp up -d backend`. Бүх хүн дахин нэвтэрнэ.
 2. `DB_PASSWORD`-ийг солих бол PostgreSQL дотор ч солино: файлд дангаар нь өөрчилбөл backend холбогдож чадахгүй.
 3. SMTP, `ALERT_WEBHOOK_URL`-ийн түлхүүрийг тухайн үйлчилгээн дээр нь солино.
+
+## 6. Нөөцийн хоёр дахь хуулбар: ASUSTOR NAS
+
+Өдөр бүр шалгагдсан нөөцийг (өгөгдлийн сан, хавсаргасан файл) NAS руу шифрлэсэн холболтоор хуулж, буцааж уншин тулгана.
+NAS унтарсан, дүүрсэн, нууц үг солигдсон бол шалгалт «FAILED» болж, `ALERT_WEBHOOK_URL` руу мэдэгдэнэ.
+
+**NAS дээр (ADM, админ эрхээр; цэсний нэр ADM-ийн хувилбараас хамаарч бага зэрэг өөр байж болно):**
+
+1. **Services → SMB:** асаана. Дээд хувилбар (maximum protocol) нь **SMB 3** байна.
+2. **Access Control → Local Users:** `platform-backup` хэрэглэгч үүсгэнэ. Админ бүлэгт оруулахгүй, нууц үг нь урт байна.
+3. **Access Control → Shared Folders:** `platform-backup` хавтас үүсгэнэ. Эрх: зөвхөн энэ хэрэглэгч **Read & Write**,
+   бусад нь **Deny**. Нөөцөд ажилтнуудын хувийн мэдээлэл бий.
+4. Боломжтой бол энэ хавтсанд **Snapshot** асаана: серверт халдсан хүн NAS дахь хуулбарыг устгасан ч сэргээнэ.
+
+**Сервер дээр**, `.env.production`-д:
+
+```ini
+BACKUP_NAS_SHARE=//192.168.1.10/platform-backup
+BACKUP_NAS_DIR=/
+BACKUP_NAS_USER=platform-backup
+BACKUP_NAS_PASSWORD='...'
+```
+
+`backup` profile асаалттай байх ёстой. Дараа нь асааж, шууд шалгана:
+
+```powershell
+pp up -d --build --wait backup-check
+```
+
+```powershell
+pp exec backup-check sh /usr/local/bin/verify-backup.sh
+```
+
+Сүүлчийн мөр `copied to the NAS and read back` гэж төгсвөл болсон. NAS дээр хавтсаа нээж, хоёр файлыг нүдээрээ харна.
+
+**Сервер MPO-ийн сүлжээнээс гадна байвал** NAS-ын SMB портыг интернэтэд хэзээ ч нээхгүй. Сервер, NAS хоёрыг VPN-ээр
+холбоно, эсвэл NAS өөрөө серверийн `backups/` хавтсыг SFTP/rsync-ээр татаж авахаар тохируулна.
+
+**NAS-аас сэргээх:** File Explorer-ээр `\\192.168.1.10\platform-backup`-аас хамгийн сүүлийн `*.sql.gz`,
+`attachments-*.tar.gz` хоёрыг серверийн `backups\last`, `backups\attachments` руу хуулаад
+[POSTGRES_BACKUP_RESTORE.md](POSTGRES_BACKUP_RESTORE.md)-ийн командаар сэргээнэ.
