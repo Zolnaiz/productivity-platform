@@ -1,13 +1,13 @@
 /**
  * Passport JWT strategy: verifies the bearer token's signature and expiry, then loads the user and refuses
- * unknown or inactive accounts. The result becomes request.user.
+ * accounts and sessions that have ended (live-account.ts). The result becomes request.user.
  */
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { UsersService } from '../../users/users.service';
-import { apiError, ErrorCode } from '../../shared/errors/api-error';
+import { assertLive } from '../live-account';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -23,15 +23,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
-    const user = await this.usersService.findById(payload.sub);
-    
-    if (!user) {
-      throw apiError(ErrorCode.AuthUserNotFound);
-    }
-
-    if (!user.isActive) {
-      throw apiError(ErrorCode.AuthAccountInactive);
-    }
+    const user = assertLive(await this.usersService.findById(payload.sub), payload);
 
     return {
       id: user.id,

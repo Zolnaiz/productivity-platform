@@ -213,7 +213,9 @@ describe('UC-07 Хувийн бүртгэлээ удирдах (manage own accou
   it('main: edit own phone, change password with the current one, sign in with the new one', async () => {
     const edited = await team.employee.patch('/users/profile/me', { phone: '+97688001122', language: 'mn' });
     expect(edited.status).toBe(200);
-    expect((await team.employee.post('/auth/change-password', { currentPassword: 'Password123', newPassword: 'NewPassword123' })).status).toBe(201);
+    const changed = await team.employee.post('/auth/change-password', { currentPassword: 'Password123', newPassword: 'NewPassword123' });
+    expect(changed.status).toBe(201);
+    team.employee.adopt(data(changed));
     const me = data(await team.employee.get('/auth/me'));
     const login = await team.anonymous.post('/auth/login', { email: me.email, password: 'NewPassword123' });
     expect(login.status).toBe(200);
@@ -262,6 +264,10 @@ describe('UC-07 Хувийн бүртгэлээ удирдах (manage own accou
       .set('Cookie', cookie.split(';')[0]);
     expect(String(out.headers['set-cookie']?.[0] ?? '')).toMatch(/^pp_refresh=;/);
     expect((await team.anonymous.post('/auth/refresh', {}).set('X-Session-Cookie', 'true')).status).toBe(401);
+
+    // Signing out ends the account's every session, the one the other tests use included.
+    expect((await team.manager.get('/tasks')).status).toBe(401);
+    team.manager.adopt(data(await team.anonymous.post('/auth/login', { email: me.email, password: 'Password123' })));
   });
 
   it('alternative: a password change ends every other session, and keeps the one that made it', async () => {
@@ -282,9 +288,10 @@ describe('UC-07 Хувийн бүртгэлээ удирдах (manage own accou
     expect((await team.anonymous.post('/auth/refresh', { refreshToken: data(changed).refresh_token })).status).toBe(200);
 
     // Put back, for the tests after this one.
-    await team.anonymous
+    const back = await team.anonymous
       .post('/auth/change-password', { currentPassword: 'Password123x', newPassword: 'Password123' })
       .set('Authorization', `Bearer ${data(changed).access_token}`);
+    team.manager.adopt(data(back));
   });
 
   it('refused: a wrong current password, and a forgot-password answer that reveals nothing', async () => {

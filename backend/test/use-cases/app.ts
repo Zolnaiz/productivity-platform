@@ -42,11 +42,18 @@ export const bootApp = async (): Promise<INestApplication> => {
 export type Client = ReturnType<typeof clientFor>;
 
 /** Requests as one signed-in person; bodies come back unwrapped from the response envelope. */
-export const clientFor = (app: INestApplication, token?: string) => {
+export const clientFor = (app: INestApplication, issued?: string) => {
   const server = app.getHttpServer();
+  let token = issued;
   const auth = (req: request.Test) => (token ? req.set('Authorization', `Bearer ${token}`) : req);
   return {
-    token,
+    get token() {
+      return token;
+    },
+    /** Goes on with a newer session, as the web and the phone do after a password change or a new sign-in. */
+    adopt: (session: { access_token: string }) => {
+      token = session.access_token;
+    },
     get: (path: string) => auth(request(server).get(`/api${path}`)),
     post: (path: string, body?: object) => auth(request(server).post(`/api${path}`)).send(body ?? {}),
     patch: (path: string, body?: object) => auth(request(server).patch(`/api${path}`)).send(body ?? {}),

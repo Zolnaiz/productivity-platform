@@ -1635,7 +1635,7 @@ const mn: Translations<typeof en> = {
     yourName: 'Таны нэр',
     organizationName: 'Байгууллагын нэр',
     phone: 'Утас',
-    passwordHint: 'Дор хаяж 6 тэмдэгт',
+    passwordHint: 'Дор хаяж 8 тэмдэгт',
     creating: 'Бүртгэж байна...',
     createWorkspace: 'Ажлын орчин үүсгэх',
     alreadyRegistered: 'Бүртгэлтэй юу?',
@@ -2657,6 +2657,7 @@ const mn: Translations<typeof en> = {
   },
   errors: {
     AUTH_INVALID_CREDENTIALS: 'И-мэйл эсвэл нууц үг буруу байна.',
+    AUTH_ORGANIZATION_SUSPENDED: 'Танай байгууллагын эрхийг түр хаасан байна. Өгөгдөл устаагүй. Платформын админтай холбогдоно уу.',
     AUTH_ACCOUNT_INACTIVE: 'Энэ бүртгэлийг идэвхгүй болгосон байна. Байгууллагынхаа админтай холбогдоно уу.',
     AUTH_EMAIL_TAKEN: 'Энэ и-мэйл бүртгэлтэй байна. Оронд нь нэвтэрнэ үү.',
     AUTH_USER_NOT_FOUND: 'Энэ бүртгэл байхгүй болсон байна.',

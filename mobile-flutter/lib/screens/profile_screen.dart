@@ -91,7 +91,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _savePassword() async {
     final strings = PhaseOneStrings(Localizations.localeOf(context));
     final messenger = ScaffoldMessenger.of(context);
-    if (_next.text.length < 6) {
+    if (_next.text.length < 8) {
       setState(() => _passwordError = strings.text('profilePasswordShort'));
       return;
     }

@@ -43,13 +43,17 @@ export class CertificateReminderService {
 
   /** Sends what is due; `today` per organisation unless given (tests). Returns how many reminders went out. */
   async remind(today?: string) {
-    const profiles = (await this.profiles.find({ select: ['organizationId', 'userId', 'certificates'] })).filter(
+    const allProfiles = (await this.profiles.find({ select: ['organizationId', 'userId', 'certificates'] })).filter(
       (profile) => (profile.certificates ?? []).some((certificate) => certificate.expiresOn),
     );
-    if (!profiles.length) return 0;
+    if (!allProfiles.length) return 0;
 
-    const organizationIds = [...new Set(profiles.map((profile) => profile.organizationId))];
-    const organizations = await this.organizations.find({ where: { id: In(organizationIds) } });
+    const organizationIds = [...new Set(allProfiles.map((profile) => profile.organizationId))];
+    const organizations = await this.organizations.find({ where: { id: In(organizationIds), isActive: true } });
+    // Those of a suspended organization wait until it is open again.
+    const open = new Set(organizations.map((organization) => organization.id));
+    const profiles = allProfiles.filter((profile) => open.has(profile.organizationId));
+    if (!profiles.length) return 0;
     const todayOf = new Map(organizations.map((organization) => [organization.id, today ?? todayIn(clockFrom(organization.settings).timeZone)]));
     const people = await this.users.find({ where: { id: In(profiles.map((profile) => profile.userId)), isActive: true } });
     const personOf = new Map(people.map((person) => [person.id, person]));

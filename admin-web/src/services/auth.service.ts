@@ -1,7 +1,7 @@
 /**
  * API client for sign-in, registration, password reset and the profile; the token itself is handled in api.ts.
  */
-import { clearSession, get, getAccessToken, isDemoMode, patch, post } from './api';
+import { clearSession, get, getAccessToken, isDemoMode, normalizeTokenResponse, patch, post, setAccessToken } from './api';
 import { User, LoginCredentials, RegisterData, AuthResponse } from '../types/user.types';
 
 type BackendUser = Partial<User> & {
@@ -119,7 +119,9 @@ export const authService = {
     currentPassword: string;
     newPassword: string;
   }): Promise<void> => {
-    return await post('/auth/change-password', data);
+    // Every token issued under the old password has just ended, this tab's too: go on with the one that came back.
+    const { token } = normalizeTokenResponse(await post('/auth/change-password', data));
+    if (token) setAccessToken(token);
   },
 
   // Нууц үг мартсан

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { Organization } from './entities/organization.entity';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
@@ -39,13 +39,14 @@ export class OrganizationsService {
     private readonly organizations: Repository<Organization>,
   ) {}
 
-  /** Called when somebody registers; nothing else creates an organization. */
-  async create(createOrganizationDto: CreateOrganizationDto) {
-    if (await this.organizations.findOne({ where: { name: createOrganizationDto.name } })) {
+  /** Called when somebody registers, in that registration's transaction; nothing else creates an organization. */
+  async create(createOrganizationDto: CreateOrganizationDto, manager?: EntityManager) {
+    const organizations = manager?.getRepository(Organization) ?? this.organizations;
+    if (await organizations.findOne({ where: { name: createOrganizationDto.name } })) {
       throw apiError(ErrorCode.AuthOrganizationTaken);
     }
 
-    return this.organizations.save(this.organizations.create(createOrganizationDto));
+    return organizations.save(organizations.create(createOrganizationDto));
   }
 
   /**

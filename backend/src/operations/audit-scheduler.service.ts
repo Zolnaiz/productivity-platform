@@ -1,10 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { FiveSLayout } from './entities/five-s-layout.entity';
 import { Department } from './entities/department.entity';
+import { Organization } from '../organizations/entities/organization.entity';
 import { User } from '../users/entities/user.entity';
 import { assigneeForTier } from './tier-assignee';
 import { TaskSource } from './entities/task.entity';
@@ -43,6 +44,8 @@ export class AuditSchedulerService {
     @InjectRepository(Department) private readonly departments: Repository<Department>,
     private readonly operations: OperationsService,
     private readonly configService: ConfigService,
+    // Which organizations are suspended; optional so the specs can build the service by hand.
+    @Optional() @InjectRepository(Organization) private readonly organizations?: Repository<Organization>,
   ) {}
 
   /**
@@ -91,13 +94,16 @@ export class AuditSchedulerService {
 
     const today = todayIn();
     const layouts = await this.layouts.find();
+    const suspended = new Set(
+      ((await this.organizations?.find({ where: { isActive: false }, select: ['id'] })) ?? []).map(({ id }) => id),
+    );
     let due = 0;
     let expired = 0;
 
     for (const layout of layouts) {
       // A layout belongs to one organization, so scoping falls out of the
       // iteration rather than having to be remembered per query.
-      if (!layout.organizationId) {
+      if (!layout.organizationId || suspended.has(layout.organizationId)) {
         continue;
       }
 
