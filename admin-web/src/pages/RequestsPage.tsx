@@ -167,11 +167,11 @@ const RequestsPage: React.FC = () => {
           {error}
         </div>
       )}
-      <Card title={`${t('requests.toMe')} (${lists?.waitingForMe ?? 0})`} loading={!lists}>
+      <Card title={`${t('requests.toMe')} (${lists?.waitingForMe ?? 0})`} loading={!lists && !error}>
         <ul className="space-y-2">{lists?.toMe.map((request) => row(request, true))}</ul>
         {lists && !lists.toMe.length && <p className="text-sm text-gray-600 dark:text-gray-400">{t('requests.none')}</p>}
       </Card>
-      <Card title={t('requests.mine')} loading={!lists}>
+      <Card title={t('requests.mine')} loading={!lists && !error}>
         <ul className="space-y-2">{lists?.mine.map((request) => row(request, false))}</ul>
         {lists && !lists.mine.length && <p className="text-sm text-gray-600 dark:text-gray-400">{t('requests.none')}</p>}
       </Card>

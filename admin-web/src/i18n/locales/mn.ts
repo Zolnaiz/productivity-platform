@@ -352,6 +352,8 @@ const mn: Translations<typeof en> = {
     adminSubtitle: 'Ажлын орчны удирдлага',
   },
   common: {
+    notRead: 'Зарим мэдээлэл серверээс ирсэнгүй. Энд «0» эсвэл «алга» гэж байгаа нь буруу байж болно.',
+    reloadPage: 'Дахин ачаалах',
     notSaved: 'Хадгалагдсангүй',
     close: 'Хаах',
     cancel: 'Болих',

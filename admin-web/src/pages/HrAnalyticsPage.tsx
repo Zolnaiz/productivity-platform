@@ -45,8 +45,17 @@ const HrAnalyticsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // An answer for a month no longer on screen is dropped: it would show under another month's name.
+    let current = true;
     setData(null);
-    hrAnalyticsService.overview(period).then(setData).catch((failure) => setError(apiErrorMessage(failure, t)));
+    setError(null);
+    hrAnalyticsService
+      .overview(period)
+      .then((overview) => current && setData(overview))
+      .catch((failure) => current && setError(apiErrorMessage(failure, t)));
+    return () => {
+      current = false;
+    };
   }, [period, t]);
 
   const download = async () => {
@@ -81,7 +90,8 @@ const HrAnalyticsPage: React.FC = () => {
       </div>
       {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
 
-      <Card loading={!data}>
+      {/* Refused or failed: the message above says so, and nothing is still loading. */}
+      <Card loading={!data && !error}>
         {data && (
           <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6" data-testid="hr-figures">
             <Figure label={t('hr.people')} value={data.people} />

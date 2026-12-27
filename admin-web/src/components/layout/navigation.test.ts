@@ -82,9 +82,11 @@ describe('the menu', () => {
   });
 
   it('keeps the owner-only audit log from an admin who is not the owner', () => {
-    const settings = (roles: string[]) =>
-      visibleSections(roles).find((section) => section.id === 'settings')?.pages.map((page) => page.path);
-    expect(settings(['admin'])).not.toContain('/audit');
+    const settings = (roles: string[], permissions: string[] = []) =>
+      visibleSections(roles, permissions).find((section) => section.id === 'settings')?.pages.map((page) => page.path);
+    expect(settings(['admin'], ['departments:read'])).toEqual(['/setup', '/admin']);
+    // The organisation's owner is an `admin` in the browser too; the permission tells them apart.
+    expect(settings(['admin'], ['organization:update', 'auditlog:read'])).toContain('/audit');
     expect(settings(['super_admin'])).toContain('/audit');
   });
 

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { noteAnsweredRead, noteFailedRead } from './unreadData';
 
 // API суурь URL
 // Same origin by default: the dev server and the production nginx both pass
@@ -254,7 +255,10 @@ export const mayResend = (config?: { method?: string; headers?: Record<string, u
 
 // Response интерсептор
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    noteAnsweredRead(response.config);
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
 
@@ -289,6 +293,8 @@ api.interceptors.response.use(
       }
     }
 
+    // The page frame says that something here was not read, whatever the page itself makes of the failure.
+    if (!axios.isCancel(error)) noteFailedRead(originalRequest, error.response?.status);
     return Promise.reject(error);
   }
 );

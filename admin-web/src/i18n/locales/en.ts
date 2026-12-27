@@ -331,6 +331,8 @@ const en = {
     system: 'Follow system',
   },
   common: {
+    notRead: 'Some information did not come from the server. A "0" or "nothing" here may not be true.',
+    reloadPage: 'Reload the page',
     notSaved: 'Not saved',
     close: 'Close',
     cancel: 'Cancel',

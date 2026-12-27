@@ -110,19 +110,19 @@ function App() {
                 <Route path="projects" element={<ProjectsPage />} />
                 <Route path="projects/:id/plan" element={<ProjectPlanPage />} />
                 <Route path="organization" element={<OrganizationPage />} />
-                <Route path="requests" element={<RequestsPage />} />
+                <Route path="requests" element={<ProtectedRoute permission="requests:use"><RequestsPage /></ProtectedRoute>} />
                 <Route path="skills" element={<SkillsPage />} />
                 <Route path="performance" element={<PerformancePage />} />
                 <Route path="development" element={<DevelopmentPage />} />
                 <Route path="pay" element={<PayPage />} />
-                <Route path="hr-analytics" element={<HrAnalyticsPage />} />
+                <Route path="hr-analytics" element={<ProtectedRoute permission="workload:read"><HrAnalyticsPage /></ProtectedRoute>} />
                 <Route path="tasks/:taskId?" element={<TasksPage />} />
-                <Route path="progress" element={<ProgressBoardPage />} />
+                <Route path="progress" element={<ProtectedRoute permission="worklogs:read"><ProgressBoardPage /></ProtectedRoute>} />
                 <Route path="plan" element={<MonthPlanPage />} />
                 <Route path="kanban" element={<Navigate to="/tasks" replace />} />
                 <Route path="calendar" element={<CalendarPage />} />
-                <Route path="work-logs" element={<WorkLogsPage />} />
-                <Route path="time" element={<WorkLogsPage />} />
+                <Route path="work-logs" element={<ProtectedRoute permission="worklogs:read"><WorkLogsPage /></ProtectedRoute>} />
+                <Route path="time" element={<ProtectedRoute permission="worklogs:read"><WorkLogsPage /></ProtectedRoute>} />
                 <Route path="fives" element={<FiveSPage />} />
                 {/*
                   What a zone's label on the wall opens. Inside the protected
@@ -137,10 +137,10 @@ function App() {
                 <Route path="notifications" element={<NotificationsPage />} />
                 <Route path="reports" element={<MonthlyReportPage />} />
                 <Route path="reports/period" element={<PeriodReportPage />} />
-                <Route path="monitoring" element={<MonitoringPage />} />
+                <Route path="monitoring" element={<ProtectedRoute permission="workload:read"><MonitoringPage /></ProtectedRoute>} />
                 <Route path="export" element={<Navigate to="/reports" replace />} />
                 <Route path="notes" element={<NotesPage />} />
-                <Route path="goals" element={<DailyGoalsPage />} />
+                <Route path="goals" element={<ProtectedRoute permission="goals:read"><DailyGoalsPage /></ProtectedRoute>} />
                 <Route path="pomodoro" element={<PomodoroPage />} />
                 <Route path="badges" element={<BadgesPage />} />
                 <Route
@@ -205,7 +205,7 @@ function App() {
                 />
                 <Route path="responses" element={<ResponsesPage />} />
                 <Route path="ideas" element={<IdeasPage />} />
-                <Route path="weekly" element={<WeeklyCheckinPage />} />
+                <Route path="weekly" element={<ProtectedRoute permission="checkins:write"><WeeklyCheckinPage /></ProtectedRoute>} />
                 <Route path="huddle" element={<HuddlePage />} />
                 <Route path="audit-insights" element={<AuditInsightsPage />} />
                 <Route path="history" element={<HistoryPage />} />
@@ -226,7 +226,7 @@ function App() {
                   }
                 />
                 <Route path="analytics" element={<AnalyticsPage />} />
-                <Route path="expenses" element={<ExpensesPage />} />
+                <Route path="expenses" element={<ProtectedRoute permission="expenses:read"><ExpensesPage /></ProtectedRoute>} />
               </Route>
 
               <Route path="*" element={<Navigate to="/" replace />} />

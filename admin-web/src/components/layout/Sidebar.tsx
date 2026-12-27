@@ -18,9 +18,9 @@ const Sidebar: React.FC = () => {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const roles = user?.roles || [];
-  const sections = sidebarSections(roles);
+  const sections = sidebarSections(roles, user?.permissions);
   // Matched against every section, so a page reached from the header lights no row.
-  const here = currentPage(pathname, visibleSections(roles))?.section.id;
+  const here = currentPage(pathname, visibleSections(roles, user?.permissions))?.section.id;
 
   return (
     <aside

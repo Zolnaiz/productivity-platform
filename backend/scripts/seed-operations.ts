@@ -298,6 +298,14 @@ async function seed() {
           auditFrequency: 'weekly',
           lastAuditScore: 86,
           lastAuditAt: daysAgoIso(1),
+          // The four tags themselves, not only their number: the web fell back to the number and the phone, which
+          // lists tags, said there were none.
+          redTags: [
+            ['red-tag-1', 'Эзэнгүй хайрцаг'],
+            ['red-tag-2', 'Эвдэрсэн сандал'],
+            ['red-tag-3', 'Хуучин маягтууд'],
+            ['red-tag-4', 'Хоосон хэвлэгчийн хор'],
+          ].map(([id, title]) => ({ id, title, disposition: '', status: 'open', createdAt: daysAgoIso(1) })),
           redTagCount: 4,
           lastCleanedAt: daysAgoIso(3),
         },

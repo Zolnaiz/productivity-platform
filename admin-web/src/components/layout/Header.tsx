@@ -73,7 +73,8 @@ const pathsIn = (within: readonly NavSection[]) => new Set(within.flatMap((secti
 const menuPaths = pathsIn(sections);
 
 /** A page of the menu is offered to whoever has it in theirs (navigation.ts); a page outside it, to everybody. */
-const offered = (path: string, roles: readonly string[]) => !menuPaths.has(path) || pathsIn(visibleSections(roles)).has(path);
+const offered = (path: string, roles: readonly string[], permissions?: readonly string[]) =>
+  !menuPaths.has(path) || pathsIn(visibleSections(roles, permissions)).has(path);
 
 /**
  * What people come to do, offered in search before anything is typed - the
@@ -95,7 +96,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   const visiblePageItems = useMemo<SearchItem[]>(
     () =>
       pageEntries
-        .filter(({ path }) => offered(path, userRoles))
+        .filter(({ path }) => offered(path, userRoles, user?.permissions))
         .map((item) => ({
           id: `page-${item.key}`,
           title: t(`nav.${item.key}`),
@@ -103,7 +104,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
           path: item.path,
           type: t('search.typePage'),
         })),
-    [t, userRoles],
+    [t, userRoles, user?.permissions],
   );
   const actionItems = useMemo<SearchItem[]>(
     () =>

@@ -2895,13 +2895,14 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
                   </button>
                 )}
               </div>
-              <div className="flex items-center gap-2">
+              {/* Wraps: beside the two side panels the canvas is narrow, and the last tools were cut off. */}
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {/*
                   A mode, shown rather than guessed at. Without this the same
                   drag meant "move something" and "draw a wall" depending on
                   state nobody could see.
                 */}
-                <div role="radiogroup" aria-label={t('fiveS.tools')} className="flex gap-0.5 rounded-md border border-gray-300 p-0.5 dark:border-gray-600">
+                <div role="radiogroup" aria-label={t('fiveS.tools')} className="flex flex-wrap gap-0.5 rounded-md border border-gray-300 p-0.5 dark:border-gray-600">
                   {(
                     [
                       ['select', t('fiveS.toolSelect')],

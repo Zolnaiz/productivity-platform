@@ -11,6 +11,7 @@ import { adminService } from '../../services/admin.service';
 import { fiveSLayoutService } from '../../services/fiveSLayout.service';
 import { operationsService } from '../../services/operations.service';
 import { peopleService } from '../../services/people.service';
+import { useAuth } from '../../contexts/AuthContext';
 import { SetupFacts, setupSteps } from './setupSteps';
 
 const settle = <T,>(request: () => Promise<T>, fallback: T) =>
@@ -48,6 +49,7 @@ export const loadSetupFacts = async (): Promise<SetupFacts> => {
  * is done, and in full on its own page.
  */
 const SetupChecklist: React.FC<{ hideWhenDone?: boolean }> = ({ hideWhenDone = false }) => {
+  const { hasPermission, knowsPermissions } = useAuth();
   const { t } = useTranslation();
   const [facts, setFacts] = useState<SetupFacts | null>(null);
 
@@ -60,7 +62,8 @@ const SetupChecklist: React.FC<{ hideWhenDone?: boolean }> = ({ hideWhenDone = f
   }, []);
 
   if (!facts) return null;
-  const steps = setupSteps(facts);
+  // The workspace's own details are the owner's to fill in: an administrator's button led back to the home page.
+  const steps = setupSteps(facts).filter((step) => step.key !== 'profile' || !knowsPermissions || hasPermission('organization:update'));
   const done = steps.filter((step) => step.done).length;
   if (hideWhenDone && done === steps.length) return null;
   const next = steps.find((step) => !step.done);

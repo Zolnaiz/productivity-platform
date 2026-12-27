@@ -74,7 +74,10 @@ class _SusScreenState extends State<SusScreen> {
     final strings = PhaseOneStrings(Localizations.localeOf(context));
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(strings.text('susTitle'))),
+      // A long title shrinks to fit: on a small phone it was cut off.
+      appBar: AppBar(
+          title: FittedBox(
+              fit: BoxFit.scaleDown, child: Text(strings.text('susTitle')))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Text(widget.title, style: theme.textTheme.titleMedium),
         const SizedBox(height: 4),

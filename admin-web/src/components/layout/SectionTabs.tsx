@@ -15,7 +15,7 @@ const SectionTabs: React.FC = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const here = currentPage(pathname, visibleSections(user?.roles || []));
+  const here = currentPage(pathname, visibleSections(user?.roles || [], user?.permissions));
 
   if (!here || here.section.pages.length < 2) return null;
 

@@ -166,14 +166,15 @@ const PerformancePage: React.FC = () => {
       {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
       {notice && <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/30 dark:text-green-200">{notice}</div>}
 
-      <Card title={t('performance.kpis')} loading={!data}>
+      <Card title={t('performance.kpis')} loading={!data && !error}>
         {card && (
           <>
             <p className="mb-3 text-sm text-gray-700 dark:text-gray-300" data-testid="period-score">
               {card.score === null ? t('performance.noScore') : t('performance.score', { score: card.score, rating: t(`performance.rating.${card.suggestedRating}`) })}
               {card.kpis.length > 0 && !card.weightsComplete && <span className="ml-2 text-amber-700 dark:text-amber-400">{t('performance.weightsNot100')}</span>}
             </p>
-            <div className="overflow-x-auto">
+            {/* relative: holds the hidden (sr-only) column heading inside the scroller; on a phone it widened the page. */}
+            <div className="relative overflow-x-auto">
               <table className="min-w-full text-left text-sm">
                 <thead className="text-xs uppercase text-gray-600 dark:text-gray-400">
                   <tr>{(['kpi', 'target', 'actual', 'weight', 'achievement', ''] as const).map((key) => <th key={key} className="px-2 py-1 font-medium">{key ? t(`performance.columns.${key}`) : <span className="sr-only">{t('expenses.actions')}</span>}</th>)}</tr>

@@ -161,15 +161,16 @@ const NotificationsPage: React.FC = () => {
           {delivered.map((item) => (
             <div
               key={item.id}
-              className={`flex items-start justify-between gap-4 rounded-lg border p-3 ${
+              className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-lg border p-3 ${
                 item.readAt
                   ? 'border-gray-200 dark:border-gray-700'
                   : 'border-blue-200 bg-blue-50/40 dark:border-blue-900 dark:bg-blue-950/20'
               }`}
             >
-              <div>
+              {/* On a phone the two actions go under the text instead of out of the card. */}
+              <div className="min-w-0 flex-1 basis-52">
                 <div className="flex items-center gap-2">
-                  {!item.readAt && <span className="h-2 w-2 rounded-full bg-blue-600" aria-hidden="true" />}
+                  {!item.readAt && <span className="h-2 w-2 flex-none rounded-full bg-blue-600" aria-hidden="true" />}
                   <span className="font-medium text-gray-900 dark:text-white">
                     {raisedTitle(item, t)}
                   </span>

@@ -30,8 +30,9 @@ const Card: React.FC<CardProps> = ({
   return (
     <div className={`bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm ${className}`}>
       {(title || actions) && (
-        <div className={`flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700 ${headerClassName}`}>
-          <div>
+        /* Buttons that do not fit beside the title (a phone) go under it instead of past the edge of the page. */
+        <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-6 py-4 border-b border-gray-200 dark:border-gray-700 ${headerClassName}`}>
+          <div className="min-w-0 flex-1 basis-52">
             {/* h2: cards are the sections of a page, straight under its h1.
                 As h3 every page skipped a level for screen-reader heading lists. */}
             {title && (
@@ -47,7 +48,7 @@ const Card: React.FC<CardProps> = ({
           </div>
           
           {actions && (
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2">
               {actions}
             </div>
           )}

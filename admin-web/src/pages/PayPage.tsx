@@ -81,7 +81,7 @@ const PayPage: React.FC = () => {
       </p>
       {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
 
-      <Card title={t('pay.mine')} loading={!mine}>
+      <Card title={t('pay.mine')} loading={!mine && !error}>
         {mine && (
           <>
             <p className="mb-2 text-sm text-gray-700 dark:text-gray-300">
@@ -93,7 +93,7 @@ const PayPage: React.FC = () => {
       </Card>
 
       {isHr && (
-        <Card title={t('pay.all')} loading={!bands}>
+        <Card title={t('pay.all')} loading={!bands && !error}>
           {bands && table(bands)}
           <div className="mt-4 space-y-2">
             <label className="block text-sm text-gray-700 dark:text-gray-300">

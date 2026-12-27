@@ -9,6 +9,7 @@ import Header from './Header';
 import Sidebar from './Sidebar';
 import Footer from './Footer';
 import Loading from '../common/Loading';
+import NotReadNotice from './NotReadNotice';
 import SectionTabs from './SectionTabs';
 
 const Layout: React.FC = () => {
@@ -101,6 +102,7 @@ const Layout: React.FC = () => {
         <Header onMenuClick={() => setSidebarOpen(true)} />
         <main className="py-6 px-4 sm:px-6 lg:px-8">
           <SectionTabs />
+          <NotReadNotice />
           {/* A page still loading keeps the menu and header on screen. */}
           <Suspense fallback={<Loading />}>
             <Outlet />

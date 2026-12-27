@@ -122,7 +122,7 @@ const DevelopmentPage: React.FC = () => {
       {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
       {notice && <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/30 dark:text-green-200">{notice}</div>}
 
-      <Card title={t('development.plan')} subtitle={t('development.planHint')} loading={!plan}>
+      <Card title={t('development.plan')} subtitle={t('development.planHint')} loading={!plan && !error}>
         {plan && (
           <>
             <div className="mb-4" aria-label={t('development.mix')}>
@@ -154,7 +154,7 @@ const DevelopmentPage: React.FC = () => {
         )}
       </Card>
 
-      <Card title={t('development.credits')} subtitle={t('development.creditsHint')} loading={!credits}>
+      <Card title={t('development.credits')} subtitle={t('development.creditsHint')} loading={!credits && !error}>
         {credits && (
           <>
             <div className="grid gap-3 text-sm sm:grid-cols-4" data-testid="credit-balance">

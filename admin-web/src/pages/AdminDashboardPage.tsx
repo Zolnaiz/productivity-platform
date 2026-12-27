@@ -10,6 +10,7 @@ import KpiCard from '../components/widgets/KpiCard';
 import { adminService } from '../services/admin.service';
 import { operationsService } from '../services/operations.service';
 import { peopleService } from '../services/people.service';
+import { useAuth } from '../contexts/AuthContext';
 import { AuditLogEntry, WorkspaceProfile } from '../types/admin.types';
 import { OperationsSummary } from '../types/operations.types';
 import { Department, memberRoles, TeamUser } from '../types/people.types';
@@ -21,6 +22,7 @@ const AdminDashboardPage: React.FC = () => {
   const [summary, setSummary] = useState<OperationsSummary | null>(null);
   const [users, setUsers] = useState<TeamUser[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const canReadLog = useAuth().hasPermission('auditlog:read');
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -31,7 +33,7 @@ const AdminDashboardPage: React.FC = () => {
       peopleService.getMembers(),
       peopleService.getDepartments(),
       // The log is the workspace owner's to read (navigation.ts); for anybody else the rest of the page still opens.
-      adminService.getAuditLog().catch(() => []),
+      canReadLog ? adminService.getAuditLog().catch(() => []) : [],
     ]).then(([workspace, operations, teamUsers, teamDepartments, auditLogs]) => {
       setProfile(workspace);
       setSummary(operations);
@@ -39,7 +41,7 @@ const AdminDashboardPage: React.FC = () => {
       setDepartments(teamDepartments);
       setLogs(auditLogs);
     }).finally(() => setLoading(false));
-  }, []);
+  }, [canReadLog]);
 
   return (
     <div className="space-y-6">
@@ -92,7 +94,8 @@ const AdminDashboardPage: React.FC = () => {
           </div>
             </Card>
 
-            <Card title={t('adminDashboard.recentOwnerLog')}>
+            {/* The owner's to read: an administrator, refused it, was told that nothing had happened. */}
+            {canReadLog && <Card title={t('adminDashboard.recentOwnerLog')}>
           <div className="space-y-3">
             {logs.length ? (
               logs.slice(0, 4).map((log) => (
@@ -109,7 +112,7 @@ const AdminDashboardPage: React.FC = () => {
               />
             )}
           </div>
-            </Card>
+            </Card>}
           </div>
         </>
       )}

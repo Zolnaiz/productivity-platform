@@ -5,6 +5,7 @@ import AdminDashboardPage from './AdminDashboardPage';
 
 const services = vi.hoisted(() => ({ getMembers: vi.fn(), getAuditLog: vi.fn() }));
 
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ hasPermission: () => true }) }));
 vi.mock('../services/admin.service', () => ({
   adminService: {
     getWorkspaceProfile: vi.fn().mockResolvedValue({ name: 'MPO', industry: 'Production', contactEmail: 'info@mpo.mn' }),

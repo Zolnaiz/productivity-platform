@@ -32,4 +32,11 @@ describe('HrAnalyticsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
     await waitFor(() => expect(service.csv).toHaveBeenCalled());
   });
+
+  it('says why nothing came, without a spinner that never ends', async () => {
+    service.overview.mockRejectedValue(new Error('down'));
+    const { container } = render(<MemoryRouter><HrAnalyticsPage /></MemoryRouter>);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(container.querySelector('.animate-spin')).toBeNull();
+  });
 });

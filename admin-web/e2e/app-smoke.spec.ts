@@ -51,6 +51,8 @@ test('the plan can be drawn on', async ({ page }) => {
   // letterboxing, and the only way to see it is to click at a real position
   // in a laid-out page.
   await page.getByTestId('tool-wall').click();
+  // Into view first, as a person would: a click below the edge of the window lands on nothing.
+  await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
   if (!box) throw new Error('the canvas has no box to click in');
 

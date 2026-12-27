@@ -221,10 +221,11 @@ const OperationsDashboardPage: React.FC = () => {
         { to: '/tasks?new=1', icon: Plus, label: t('dashboard.giveWork'), variant: 'outline' as const },
         { to: '/huddle', icon: Activity, label: t('dashboard.openHuddle'), variant: 'primary' as const },
       ]
-    : [
-        { to: '/ideas', icon: Lightbulb, label: t('dashboard.writeIdea'), variant: 'outline' as const },
-        { to: '/fives', icon: QrCode, label: t('dashboard.checkArea'), variant: 'primary' as const },
-      ];
+    : // A viewer may read ideas and areas but not add an idea or check an area, so is not offered either.
+      [
+        { to: '/ideas', icon: Lightbulb, label: t('dashboard.writeIdea'), variant: 'outline' as const, needs: 'ideas:create' },
+        { to: '/fives', icon: QrCode, label: t('dashboard.checkArea'), variant: 'primary' as const, needs: 'audits:create' },
+      ].filter(({ needs }) => hasPermission(needs));
 
   return (
     <div className="space-y-5">

@@ -174,7 +174,8 @@ const FloorPlanZoneInspector: React.FC<FloorPlanZoneInspectorProps> = ({
             onChange={(event) => updateZone(selectedZone.id, { code: event.target.value.toUpperCase() })}
           />
         </label>
-        <div className="block text-sm text-gray-600 dark:text-gray-400">
+        {/* The full width of the panel: in half of it the colours' names ran over each other. */}
+        <div className="block text-sm text-gray-600 dark:text-gray-400 sm:col-span-2">
           {t('fiveS.inspector.color')}
           <div className="mt-1 grid grid-cols-4 gap-2">
             {zoneColorPresets.map((preset) => (
@@ -182,7 +183,7 @@ const FloorPlanZoneInspector: React.FC<FloorPlanZoneInspectorProps> = ({
                 key={preset.value}
                 type="button"
                 onClick={() => updateZone(selectedZone.id, { color: preset.value })}
-                className={`h-9 rounded-lg border text-[10px] font-medium ${
+                className={`min-h-[36px] rounded-lg border px-0.5 text-[10px] font-medium leading-tight ${
                   selectedZone.color === preset.value
                     ? 'border-gray-900 text-gray-900 ring-2 ring-gray-900/20 dark:border-white dark:text-white'
                     : 'border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300'

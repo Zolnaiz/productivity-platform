@@ -34,6 +34,12 @@ export interface NavPage {
   path: string;
   labelKey: string;
   roles?: string[];
+  /**
+   * What the server asks for, where the role alone does not say: the browser knows an organisation's owner and its
+   * administrators both as `admin`, but only the owner may change the workspace or read the log. The same names as
+   * on the routes (App.tsx), so the menu offers no page that sends the person back.
+   */
+  permission?: string;
 }
 
 export interface NavSection {
@@ -58,7 +64,6 @@ const managerRoles = ['manager', 'admin', 'organization_admin', 'super_admin'];
 
 /** Whether this person runs other people's work, and so reads the organization's figures. */
 export const runsOthersWork = (userRoles: readonly string[]) => managerRoles.some((role) => userRoles.includes(role));
-const ownerRoles = ['super_admin'];
 // Everybody but a viewer, whom the server refuses these pages: their own hours, goals, week, requests and expenses.
 const staffRoles = ['user', ...managerRoles];
 
@@ -179,10 +184,10 @@ export const sections: NavSection[] = [
     whole: true,
     pages: [
       { path: '/setup', labelKey: 'nav.setup' },
-      { path: '/settings', labelKey: 'nav.settings' },
-      { path: '/organizations', labelKey: 'nav.organizations' },
+      { path: '/settings', labelKey: 'nav.settings', permission: 'organization:update' },
+      { path: '/organizations', labelKey: 'nav.organizations', permission: 'organization:update' },
       { path: '/admin', labelKey: 'nav.adminHome' },
-      { path: '/audit', labelKey: 'nav.auditLog', roles: ownerRoles },
+      { path: '/audit', labelKey: 'nav.auditLog', permission: 'auditlog:read' },
     ],
   },
   {
@@ -206,16 +211,23 @@ const allowed = (roles: string[] | undefined, userRoles: readonly string[]) =>
 /** The tier whose everyday pages this person keeps in sight. */
 export const tierOf = (userRoles: readonly string[]): Tier => (runsOthersWork(userRoles) ? 'manager' : 'employee');
 
+/** Until the permission list has come, a page is offered by role alone, as ProtectedRoute lets it open. */
+const permitted = (permission: string | undefined, permissions: readonly string[]) =>
+  !permission || !permissions.length || permissions.includes('*') || permissions.includes(permission);
+
 /** The sections this person has, each holding only the pages they may open; empty ones are left out. */
-export const visibleSections = (userRoles: readonly string[]): NavSection[] =>
+export const visibleSections = (userRoles: readonly string[], permissions: readonly string[] = []): NavSection[] =>
   sections
     .filter((section) => allowed(section.roles, userRoles))
-    .map((section) => ({ ...section, pages: section.pages.filter((page) => allowed(page.roles, userRoles)) }))
+    .map((section) => ({
+      ...section,
+      pages: section.pages.filter((page) => allowed(page.roles, userRoles) && permitted(page.permission, permissions)),
+    }))
     .filter((section) => section.pages.length > 0);
 
 /** The rows of the side menu: every visible section but those the header reaches. */
-export const sidebarSections = (userRoles: readonly string[]): NavSection[] =>
-  visibleSections(userRoles).filter((section) => !section.inHeader);
+export const sidebarSections = (userRoles: readonly string[], permissions: readonly string[] = []): NavSection[] =>
+  visibleSections(userRoles, permissions).filter((section) => !section.inHeader);
 
 /** How many pages a person sees outside administration and help. */
 export const everydayPageCount = (userRoles: readonly string[]) =>
