@@ -47,6 +47,20 @@ describe('AppController health', () => {
   });
 });
 
+describe('AppController version', () => {
+  const build = (settings: Record<string, string>) =>
+    new AppController({} as any, {} as any, { get: (key: string) => settings[key] } as any);
+
+  it('asks nothing of the phones until the operator says so', () => {
+    expect(build({ APP_MIN_VERSION: '' }).getVersion().app).toEqual({ minimum: null, latest: null, downloadUrl: null });
+  });
+
+  it('tells the phones the oldest version that works, the newest, and where to get it', () => {
+    const settings = { APP_MIN_VERSION: '1.1.0', APP_LATEST_VERSION: '1.2.0', APP_DOWNLOAD_URL: 'https://example.com/app' };
+    expect(build(settings).getVersion().app).toEqual({ minimum: '1.1.0', latest: '1.2.0', downloadUrl: 'https://example.com/app' });
+  });
+});
+
 describe('AppController Android App Links', () => {
   const FINGERPRINT = Array.from({ length: 32 }, (_, index) => index.toString(16).padStart(2, '0')).join(':');
   const build = (settings: Record<string, string>) =>

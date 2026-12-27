@@ -24,6 +24,7 @@ import 'services/push_registrar.dart';
 import 'services/read_cache.dart';
 import 'services/storage_service.dart';
 import 'widgets/above_system_bar.dart';
+import 'widgets/app_update_gate.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -143,7 +144,8 @@ class _AppShellState extends State<_AppShell> {
           data: MediaQuery.of(context).copyWith(
               textScaler: MediaQuery.textScalerOf(context)
                   .clamp(maxScaleFactor: maxTextScale)),
-          child: AboveSystemBar(child: child!),
+          child: AboveSystemBar(
+              child: AppUpdateGate(api: ApiService(), child: child!)),
         );
       },
     );

@@ -50,12 +50,19 @@ export class AppController {
     };
   }
 
+  /** This server's version, and `app`: what it asks of the phones that use it (APP_* in env.validation.ts). */
   @Get('version')
   getVersion() {
+    const setting = (key: string) => this.configService.get<string>(key) || null;
     return {
       version: process.env.npm_package_version || '1.0.0',
       name: process.env.npm_package_name || 'productivity-platform',
       environment: process.env.NODE_ENV || 'development',
+      app: {
+        minimum: setting('APP_MIN_VERSION'),
+        latest: setting('APP_LATEST_VERSION'),
+        downloadUrl: setting('APP_DOWNLOAD_URL'),
+      },
     };
   }
 

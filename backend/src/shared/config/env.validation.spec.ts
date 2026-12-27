@@ -27,6 +27,14 @@ describe('envValidationSchema', () => {
     expect(envValidationSchema.validate({ API_HOST: host }).error).toBeDefined();
   });
 
+  it.each([
+    { APP_MIN_VERSION: '1.1' },
+    { APP_LATEST_VERSION: 'v1.2.0' },
+    { APP_DOWNLOAD_URL: 'http://example.com/app.apk' },
+  ])('refuses %j, which the phones could not read or should not follow', (settings) => {
+    expect(envValidationSchema.validate(settings).error).toBeDefined();
+  });
+
   it('requires a strong JWT secret in production', () => {
     const result = envValidationSchema.validate({
       NODE_ENV: 'production',

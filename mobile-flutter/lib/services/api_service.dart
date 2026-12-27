@@ -7,6 +7,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
+import '../app_version.dart';
+
 part 'api_five_s.dart';
 part 'api_people.dart';
 part 'api_personal.dart';
@@ -216,6 +218,17 @@ class ApiService {
     }
   }
 
+  /// Which versions of this app the server works with, or null when it does not say (offline, an older server).
+  Future<AppRequirements?> appRequirements() async {
+    try {
+      final body = (await _dio.get('/version')).data;
+      final app = body is Map ? body['app'] : null;
+      return app is Map ? AppRequirements.fromJson(app) : null;
+    } on DioException {
+      return null;
+    }
+  }
+
   bool get isDebug => kDebugMode;
 
   ApiService._internal()
@@ -278,8 +291,7 @@ class ApiService {
 
         // Add device info headers
         options.headers['X-Device-Id'] = await _getDeviceId();
-        options.headers['X-App-Version'] =
-            dotenv.get('APP_VERSION', fallback: '1.0.0');
+        options.headers['X-App-Version'] = appVersion;
         options.headers['X-Platform'] = Platform.isAndroid
             ? 'android'
             : Platform.isIOS
@@ -644,5 +656,25 @@ class ApiService {
       if (isDebug) debugPrint('❌ Failed to mark notifications as read: $e');
       rethrow;
     }
+  }
+}
+
+/// What the server asks of this app (GET /version, `app`); see widgets/app_update_gate.dart.
+class AppRequirements {
+  const AppRequirements({this.minimum, this.latest, this.downloadPage});
+
+  final String? minimum;
+  final String? latest;
+
+  /// Where to get the update. HTTPS only: it ends in installing something.
+  final Uri? downloadPage;
+
+  factory AppRequirements.fromJson(Map<dynamic, dynamic> json) {
+    final page = Uri.tryParse('${json['downloadUrl'] ?? ''}');
+    return AppRequirements(
+      minimum: json['minimum'] as String?,
+      latest: json['latest'] as String?,
+      downloadPage: page != null && page.isScheme('https') ? page : null,
+    );
   }
 }
