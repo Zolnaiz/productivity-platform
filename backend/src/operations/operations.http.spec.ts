@@ -143,6 +143,8 @@ describe('operations API over HTTP', () => {
           repositories.set(entity, mock);
           // A plan or the 5S register is changed inside a transaction, on the repository it hands out.
           Object.assign(mock, { target: entity });
+          // The guard asks who the token belongs to now; here, whoever `as` said is signed in.
+          if (entity === User) mock.findOne.mockImplementation(async () => ({ id: 'u1', isActive: true, ...verified }));
           mock.manager.transaction.mockImplementation(async (work) => work({ getRepository: (of) => repositories.get(of) }));
 
           return { provide: getRepositoryToken(entity), useValue: mock };

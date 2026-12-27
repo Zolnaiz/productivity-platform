@@ -92,7 +92,7 @@ const AcceptInvitationPage: React.FC = () => {
                     autoComplete="new-password"
                     helperText={t('auth.passwordHint')}
                     required
-                    minLength={6}
+                    minLength={8}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                   />

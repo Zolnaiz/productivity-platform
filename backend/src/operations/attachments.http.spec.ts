@@ -15,6 +15,7 @@ import { OperationsAuthGuard } from './guards/operations-auth.guard';
 import { PermissionsGuard } from '../shared/guards/permissions.guard';
 import { UserRole } from '../shared/constants';
 import { configureRequestHandling } from '../app-config';
+import { User } from '../users/entities/user.entity';
 import { MetricsService } from '../shared/metrics/metrics.service';
 
 /**
@@ -75,6 +76,8 @@ describe('uploading an attachment over HTTP', () => {
         // object store actually runs.
         { provide: ATTACHMENT_STORE, useFactory: createAttachmentStore, inject: [ConfigService] },
         { provide: getRepositoryToken(Attachment), useValue: repository },
+        // The guard asks who the token belongs to now.
+        { provide: getRepositoryToken(User), useValue: { findOne: async () => ({ id: 'u1', isActive: true, ...verified }) } },
       ],
     }).compile();
 

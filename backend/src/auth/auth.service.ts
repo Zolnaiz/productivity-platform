@@ -2,9 +2,10 @@
  * Sign-up, sign-in and token lifecycle. Issues short-lived access tokens and refresh tokens (separate secret), hashes
  * passwords, handles forgot/reset-password mails, and creates the first organisation and owner on registration.
  */
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { DataSource, EntityManager } from 'typeorm';
 import { UsersService } from '../users/users.service';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { User } from '../users/entities/user.entity';
@@ -14,6 +15,7 @@ import { UserRole } from '../shared/constants';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { MAILER, Mailer } from '../shared/mail/mailer';
 import { mailLanguageOf } from '../shared/mail/wording';
+import { assertOrganizationOpen } from './live-account';
 import { createInvitationToken, hashInvitationToken, hashesMatch, normalizeEmail } from './invitation-token';
 import {
   PASSWORD_RESET_COOLDOWN_MS,
@@ -40,6 +42,13 @@ const durationToSeconds = (duration: string) => {
   return value * multipliers[unit];
 };
 
+/** Two people registering the same address or name in the same moment: the database lets one through (23505). */
+const takenBy = (error: unknown) => {
+  const driver = (error as { driverError?: { code?: string; table?: string } } | null)?.driverError;
+  if (driver?.code !== '23505') return null;
+  return driver.table === 'organizations' ? ErrorCode.AuthOrganizationTaken : ErrorCode.AuthEmailTaken;
+};
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -50,6 +59,8 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     @Inject(MAILER) private readonly mailer: Mailer,
+    // For registration's transaction; optional so a unit test can build the service without a database.
+    @Optional() private readonly dataSource?: DataSource,
   ) {}
 
   async validateUser(email: string, password: string): Promise<User> {
@@ -62,6 +73,7 @@ export class AuthService {
     if (!user.isActive) {
       throw apiError(ErrorCode.AuthAccountInactive);
     }
+    assertOrganizationOpen(user);
 
     return user;
   }
@@ -78,6 +90,19 @@ export class AuthService {
       throw apiError(ErrorCode.AuthEmailTaken);
     }
 
+    // Together or not at all: an organization saved without its owner holds its name for ever, and nobody can enter it.
+    const save = (manager?: EntityManager) => this.createOrganizationAndOwner(registerDto, manager);
+    const { organization, user } = await (this.dataSource ? this.dataSource.transaction(save) : save()).catch((error) => {
+      const taken = takenBy(error);
+      throw taken ? apiError(taken) : error;
+    });
+
+    user.organization = organization;
+    this.logger.log(`Organization ${organization.id} registered by user ${user.id}`);
+    return this.buildAuthResponse(user);
+  }
+
+  private async createOrganizationAndOwner(registerDto: RegisterDto, manager?: EntityManager) {
     const organization = await this.organizationsService.create({
       name: registerDto.organizationName,
       contactEmail: registerDto.email,
@@ -89,7 +114,7 @@ export class AuthService {
         theme: 'light',
       },
       isActive: true,
-    });
+    }, manager);
 
     const user = await this.usersService.create(
       {
@@ -107,11 +132,10 @@ export class AuthService {
         isActive: true,
       },
       organization.id,
+      manager,
     );
 
-    user.organization = organization;
-    this.logger.log(`Organization ${organization.id} registered by user ${user.id}`);
-    return this.buildAuthResponse(user);
+    return { organization, user };
   }
 
   async refreshToken(refreshToken: string) {
@@ -124,6 +148,7 @@ export class AuthService {
     if (!user || !user.isActive || (payload.ver ?? 0) !== (user.tokenVersion ?? 0)) {
       throw apiError(ErrorCode.AuthSessionExpired);
     }
+    assertOrganizationOpen(user);
 
     return this.buildAuthResponse(user);
   }
@@ -277,6 +302,8 @@ export class AuthService {
       email: user.email,
       role: user.role,
       organizationId: user.organizationId || user.organization?.id,
+      // Ends the access token with the session, not an hour after it (live-account.ts).
+      ver: user.tokenVersion ?? 0,
     };
 
     const accessToken = this.jwtService.sign(payload, {

@@ -44,7 +44,7 @@ export class MonthReportMailService {
   /** Sends what is due; `today` per organisation unless given (tests). Returns how many people it reached. */
   async send(today?: string) {
     let reached = 0;
-    for (const organization of await this.organizations.find()) {
+    for (const organization of await this.organizations.find({ where: { isActive: true } })) {
       const month = monthDue(today ?? todayIn(clockFrom(organization.settings).timeZone));
       if (!month) continue;
       const managers = (await this.users.find({ where: { organizationId: organization.id, isActive: true } })).filter((user) =>

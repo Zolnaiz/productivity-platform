@@ -326,6 +326,9 @@ export class InvitationsService {
       throw apiError(ErrorCode.InvitationExpired);
     }
 
+    const organization = await this.organizations?.findOne({ where: { id: invitation.organizationId } });
+    if (organization?.isActive === false) throw apiError(ErrorCode.AuthOrganizationSuspended);
+
     return invitation;
   }
 

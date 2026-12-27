@@ -152,7 +152,7 @@ export class DailyReminderService {
     // Each organization in its own morning. Mornings only: a reminder of the
     // day's work that arrives in the evening is noise, so a server that was
     // down all morning skips the day.
-    const organizations = await this.organizations.find({ select: { id: true, settings: true } });
+    const organizations = await this.organizations.find({ select: { id: true, settings: true }, where: { isActive: true } });
     const todayOf = new Map<string, string>();
     // The workspace's language, for whoever has not chosen their own.
     const languageOf = new Map(organizations.map((organization) => [organization.id, mailLanguageOf(organization.settings)]));

@@ -32,6 +32,8 @@ export const ErrorCode = {
   AuthTokenMissing: 'AUTH_TOKEN_MISSING',
   AuthOrganizationRequired: 'AUTH_ORGANIZATION_REQUIRED',
   AuthOrganizationTaken: 'AUTH_ORGANIZATION_TAKEN',
+  /** The operator closed this organization (src/cli/organizations.ts); its data is kept. */
+  AuthOrganizationSuspended: 'AUTH_ORGANIZATION_SUSPENDED',
   AccessDenied: 'ACCESS_DENIED',
   InvitationInvalid: 'INVITATION_INVALID',
   InvitationExpired: 'INVITATION_EXPIRED',
@@ -131,6 +133,10 @@ const definitions: Record<ErrorCode, ErrorDefinition> = {
   [ErrorCode.AuthOrganizationTaken]: {
     exception: ConflictException,
     message: 'An organization with this name already exists',
+  },
+  [ErrorCode.AuthOrganizationSuspended]: {
+    exception: ForbiddenException,
+    message: 'This organization is suspended',
   },
   [ErrorCode.AccessDenied]: {
     exception: ForbiddenException,

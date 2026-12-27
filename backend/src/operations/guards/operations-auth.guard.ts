@@ -1,23 +1,19 @@
 /**
- * Guard for operations routes: verifies the bearer token and puts its user (id, role, organisation) on the
- * request; a token without an organisation is refused. ALLOW_PUBLIC_OPERATIONS (development only) lets requests
+ * Guard for operations routes: verifies the bearer token, loads the account it was issued to and puts that person
+ * (id, role and organisation as they are now, not as the token remembers them) on the request; a token without an organisation is refused. ALLOW_PUBLIC_OPERATIONS (development only) lets requests
  * without a token through as anonymous, which PermissionsGuard then interprets.
  */
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { Request } from 'express';
+import { assertLive } from '../../auth/live-account';
 import { apiError, ErrorCode } from '../../shared/errors/api-error';
+import { User } from '../../users/entities/user.entity';
 
-type JwtPayload = {
-  sub?: string;
-  id?: string;
-  email?: string;
-  role?: string;
-  organizationId?: string;
-  orgId?: string;
-  permissions?: string[];
-};
+type JwtPayload = { sub?: string; ver?: number };
 
 type RequestWithUser = Request & {
   /**
@@ -29,6 +25,8 @@ type RequestWithUser = Request & {
   user?: {
     id?: string;
     email?: string;
+    firstName?: string;
+    lastName?: string;
     role?: string;
     organizationId?: string;
     permissions: string[];
@@ -42,9 +40,10 @@ export class OperationsAuthGuard implements CanActivate {
   constructor(
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    @InjectRepository(User) private readonly users: Repository<User>,
   ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<RequestWithUser>();
     const allowPublicOperations = toBoolean(this.configService.get('ALLOW_PUBLIC_OPERATIONS'));
     const authHeader = request.headers.authorization;
@@ -64,30 +63,37 @@ export class OperationsAuthGuard implements CanActivate {
       throw apiError(ErrorCode.AuthTokenInvalid);
     }
 
-    try {
-      const payload = this.jwtService.verify<JwtPayload>(token, {
-        secret: this.configService.get<string>('JWT_SECRET'),
-      });
+    const payload = this.verify(token);
+    const user = assertLive(await this.accountOf(payload.sub), payload);
 
-      request.user = {
-        id: payload.sub || payload.id,
-        email: payload.email,
-        role: payload.role,
-        organizationId: payload.organizationId || payload.orgId,
-        permissions: payload.permissions || [],
-      };
-
-      if (!request.user.organizationId && !allowPublicOperations) {
-        throw apiError(ErrorCode.AuthOrganizationRequired);
-      }
-
-      return true;
-    } catch (error) {
-      if (error instanceof UnauthorizedException) {
-        throw error;
-      }
-
-      throw apiError(ErrorCode.AuthTokenInvalid);
+    if (!user.organizationId && !allowPublicOperations) {
+      throw apiError(ErrorCode.AuthOrganizationRequired);
     }
+
+    request.user = {
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.role,
+      organizationId: user.organizationId,
+      permissions: [],
+    };
+    return true;
+  }
+
+  private verify(token: string): JwtPayload & { sub: string } {
+    try {
+      const payload = this.jwtService.verify<JwtPayload>(token, { secret: this.configService.get<string>('JWT_SECRET') });
+      if (payload.sub) return { ...payload, sub: payload.sub };
+    } catch {
+      // Expired, or not ours: answered below like a token that names nobody.
+    }
+    throw apiError(ErrorCode.AuthTokenInvalid);
+  }
+
+  /** Outside verify's catch: a database that does not answer is our failure, and must not sign anybody out. */
+  private accountOf(id: string) {
+    return this.users.findOne({ where: { id }, relations: ['organization'] });
   }
 }

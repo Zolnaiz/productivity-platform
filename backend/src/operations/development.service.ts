@@ -228,7 +228,7 @@ export class DevelopmentService {
     const last = new Date();
     last.setUTCDate(0);
     const month = last.toISOString().slice(0, 7);
-    const organizations = await this.organizations.find({ select: ['id'] });
+    const organizations = await this.organizations.find({ select: ['id'], where: { isActive: true } });
     for (const organization of organizations) {
       try {
         await this.award(organization.id, month);

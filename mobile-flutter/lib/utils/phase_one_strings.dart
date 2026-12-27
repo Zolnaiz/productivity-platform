@@ -718,7 +718,7 @@ const _en = {
   'profileCurrentPassword': 'Current password',
   'profileNewPassword': 'New password',
   'profilePasswordChanged': 'Password changed',
-  'profilePasswordShort': 'At least 6 characters',
+  'profilePasswordShort': 'At least 8 characters',
   'email': 'Email',
   'password': 'Password',
   'forgot': 'Forgot password?',
@@ -752,6 +752,8 @@ const _en = {
       'This person is past the organisation’s limit for open work.',
   'error.APPROVAL_REQUIRED':
       'In this project a step is finished by approving its documents. Send them for review.',
+  'error.AUTH_ORGANIZATION_SUSPENDED':
+      'Your organization’s access is suspended. Nothing has been deleted. Contact whoever runs the platform.',
   'error.AUTH_ACCOUNT_INACTIVE':
       'This account has been deactivated. Contact your workspace admin.',
   'error.AUTH_EMAIL_TAKEN':
@@ -1190,7 +1192,7 @@ const _mn = {
   'profileCurrentPassword': 'Одоогийн нууц үг',
   'profileNewPassword': 'Шинэ нууц үг',
   'profilePasswordChanged': 'Нууц үг солигдлоо',
-  'profilePasswordShort': 'Дор хаяж 6 тэмдэгт',
+  'profilePasswordShort': 'Дор хаяж 8 тэмдэгт',
   'email': 'И-мэйл',
   'password': 'Нууц үг',
   'forgot': 'Нууц үгээ мартсан уу?',
@@ -1223,6 +1225,8 @@ const _mn = {
       'Энэ хүн байгууллагын тогтоосон ачааллын хязгаараас хэтэрсэн.',
   'error.APPROVAL_REQUIRED':
       'Энэ төсөлд алхам баримт нь батлагдсанаар дуусна. Баримтаа хянуулахаар илгээнэ үү.',
+  'error.AUTH_ORGANIZATION_SUSPENDED':
+      'Танай байгууллагын эрхийг түр хаасан байна. Өгөгдөл устаагүй. Платформын админтай холбогдоно уу.',
   'error.AUTH_ACCOUNT_INACTIVE':
       'Энэ бүртгэлийг идэвхгүй болгосон байна. Байгууллагынхаа админтай холбогдоно уу.',
   'error.AUTH_EMAIL_TAKEN':

@@ -9,6 +9,7 @@ import {
   Matches,
   IsOptional,
 } from 'class-validator';
+import { PASSWORD_MAX, PASSWORD_MIN } from '../password-policy';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class RegisterDto {
@@ -40,10 +41,11 @@ export class RegisterDto {
   @ApiProperty({
     example: 'Password123!',
     description: 'User password',
-    minLength: 6,
+    minLength: 8,
   })
   @IsString()
-  @MinLength(6)
+  @MinLength(PASSWORD_MIN)
+  @MaxLength(PASSWORD_MAX)
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).*$/, {
     message:
       'Password must contain at least one uppercase letter, one lowercase letter, and one number',

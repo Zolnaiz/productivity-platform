@@ -53,6 +53,13 @@ You have two options:
 - open the web app and register. Whoever registers owns the new organisation. Others then join through **People → Invite**, one at a time or from a CSV or Excel file;
 - or seed one from `backend` with `npm run seed`. See DEPLOYMENT_RUN.md §5 for the database settings the seed needs on the command line.
 
+Several organisations can share one server. The operator lists them, and closes or reopens one, from the backend container; nothing is deleted, and a suspended organisation's people are refused from their next request:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml -p productivity-prod exec backend node dist/cli/organizations list
+docker compose --env-file .env.production -f docker-compose.prod.yml -p productivity-prod exec backend node dist/cli/organizations suspend <id>   # or: resume <id>
+```
+
 ## 4. Check
 
 From `backend`, with `SMOKE_API_URL` pointing at the deployment:

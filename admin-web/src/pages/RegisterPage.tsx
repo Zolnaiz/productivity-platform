@@ -92,7 +92,7 @@ const RegisterPage: React.FC = () => {
             helperText={t('auth.passwordHint')}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            minLength={6}
+            minLength={8}
             required
           />
         </div>

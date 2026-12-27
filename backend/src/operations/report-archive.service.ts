@@ -303,7 +303,7 @@ export class ReportArchiveService {
       return;
     }
 
-    const organizations = await this.organizations.find({ select: { id: true, settings: true } });
+    const organizations = await this.organizations.find({ select: { id: true, settings: true }, where: { isActive: true } });
     let closed = 0;
 
     for (const organization of organizations) {

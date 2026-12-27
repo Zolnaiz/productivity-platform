@@ -102,7 +102,7 @@ void main() {
     await tester.tap(find.byKey(const Key('profile-change-password')));
     await tester.pumpAndSettle();
 
-    expect(find.text('At least 6 characters'), findsOneWidget);
+    expect(find.text('At least 8 characters'), findsOneWidget);
     expect(adapter.requests.where((r) => r.path == '/auth/change-password'),
         isEmpty);
   });

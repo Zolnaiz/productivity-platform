@@ -1640,7 +1640,7 @@ const en = {
     yourName: 'Your name',
     organizationName: 'Organization name',
     phone: 'Phone',
-    passwordHint: 'At least 6 characters',
+    passwordHint: 'At least 8 characters',
     creating: 'Creating...',
     createWorkspace: 'Create workspace',
     alreadyRegistered: 'Already registered?',
@@ -2662,6 +2662,7 @@ const en = {
   },
   errors: {
     AUTH_INVALID_CREDENTIALS: 'Email or password is incorrect.',
+    AUTH_ORGANIZATION_SUSPENDED: 'Your organization’s access is suspended. Nothing has been deleted. Contact whoever runs the platform.',
     AUTH_ACCOUNT_INACTIVE: 'This account has been deactivated. Contact your workspace admin.',
     AUTH_EMAIL_TAKEN: 'This email is already registered. Sign in instead.',
     AUTH_USER_NOT_FOUND: 'This account no longer exists.',

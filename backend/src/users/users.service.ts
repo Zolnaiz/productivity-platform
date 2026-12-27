@@ -12,7 +12,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MoreThan, Repository } from 'typeorm';
+import { EntityManager, MoreThan, Repository } from 'typeorm';
+import { randomBytes } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { User } from './entities/user.entity';
 import { AssignmentHistory } from '../operations/entities/assignment-history.entity';
@@ -24,6 +25,9 @@ import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { canAssignRole, permissionsFor } from '../shared/roles';
 import { createInvitationToken, hashInvitationToken, normalizeEmail } from '../auth/invitation-token';
 import { PASSWORD_RESET_TTL_MS } from '../auth/password-reset-mail';
+
+/** A hash no password matches, compared when an address has no account, so that answer takes as long as a wrong one. */
+const NOBODYS_HASH = bcrypt.hashSync(randomBytes(32).toString('hex'), 10);
 
 @Injectable()
 export class UsersService {
@@ -38,8 +42,10 @@ export class UsersService {
     @Optional() @InjectRepository(AssignmentHistory) private readonly history?: Repository<AssignmentHistory>,
   ) {}
 
-  async create(createUserDto: CreateUserDto, organizationId?: string) {
-    const holder = await this.addressHolder(createUserDto.email);
+  /** `manager`: the transaction a registration makes its organization in, so the two are saved together or not at all. */
+  async create(createUserDto: CreateUserDto, organizationId?: string, manager?: EntityManager) {
+    const users = manager?.getRepository(User) ?? this.usersRepository;
+    const holder = await this.addressHolder(createUserDto.email, users);
 
     if (holder && !holder.deletedAt) {
       throw new ConflictException('User with this email already exists');
@@ -60,12 +66,12 @@ export class UsersService {
         resetPasswordToken: null,
         resetPasswordExpires: null,
       });
-      return this.usersRepository.save(holder);
+      return users.save(holder);
     }
 
-    if (holder) await this.releaseAddress(holder);
+    if (holder) await this.releaseAddress(holder, users);
 
-    return this.usersRepository.save(this.usersRepository.create({ ...createUserDto, password, organizationId: belongsTo }));
+    return users.save(users.create({ ...createUserDto, password, organizationId: belongsTo }));
   }
 
   /**
@@ -74,13 +80,13 @@ export class UsersService {
    * Removing somebody keeps their row for the work that names them, and the address with it. The database counts that
    * address as taken, so a lookup that leaves removed accounts out said it was free and the save then failed.
    */
-  private addressHolder(email: string) {
-    return this.usersRepository.findOne({ where: { email: normalizeEmail(email) }, withDeleted: true });
+  private addressHolder(email: string, users = this.usersRepository) {
+    return users.findOne({ where: { email: normalizeEmail(email) }, withDeleted: true });
   }
 
   /** Takes the address off an account removed elsewhere, so its owner can use it here. The rest of the row stays. */
-  private releaseAddress(removed: User) {
-    return this.usersRepository.update(removed.id, { email: `removed-${removed.id}@removed.invalid` });
+  private releaseAddress(removed: User, users = this.usersRepository) {
+    return users.update(removed.id, { email: `removed-${removed.id}@removed.invalid` });
   }
 
   async directory(organizationId?: string) {
@@ -473,6 +479,8 @@ export class UsersService {
     const user = await this.findByEmail(email);
     
     if (!user) {
+      // Answered at once, an unknown address told whoever asked which addresses have an account.
+      await bcrypt.compare(password, NOBODYS_HASH);
       return null;
     }
 

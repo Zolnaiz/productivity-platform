@@ -120,6 +120,7 @@ describe('AuthService', () => {
         name: 'Demo Org',
         contactEmail: 'admin@example.com',
       }),
+      undefined,
     );
     expect(usersService.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -128,6 +129,7 @@ describe('AuthService', () => {
         role: UserRole.ORGANIZATION_ADMIN,
       }),
       'org-1',
+      undefined,
     );
     expect(response.user.organizationId).toBe('org-1');
   });

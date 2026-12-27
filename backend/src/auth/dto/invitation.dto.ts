@@ -15,6 +15,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { PASSWORD_MAX, PASSWORD_MIN } from '../password-policy';
 import { UserRole } from '../../shared/constants';
 
 export class CreateInvitationDto {
@@ -37,7 +38,8 @@ export class AcceptInvitationDto {
   lastName: string;
 
   @IsString()
-  @MinLength(6)
+  @MinLength(PASSWORD_MIN)
+  @MaxLength(PASSWORD_MAX)
   @MaxLength(72)
   password: string;
 }
