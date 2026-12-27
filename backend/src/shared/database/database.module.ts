@@ -1,16 +1,11 @@
 /**
  * Global TypeORM connection built from the environment. Loads only *Runtime* and *Operations* migrations (the
- * same rule as migrations/data-source.ts).
+ * same rule as migrations/data-source.ts). TLS, limits and the migrations' own connection are in connection.ts.
  */
 import { Module, Global } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-
-const toBoolean = (value: unknown, defaultValue = false) => {
-  if (value === undefined || value === null || value === '') return defaultValue;
-  if (typeof value === 'boolean') return value;
-  return String(value).toLowerCase() === 'true';
-};
+import { databaseTls, openDatabase, poolLimits, toBoolean } from './connection';
 
 @Global()
 @Module({
@@ -39,18 +34,13 @@ const toBoolean = (value: unknown, defaultValue = false) => {
           __dirname + '/../../migrations/*Operations*{.ts,.js}',
         ],
         migrationsRun: toBoolean(config.get('DB_MIGRATIONS_RUN'), false),
-        ssl: toBoolean(config.get('DB_SSL'), false),
-        extra: toBoolean(config.get('DB_SSL'), false)
-          ? {
-              ssl: {
-                rejectUnauthorized: false,
-              },
-            }
-          : {},
+        ssl: databaseTls((name) => config.get(name)),
+        extra: poolLimits((name) => config.get(name)),
         retryAttempts: 5,
         retryDelay: 3000,
         autoLoadEntities: true,
       }),
+      dataSourceFactory: openDatabase,
     }),
   ],
   exports: [TypeOrmModule],
