@@ -1889,7 +1889,7 @@ const en = {
   bulkInvite: {
     open: 'Import from file',
     title: 'Invite people from a file',
-    help: 'Choose a CSV or Excel (.xlsx) file. The first row may hold the headings “Email” and “Role”. Roles: employee, manager, admin.',
+    help: 'Choose a CSV or Excel (.xlsx) file. The first row may hold the headings “Email”, “Role”, “First name”, “Last name”, “Position” and “Department”. Only the email is required. Roles: employee, manager, admin. Departments must already exist.',
     file: 'File',
     emptyFile: 'No rows were found in the file.',
     unreadable: 'The file could not be read. Choose a CSV or .xlsx file.',
@@ -1907,6 +1907,9 @@ const en = {
       role_invalid: 'Unknown role',
       role_not_allowed: 'You cannot grant this role',
       email_taken: 'Already registered',
+      details_too_long: 'The name or position is too long',
+      department_unknown: 'There is no such department',
+      department_not_allowed: 'Only an administrator can choose the department',
     },
   },
   deliverables: {

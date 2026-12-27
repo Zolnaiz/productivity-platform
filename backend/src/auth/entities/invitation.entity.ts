@@ -33,6 +33,22 @@ export class Invitation extends BaseEntity {
   @Column({ name: 'token_hash' })
   tokenHash: string;
 
+  /**
+   * What the inviter's file already says of the person. The name is only offered on the accept screen, where they may
+   * put it right; the position and department are theirs from the day they join.
+   */
+  @Column({ name: 'first_name', nullable: true })
+  firstName?: string;
+
+  @Column({ name: 'last_name', nullable: true })
+  lastName?: string;
+
+  @Column({ nullable: true })
+  position?: string;
+
+  @Column({ name: 'department_id', nullable: true })
+  departmentId?: string;
+
   @Column({ name: 'invited_by', nullable: true })
   invitedBy?: string;
 

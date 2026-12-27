@@ -175,19 +175,36 @@ const ROLE_WORDS: Record<string, string> = {
 const HEADER = {
   email: /^(e-?mail|и-?мэйл|имэйл|цахим шуудан)$/i,
   role: /^(role|эрх|үүрэг)$/i,
+  firstName: /^(first ?name|given name|нэр)$/i,
+  lastName: /^(last ?name|surname|family name|овог)$/i,
+  position: /^(position|job title|title|албан тушаал)$/i,
+  department: /^(department|unit|хэлтэс|алба|нэгж)$/i,
 };
+
+export interface InviteRow {
+  email: string;
+  role: string;
+  firstName?: string;
+  lastName?: string;
+  position?: string;
+  department?: string;
+}
+
+const DETAILS = ['firstName', 'lastName', 'position', 'department'] as const;
 
 /**
  * Rows of email and role. A header row is found by its words (Mongolian or
  * English); without one the first column is the address and the second the
- * role. A missing role means an ordinary member.
+ * role. A missing role means an ordinary member. The name, position and
+ * department are read only under a heading, and left out where empty.
  */
-export const invitesFromSheet = (sheet: Sheet): Array<{ email: string; role: string }> => {
+export const invitesFromSheet = (sheet: Sheet): InviteRow[] => {
   if (!sheet.length) return [];
   const header = sheet[0].map((value) => value.trim());
   const emailAt = header.findIndex((value) => HEADER.email.test(value));
   const hasHeader = emailAt >= 0;
   const roleAt = hasHeader ? header.findIndex((value) => HEADER.role.test(value)) : 1;
+  const detailsAt = hasHeader ? DETAILS.map((detail) => [detail, header.findIndex((value) => HEADER[detail].test(value))] as const) : [];
   const body = hasHeader ? sheet.slice(1) : sheet;
 
   return body.map((row) => {
@@ -195,6 +212,7 @@ export const invitesFromSheet = (sheet: Sheet): Array<{ email: string; role: str
     return {
       email: (row[hasHeader ? emailAt : 0] ?? '').trim(),
       role: ROLE_WORDS[word] ?? (word || 'user'),
+      ...Object.fromEntries(detailsAt.map(([detail, at]) => [detail, (row[at] ?? '').trim()] as const).filter(([, value]) => value)),
     };
   });
 };

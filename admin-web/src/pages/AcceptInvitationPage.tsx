@@ -24,7 +24,12 @@ const AcceptInvitationPage: React.FC = () => {
     if (!token) return;
     authService
       .previewInvitation(token)
-      .then((invitation) => setEmail(invitation.email))
+      .then((invitation) => {
+        setEmail(invitation.email);
+        // As whoever invited them wrote it; what is already typed stays.
+        setFirstName((typed) => typed || invitation.firstName || '');
+        setLastName((typed) => typed || invitation.lastName || '');
+      })
       .catch((previewError) => setError(apiErrorMessage(previewError, t)));
   }, [token, t]);
 

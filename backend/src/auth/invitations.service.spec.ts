@@ -221,6 +221,8 @@ describe('previewing an invitation', () => {
       email: 'new@example.com',
       role: UserRole.MANAGER,
       organizationId: 'org-1',
+      firstName: null,
+      lastName: null,
     });
   });
 });

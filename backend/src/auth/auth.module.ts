@@ -16,6 +16,7 @@ import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationsService } from '../organizations/organizations.service';
+import { Department } from '../operations/entities/department.entity';
 import { Invitation } from './entities/invitation.entity';
 import { InvitationsController } from './invitations.controller';
 import { InvitationsService } from './invitations.service';
@@ -23,7 +24,7 @@ import { InvitationsService } from './invitations.service';
 @Module({
   imports: [
     DatabaseModule,
-    TypeOrmModule.forFeature([User, Organization, Invitation]),
+    TypeOrmModule.forFeature([User, Organization, Invitation, Department]),
     PassportModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
