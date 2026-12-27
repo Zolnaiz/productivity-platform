@@ -138,7 +138,7 @@ export const authService = {
   },
 
   // Урилгын холбоосоор орж ирсэн хүний нэр, эрхийг урьдчилан харах
-  previewInvitation: async (token: string): Promise<{ email: string; role: string }> => {
+  previewInvitation: async (token: string): Promise<{ email: string; role: string; firstName?: string | null; lastName?: string | null }> => {
     return await get(`/auth/invitations/token/${encodeURIComponent(token)}`);
   },
 

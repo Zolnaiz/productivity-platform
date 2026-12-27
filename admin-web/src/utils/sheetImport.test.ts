@@ -68,6 +68,13 @@ describe('reading people from a spreadsheet', () => {
     ]);
   });
 
+  it('reads the name, position and department under their headings, leaving out what is empty', () => {
+    expect(invitesFromSheet(parseCsv('Овог,Нэр,И-мэйл,Албан тушаал,Хэлтэс\nДорж,Бат,bat@x.mn,Гагнуурчин,Цех 1\n,,sara@x.mn,,\n'))).toEqual([
+      { email: 'bat@x.mn', role: 'user', firstName: 'Бат', lastName: 'Дорж', position: 'Гагнуурчин', department: 'Цех 1' },
+      { email: 'sara@x.mn', role: 'user' },
+    ]);
+  });
+
   it('reads a sheet without a header as address, role', () => {
     expect(invitesFromSheet([['a@x.mn', 'admin']])).toEqual([{ email: 'a@x.mn', role: 'admin' }]);
   });

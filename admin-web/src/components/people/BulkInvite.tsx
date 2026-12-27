@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import Button from '../common/Button';
 import { apiErrorMessage } from '../../i18n/apiError';
 import { BulkInviteResult, peopleService } from '../../services/people.service';
-import { invitesFromSheet, readSheet } from '../../utils/sheetImport';
+import { InviteRow, invitesFromSheet, readSheet } from '../../utils/sheetImport';
 
 /**
  * UC-17: invite a whole list from a CSV or Excel file. The file is read in the
@@ -12,7 +12,7 @@ import { invitesFromSheet, readSheet } from '../../utils/sheetImport';
  */
 const BulkInvite: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const { t } = useTranslation();
-  const [rows, setRows] = useState<Array<{ email: string; role: string }>>([]);
+  const [rows, setRows] = useState<InviteRow[]>([]);
   const [preview, setPreview] = useState<BulkInviteResult | null>(null);
   const [done, setDone] = useState<BulkInviteResult | null>(null);
   const [busy, setBusy] = useState(false);

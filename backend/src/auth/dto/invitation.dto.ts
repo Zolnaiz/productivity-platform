@@ -53,6 +53,27 @@ export class BulkInviteRowDto {
   @IsString()
   @MaxLength(40)
   role: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  firstName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  lastName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  position?: string;
+
+  /** A department's name, as it is on the organization's map. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  department?: string;
 }
 
 export class BulkInviteDto {

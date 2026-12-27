@@ -10,6 +10,7 @@ import {
   PendingInvitation,
   TeamUser,
 } from '../types/people.types';
+import type { InviteRow } from '../utils/sheetImport';
 
 export interface BulkInviteResult {
   dryRun: boolean;
@@ -379,7 +380,7 @@ export const peopleService = {
    * Invites everybody on a spreadsheet. `dryRun` checks every row by the
    * server's own rules and invites nobody - the preview.
    */
-  importInvitations: (rows: Array<{ email: string; role: string }>, dryRun: boolean) =>
+  importInvitations: (rows: InviteRow[], dryRun: boolean) =>
     post<BulkInviteResult>('/auth/invitations/import', { rows, dryRun }),
 
   revokeInvitation: (id: string) =>

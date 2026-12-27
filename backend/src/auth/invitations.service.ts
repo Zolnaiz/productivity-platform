@@ -4,11 +4,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, LessThan, MoreThan, Repository } from 'typeorm';
 import { Invitation } from './entities/invitation.entity';
 import { UsersService } from '../users/users.service';
+import { Department } from '../operations/entities/department.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { MAILER, Mailer } from '../shared/mail/mailer';
 import { interpolate, MailLanguage, mailLanguageOf } from '../shared/mail/wording';
 import { UserRole } from '../shared/constants';
-import { canAssignRole } from '../shared/roles';
+import { canAssignRole, hasPermission } from '../shared/roles';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
 import {
   createInvitationToken,
@@ -42,14 +43,31 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export interface BulkInviteRow {
   email: string;
   role: string;
+  firstName?: string;
+  lastName?: string;
+  position?: string;
+  /** By name; matched to the organization's own departments. */
+  department?: string;
 }
+
+/** What an invitation may already say of the person (invitation.entity.ts). */
+type InviteeDetails = Pick<Invitation, 'firstName' | 'lastName' | 'position' | 'departmentId'>;
+
+/** The longest a name may be on the accept screen (AcceptInvitationDto), and a position on the account. */
+const NAME_MAX = 50;
+const POSITION_MAX = 100;
+
+const tidy = (text?: string) => (text ?? '').trim().replace(/\s+/g, ' ');
 
 export type BulkInviteError =
   | 'email_invalid'
   | 'duplicate_in_file'
   | 'role_invalid'
   | 'role_not_allowed'
-  | 'email_taken';
+  | 'email_taken'
+  | 'details_too_long'
+  | 'department_unknown'
+  | 'department_not_allowed';
 
 export interface BulkInviteResult {
   row: number;
@@ -79,6 +97,9 @@ export class InvitationsService {
     @Optional()
     @InjectRepository(Organization)
     private readonly organizations?: Repository<Organization>,
+    @Optional()
+    @InjectRepository(Department)
+    private readonly departments?: Repository<Department>,
   ) {}
 
   /** The inviting organization's language; English when it names none. */
@@ -138,7 +159,7 @@ export class InvitationsService {
    * The token is returned exactly once, here. Nothing stores it, so it cannot
    * be recovered — a lost invitation is revoked and reissued.
    */
-  async invite(email: string, role: UserRole, inviter: Inviter) {
+  async invite(email: string, role: UserRole, inviter: Inviter, details: InviteeDetails = {}) {
     const organizationId = this.requireOrganization(inviter);
     const address = normalizeEmail(email);
 
@@ -166,6 +187,7 @@ export class InvitationsService {
         organizationId,
         email: address,
         role,
+        ...details,
         tokenHash: hashInvitationToken(token),
         invitedBy: inviter.id,
         expiresAt: invitationExpiry(),
@@ -189,7 +211,10 @@ export class InvitationsService {
    * not mean uploading forty people again.
    */
   async importMany(rows: BulkInviteRow[], inviter: Inviter, dryRun = false) {
-    this.requireOrganization(inviter);
+    const organizationId = this.requireOrganization(inviter);
+    // Where somebody sits is the organization's shape, which the map lets only administrators change.
+    const mayPlace = hasPermission(inviter.role, 'org:update');
+    const departments = rows.some((row) => tidy(row.department)) ? ((await this.departments?.find({ where: { organizationId } })) ?? []) : [];
     const seen = new Set<string>();
     const results: BulkInviteResult[] = [];
 
@@ -197,6 +222,8 @@ export class InvitationsService {
       const email = normalizeEmail(row.email ?? '');
       const role = (row.role ?? '').trim().toLowerCase() as UserRole;
       const base = { row: index + 1, email, role };
+      const [firstName, lastName, position, place] = [row.firstName, row.lastName, row.position, row.department].map(tidy);
+      const department = departments.find((candidate) => tidy(candidate.name).toLowerCase() === place.toLowerCase());
       let error: BulkInviteError | undefined;
 
       if (!EMAIL_PATTERN.test(email)) error = 'email_invalid';
@@ -204,13 +231,23 @@ export class InvitationsService {
       else if (!Object.values(UserRole).includes(role)) error = 'role_invalid';
       else if (!canAssignRole(inviter.role, role)) error = 'role_not_allowed';
       else if (await this.usersService.findByEmail(email)) error = 'email_taken';
+      else if (firstName.length > NAME_MAX || lastName.length > NAME_MAX || position.length > POSITION_MAX) error = 'details_too_long';
+      else if (place && !mayPlace) error = 'department_not_allowed';
+      else if (place && !department) error = 'department_unknown';
       seen.add(email);
 
       if (error) {
         results.push({ ...base, status: 'error', error });
         continue;
       }
-      if (!dryRun) await this.invite(email, role, inviter);
+      if (!dryRun) {
+        await this.invite(email, role, inviter, {
+          firstName: firstName || undefined,
+          lastName: lastName || undefined,
+          position: position || undefined,
+          departmentId: department?.id,
+        });
+      }
       results.push({ ...base, status: 'ok' });
     }
 
@@ -250,8 +287,8 @@ export class InvitationsService {
   /**
    * What the accept screen may show before anyone signs up.
    *
-   * Deliberately thin: the organization it is for and the address it was sent
-   * to. A valid token should not become a way to read an organization's data.
+   * Deliberately thin: the organization it is for, the address it was sent to
+   * and the name it was sent to, for the person to confirm. A valid token should not become a way to read an organization's data.
    */
   async preview(token: string) {
     const invitation = await this.findUsable(token);
@@ -260,6 +297,8 @@ export class InvitationsService {
       email: invitation.email,
       role: invitation.role,
       organizationId: invitation.organizationId,
+      firstName: invitation.firstName ?? null,
+      lastName: invitation.lastName ?? null,
     };
   }
 
@@ -276,6 +315,10 @@ export class InvitationsService {
       throw apiError(ErrorCode.AuthEmailTaken);
     }
 
+    // Closed since the invitation went out, a department is nobody's to be put in.
+    const { departmentId, organizationId } = invitation;
+    const department = departmentId ? await this.departments?.findOne({ where: { id: departmentId, organizationId } }) : null;
+
     const user = await this.usersService.create(
       {
         email: invitation.email,
@@ -283,6 +326,8 @@ export class InvitationsService {
         firstName: details.firstName,
         lastName: details.lastName,
         role: invitation.role,
+        ...(invitation.position ? { position: invitation.position } : {}),
+        ...(department ? { departmentId: department.id } : {}),
       } as never,
       invitation.organizationId,
     );
