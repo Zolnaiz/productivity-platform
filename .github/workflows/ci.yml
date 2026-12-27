@@ -60,7 +60,7 @@ jobs:
       # tsconfig.json lists what is built, and nothing the app imports needs this: left off the list, the command is
       # missing from the image and only the operator who needs it finds out.
       - name: The operator's command is in the build
-        run: node -e "require('./dist/cli/organizations')"
+        run: node -e "require('./dist/cli/organizations'); require('./dist/cli/mail-test')"
 
       - name: Audit
         run: npm audit --audit-level=moderate
@@ -371,6 +371,11 @@ jobs:
 
       - name: Validate default production compose
         run: docker compose --env-file .env.production.example -f docker-compose.prod.yml config > /dev/null
+
+      - name: Validate https production profile
+        run: |
+          docker compose --env-file .env.production.example -f docker-compose.prod.yml --profile https config > /dev/null
+          docker run --rm -e DOMAIN=example.com -v "$PWD/proxy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
 
       - name: Validate cache production profile
         run: docker compose --env-file .env.production.example -f docker-compose.prod.yml --profile cache config > /dev/null

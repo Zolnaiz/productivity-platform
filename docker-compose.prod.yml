@@ -1,4 +1,5 @@
-# Production stack (docs/DEPLOY.md): PostgreSQL, API, web (nginx). Optional profiles: backup (database and
+# Production stack (docs/DEPLOY.md): PostgreSQL, API, web (nginx). Optional profiles: https (the domain and its
+# certificate), backup (database and
 # attachments, checked daily), cache (Redis, unused by the app today), monitoring (Prometheus, Grafana). Secrets come from
 # .env.production, which is never committed; CI validates this file against .env.production.example.
 
@@ -53,7 +54,9 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "${API_PORT:-3000}:3000"
+      # BIND_ADDRESS=127.0.0.1 on a server open to the internet: only the https service below is then reached from
+      # outside. Docker writes its own firewall rules, so ufw does not close a port published on every address.
+      - "${BIND_ADDRESS:-0.0.0.0}:${API_PORT:-3000}:3000"
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -72,7 +75,8 @@ services:
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
       JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
-      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS in .env.production}
+      # Both follow from DOMAIN unless they are set themselves.
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://${DOMAIN:?Set DOMAIN or CORS_ORIGINS in .env.production}}
       # "false" once the server is open to the internet: new organizations only by invitation.
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
       ENABLE_SWAGGER: "false"
@@ -96,7 +100,7 @@ services:
       # Mail. `log` sends nothing, which is the default a plant with no relay
       # runs; the inbox inside the product still works either way.
       MAIL_TRANSPORT: ${MAIL_TRANSPORT:-log}
-      APP_BASE_URL: ${APP_BASE_URL:-}
+      APP_BASE_URL: ${APP_BASE_URL:-${DOMAIN:+https://${DOMAIN}}}
       MAIL_FROM: ${MAIL_FROM:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -154,7 +158,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "${WEB_PORT:-3001}:3001"
+      - "${BIND_ADDRESS:-0.0.0.0}:${WEB_PORT:-3001}:3001"
     networks:
       - productivity-network-prod
     healthcheck:
@@ -168,6 +172,30 @@ services:
       retries: 5
       start_period: 10s
 
+  # The public address: gets the certificate of DOMAIN from Let's Encrypt by itself, renews it, and passes everything
+  # to the web container. Needs ports 80 and 443 reachable from the internet and DOMAIN's DNS record pointing here.
+  # Leave this profile off where something else already ends HTTPS (a tunnel, the organization's own proxy).
+  https:
+    image: caddy:2-alpine
+    container_name: productivity-https-prod
+    logging: *rotated-log
+    restart: unless-stopped
+    profiles: ["https"]
+    depends_on:
+      - admin-web
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # The certificate and its key. Lost, it is asked for again, and Let's Encrypt limits how often that may be.
+      - https_data_prod:/data
+    networks:
+      - productivity-network-prod
+
   redis:
     image: redis:7-alpine
     container_name: productivity-redis-prod
@@ -176,7 +204,7 @@ services:
     profiles: ["cache"]
     command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.production}
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${BIND_ADDRESS:-0.0.0.0}:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data_prod:/data
     networks:
@@ -242,7 +270,7 @@ services:
     environment:
       POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in .env.production}
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
-      SERVER_NAME: ${APP_BASE_URL:-productivity-platform}
+      SERVER_NAME: ${APP_BASE_URL:-${DOMAIN:-productivity-platform}}
       SCHEDULE: ${BACKUP_CHECK_SCHEDULE:-0 5 * * *}
       BACKUP_COPY_DIR: ${BACKUP_COPY_DIR:-}
       COPY_KEEP_DAYS: ${BACKUP_COPY_KEEP_DAYS:-30}
@@ -264,7 +292,7 @@ services:
     restart: unless-stopped
     environment:
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
-      SERVER_NAME: ${APP_BASE_URL:-productivity-platform}
+      SERVER_NAME: ${APP_BASE_URL:-${DOMAIN:-productivity-platform}}
       INTERVAL: ${WATCHDOG_INTERVAL:-60}
     command: ["sh", "/usr/local/bin/watchdog.sh"]
     volumes:
@@ -279,7 +307,7 @@ services:
     restart: unless-stopped
     profiles: ["monitoring"]
     ports:
-      - "${PROMETHEUS_PORT:-9090}:9090"
+      - "${BIND_ADDRESS:-0.0.0.0}:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
@@ -295,7 +323,7 @@ services:
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Set GRAFANA_PASSWORD in .env.production}
     ports:
-      - "${GRAFANA_PORT:-3003}:3000"
+      - "${BIND_ADDRESS:-0.0.0.0}:${GRAFANA_PORT:-3003}:3000"
     volumes:
       - grafana_data:/var/lib/grafana
     depends_on:
@@ -306,6 +334,7 @@ services:
 volumes:
   postgres_data_prod:
   attachments_prod:
+  https_data_prod:
   redis_data_prod:
   prometheus_data:
   grafana_data:

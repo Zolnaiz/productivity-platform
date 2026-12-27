@@ -104,6 +104,7 @@ export const createMailer = (configService: ConfigService): Mailer => {
   const port = Number(setting('SMTP_PORT', '587'));
   const user = setting('SMTP_USER', '');
   const password = setting('SMTP_PASSWORD', '');
+  const chosenSecure = configService.get<boolean>('SMTP_SECURE');
 
   const mailer = new SmtpMailer(
     createTransport({
@@ -112,7 +113,12 @@ export const createMailer = (configService: ConfigService): Mailer => {
       // 465 is implicit TLS; 587 starts plain and upgrades. Either way the
       // connection ends up encrypted, and the default follows the port rather
       // than making somebody remember which is which.
-      secure: configService.get<boolean>('SMTP_SECURE') ?? port === 465,
+      secure: chosenSecure ?? port === 465,
+      // A password is not sent to a server that offers no encryption, unless SMTP_SECURE=false says it may be.
+      requireTLS: Boolean(user && password) && chosenSecure === undefined,
+      // The library waits two minutes for a server that does not answer; somebody pressing "Invite" is waiting too.
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
       ...(user && password ? { auth: { user, pass: password } } : {}),
     }),
     from,
