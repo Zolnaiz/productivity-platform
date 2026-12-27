@@ -8,7 +8,7 @@ import { tap } from 'rxjs/operators';
 import { AuditLogEntry } from './entities/audit-log-entry.entity';
 import { AuditLogService } from './audit-log.service';
 import { API_PREFIX } from '../app-config';
-import { summariseChange } from './change-summary';
+import { hidePrivate, summariseChange } from './change-summary';
 import { auditBefore } from './audit-context';
 
 const readOnlyMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -131,10 +131,10 @@ export class AuditLogInterceptor implements NestInterceptor {
               route: routePath,
               statusCode: response.statusCode ?? 200,
               severity: severityFor(method, action),
-              changes: summariseChange(request.body),
+              changes: hidePrivate(module, summariseChange(request.body)),
               // What those fields held before, when the service that made the
               // change loaded the record first — which is every update here.
-              before: auditBefore(),
+              before: hidePrivate(module, auditBefore()),
             })
             .catch((error) => this.logger.error(`Audit entry rejected: ${(error as Error).message}`));
         } catch (error) {
