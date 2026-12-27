@@ -118,3 +118,28 @@ export const summariseChange = (body: unknown): ChangeSummary | null => {
 
   return summary;
 };
+
+/**
+ * Routes whose records only their author reads: notes, the day's own goals, focus sessions. The trail is read by the
+ * organization's owner, so an entry says that somebody changed their own record and which fields, never what it says.
+ */
+const PRIVATE_MODULES = new Set(['notes', 'daily-goals', 'focus-sessions']);
+
+/** Fields a person is promised others do not see, wherever they are sent (weekly check-in, own profile). */
+const PRIVATE_FIELDS = new Set(['feeling', 'birthyear']);
+
+/** What stands in an entry in place of a private value. */
+export const PRIVATE_VALUE = '[private]';
+
+/**
+ * A summary without what is private to its author. Applied when an entry is written and again whenever one is read:
+ * the table is append-only, so entries older than this rule still hold the words.
+ */
+export const hidePrivate = <T extends ChangeSummary | null | undefined>(module: string, summary: T): T | ChangeSummary => {
+  if (!summary?.values) return summary;
+
+  const hidden = (field: string) => PRIVATE_MODULES.has(module) || PRIVATE_FIELDS.has(field.toLowerCase());
+  const values = Object.fromEntries(Object.entries(summary.values).map(([field, value]) => [field, hidden(field) ? PRIVATE_VALUE : value]));
+
+  return { ...summary, values };
+};

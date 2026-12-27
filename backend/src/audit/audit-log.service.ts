@@ -7,7 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuditLogEntry } from './entities/audit-log-entry.entity';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
-import { ChangeSummary } from './change-summary';
+import { ChangeSummary, hidePrivate } from './change-summary';
 
 export interface RecordableAction {
   organizationId: string;
@@ -66,10 +66,12 @@ export class AuditLogService {
       throw apiError(ErrorCode.AuthOrganizationRequired);
     }
 
-    return this.entries.find({
+    const entries = await this.entries.find({
       where: { organizationId },
       order: { createdAt: 'DESC' },
       take: Math.min(500, Math.max(1, limit)),
     });
+
+    return entries.map((entry) => ({ ...entry, changes: hidePrivate(entry.module, entry.changes), before: hidePrivate(entry.module, entry.before) }));
   }
 }

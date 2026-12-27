@@ -1,5 +1,5 @@
 /** Unit test for change-summary.ts: what a request asked to change. */
-import { MAX_FIELDS, MAX_VALUE_LENGTH, isSecretField, summariseChange, summariseValue } from './change-summary';
+import { MAX_FIELDS, MAX_VALUE_LENGTH, isSecretField, summariseChange, summariseValue, hidePrivate } from './change-summary';
 
 describe('what a request asked to change', () => {
   it('names the fields and keeps what they were set to', () => {
@@ -107,5 +107,22 @@ describe('what a request asked to change', () => {
     Object.values(summariseChange(body)!.values).forEach((value) =>
       expect(String(value).length).toBeLessThan(MAX_VALUE_LENGTH + 60),
     );
+  });
+});
+
+describe('what is private to its author', () => {
+  it('keeps the fields of a private record and hides every value', () => {
+    expect(hidePrivate('notes', summariseChange({ title: 'Mine', pinned: true }))).toEqual({
+      fields: ['title', 'pinned'],
+      values: { title: '[private]', pinned: '[private]' },
+    });
+  });
+
+  it('hides a feeling and leaves the rest of the check-in', () => {
+    expect(hidePrivate('checkins', summariseChange({ progress: 'Done', feeling: 2 }))?.values).toEqual({ progress: 'Done', feeling: '[private]' });
+  });
+
+  it('has nothing to hide in an entry without a change', () => {
+    expect(hidePrivate('notes', null)).toBeNull();
   });
 });
