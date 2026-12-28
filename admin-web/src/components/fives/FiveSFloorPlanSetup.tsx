@@ -1,5 +1,4 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AUDIT_PASSING_SCORE } from '../charts/palette';
 import {
   Minus,
   Plus as PlusIcon,
@@ -32,24 +31,13 @@ import { ArrangeBar, CalibrationBar, OpeningBar, RoomBar } from './FloorPlanSele
 import FloorPlanContextMenu from './FloorPlanContextMenu';
 import FloorPlanDetails from './FloorPlanDetails';
 import FloorPlanBlueprintBar, { FloorPlanColorMode } from './FloorPlanBlueprintBar';
-import { fileStem, repaintForPaper, saveFile } from './floorPlanExport';
 import { readBlueprint } from './blueprintImage';
 import { routeColours, zoneTemplates } from './floorPlanPresets';
 import { FiveSSection } from './floorPlanEditorTypes';
 import { holdDatesFor } from './holdingRules';
-import { formatLocalDate, getAuditDueDate, isAuditDue } from './auditSchedule';
-import {
-  areaRegisterCsvRows,
-  auditWalkCsvRows,
-  redTagRegisterCsvRows,
-  rolloutQueueCsvRows,
-  zoneLabelCsvRows,
-  zoneLabelSheet,
-} from './floorPlanRegisters';
-import { dayOfStamp } from '../../utils/localDay';
+import { formatLocalDate, isAuditDue } from './auditSchedule';
 import {
   ZoneStatusFilter,
-  buildZoneTaskPayload,
   getDateFromToday,
   getZoneTaskDueDate,
   getZoneTaskPriority,
@@ -79,17 +67,12 @@ import {
   snapToGrid,
 } from './floorPlanGeometry';
 import { AuditWalkStatus } from './floorPlanFormats';
-import { downloadCsv } from '../../utils/csvFile';
 import {
   FULL_VIEW,
-  Viewport,
-  distanceInView,
-  panBy,
   pointInView,
   MAX_ZOOM,
   toViewBox,
   viewAround,
-  zoomAt,
   zoomByStep,
   zoomOf,
 } from './floorPlanViewport';
@@ -151,7 +134,6 @@ import {
 } from './floorPlanOpenings';
 
 import { fiveSLayoutService } from '../../services/fiveSLayout.service';
-import { operationsService } from '../../services/operations.service';
 import { peopleService } from '../../services/people.service';
 import { Department } from '../../types/people.types';
 import {
@@ -167,6 +149,9 @@ import { TeamUser, memberName } from '../../types/people.types';
 import { useSaveFailure } from '../../hooks/useSaveFailure';
 import { saidByNotice } from '../../utils/saidByNotice';
 import { usePlanDocument } from './usePlanDocument';
+import { useFloorPlanView } from './useFloorPlanView';
+import { zoneTasks } from './floorPlanTasks';
+import { planFiles } from './floorPlanFiles';
 
 interface FiveSFloorPlanSetupProps {
   /**
@@ -210,11 +195,8 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
   const { t } = useTranslation();
   const sayNotSaved = useSaveFailure();
   const [colorMode, setColorMode] = useState<FloorPlanColorMode>('plan');
-  /** Which part of the plan the pane is showing. */
-  const [view, setView] = useState<Viewport>(FULL_VIEW);
-  /** A pan in progress, in client pixels, so the delta can be measured. */
-  const panRef = useRef<{ clientX: number; clientY: number } | null>(null);
-  const [spaceHeld, setSpaceHeld] = useState(false);
+  const { view, setView, spaceHeld, setCanvasNode, startPanIfRequested, panTo, isPanning, endPan } =
+    useFloorPlanView();
   /**
    * Everything selected, newest last.
    *
@@ -1594,109 +1576,6 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
     });
   };
 
-  /**
-   * Space holds the pan gesture, the way it does in a drawing tool.
-   *
-   * Registered on the window rather than the canvas because the canvas is an
-   * SVG that does not take focus, and a person reaches for space while looking
-   * at the plan rather than after clicking it. Repeat events are ignored so
-   * holding the key does not churn state sixty times a second.
-   */
-  useEffect(() => {
-    const target = (event: KeyboardEvent) => event.target;
-
-    const down = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' || event.repeat) return;
-      const focused = target(event);
-      if (focused instanceof Element && focused.closest('input, textarea, select, button, [contenteditable="true"]')) {
-        return;
-      }
-
-      event.preventDefault();
-      setSpaceHeld(true);
-    };
-
-    const up = (event: KeyboardEvent) => {
-      if (event.code !== 'Space') return;
-      setSpaceHeld(false);
-      panRef.current = null;
-    };
-
-    window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-
-    return () => {
-      window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
-    };
-  }, []);
-
-  /**
-   * Wheel to zoom, at the pointer.
-   *
-   * Attached by hand rather than with React's `onWheel`, which registers a
-   * *passive* listener: `preventDefault` inside one does nothing, the browser
-   * says so in the console, and the page scrolls away underneath while you are
-   * trying to zoom. Only a listener registered with `passive: false` can hold
-   * the page still. jsdom does not enforce passive, so this was found by
-   * opening the plan rather than by a test.
-   *
-   * A trackpad pinch arrives here as `ctrl+wheel`, so it needs no separate
-   * handling — the same code zooms for both.
-   *
-   * `view` is read through a ref so the listener is not torn down and rebuilt
-   * on every zoom, which would drop wheel events mid-gesture.
-   */
-  const viewRef = useRef(view);
-
-  useEffect(() => {
-    viewRef.current = view;
-  }, [view]);
-
-  /**
-   * Held in state rather than read from the ref, so the listener below is
-   * attached when the element actually mounts.
-   *
-   * Keying that effect on `plan` was not enough: the canvas also waits on
-   * `loading`, which clears in a separate update, so the effect could run with
-   * the ref still null and never run again. Whether the wheel worked then came
-   * down to which state landed first.
-   */
-  const [canvasNode, setCanvasNode] = useState<SVGSVGElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasNode;
-    if (!canvas) return undefined;
-
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-
-      const rect = canvas.getBoundingClientRect();
-      const focus = pointInView(viewRef.current, rect, event.clientX, event.clientY);
-      // A fixed ratio per notch, so in and back out lands where it started.
-      const factor = event.deltaY < 0 ? 1.2 : 1 / 1.2;
-
-      setView((current) => zoomAt(current, factor, focus.x, focus.y));
-    };
-
-    canvas.addEventListener('wheel', onWheel, { passive: false });
-    return () => canvas.removeEventListener('wheel', onWheel);
-  }, [canvasNode]);
-
-  /** Middle button, or space held: the two ways a canvas is expected to pan. */
-  const startPanIfRequested = (event: React.PointerEvent<SVGSVGElement>) => {
-    if (event.button !== 1 && !spaceHeld) return false;
-
-    event.preventDefault();
-    capturePointer(event);
-    panRef.current = { clientX: event.clientX, clientY: event.clientY };
-    return true;
-  };
-
-  const endPan = () => {
-    panRef.current = null;
-  };
-
   /** Frames one area, for jumping to it from the list rather than hunting. */
   const focusZone = (zone: FiveSZone) => {
     setSelectedZoneId(zone.id);
@@ -1707,19 +1586,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
   const handleCanvasPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
     // A pan is a drag of the paper itself, so it runs before — and instead of —
     // anything that moves a zone.
-    if (panRef.current) {
-      const rect = event.currentTarget.getBoundingClientRect();
-      const moved = distanceInView(
-        view,
-        rect,
-        event.clientX - panRef.current.clientX,
-        event.clientY - panRef.current.clientY,
-      );
-
-      panRef.current = { clientX: event.clientX, clientY: event.clientY };
-      setView((current) => panBy(current, moved.x, moved.y));
-      return;
-    }
+    if (panTo(event)) return;
 
     if (cornerDrag) {
       dragCornerTo(
@@ -2157,95 +2024,6 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
     });
   };
 
-  const placeOf = (zone: FiveSZone) => `${zone.code} - ${zone.name}`;
-
-  /**
-   * An area's task, in the language of whoever raises it - like a typed task.
-   * The gaps are worded by `actionText`, the same as on the page.
-   */
-  const describeZoneTask = (zone: FiveSZone) => (gaps: ZoneAction[]) =>
-    [
-      t('fiveS.task.nextActions', {
-        actions: gaps.length ? gaps.map(actionText).join(', ') : t('fiveS.action.maintain'),
-      }),
-      t('fiveS.task.owner', { owner: zone.ownerName || t('fiveS.ui.unassigned') }),
-      t('fiveS.task.stage', { stage: t(`fiveS.stage.${stageKeys[zone.stage]}`) }),
-      ...(showAuditControls
-        ? [t('fiveS.task.auditCycle', { frequency: t(`auditTiers.frequency.${zone.auditFrequency}`) })]
-        : []),
-      t('fiveS.task.contents', { value: zone.contents || t('fiveS.task.notDocumented') }),
-      t('fiveS.task.standard', { value: zone.standard || t('fiveS.task.notDocumented') }),
-      t('fiveS.task.labelNote', { value: zone.labelText || t('fiveS.task.notDocumented') }),
-    ].join('\n');
-
-  const zoneTaskPayload = (zone: FiveSZone, kind: 'setup' | 'launch' | 'rollout') =>
-    buildZoneTaskPayload(
-      zone,
-      t(`fiveS.task.${kind}Title`, { place: placeOf(zone) }),
-      describeZoneTask(zone),
-      showAuditControls,
-    );
-
-  const createTaskForZone = (zone: FiveSZone, kind: 'setup' | 'rollout' = 'setup') =>
-    operationsService.createTask(zoneTaskPayload(zone, kind));
-
-  const createSelectedZoneTask = async () => {
-    if (!selectedZone) return;
-
-    try {
-      await createTaskForZone(selectedZone);
-      setActionMessage(t('fiveS.ui.msgSetupTaskCreated', { area: `${selectedZone.code} - ${selectedZone.name}` }));
-    } catch {
-      setActionMessage(t('fiveS.ui.msgSetupTaskFailed', { area: `${selectedZone.code} - ${selectedZone.name}` }));
-    }
-  };
-
-  const createLaunchTasks = async () => {
-    if (!zonesNeedingLaunchTasks.length) {
-      setActionMessage(
-        t(showAuditControls ? 'fiveS.ui.msgAllCompleteWithAudit' : 'fiveS.ui.msgAllComplete'),
-      );
-      return;
-    }
-
-    const dueDate = getDateFromToday(7);
-
-    try {
-      await Promise.all(
-        zonesNeedingLaunchTasks.map((zone) =>
-          operationsService.createTask({ ...zoneTaskPayload(zone, 'launch'), dueDate }),
-        ),
-      );
-
-      setActionMessage(t('fiveS.ui.msgLaunchTasks', { count: zonesNeedingLaunchTasks.length }));
-    } catch {
-      setActionMessage(t('fiveS.ui.msgLaunchTasksFailed'));
-    }
-  };
-
-  const createRolloutQueueTask = async (zone: FiveSZone) => {
-    try {
-      await createTaskForZone(zone, 'rollout');
-      setActionMessage(t('fiveS.ui.msgRolloutTaskCreated', { area: `${zone.code} - ${zone.name}` }));
-    } catch {
-      setActionMessage(t('fiveS.ui.msgRolloutTaskFailed', { area: `${zone.code} - ${zone.name}` }));
-    }
-  };
-
-  const createFilteredRolloutTasks = async () => {
-    if (!rolloutQueue.length) {
-      setActionMessage(t('fiveS.ui.msgNoRolloutActions'));
-      return;
-    }
-
-    try {
-      await Promise.all(rolloutQueue.map((item) => createTaskForZone(item.zone, 'rollout')));
-      setActionMessage(t('fiveS.ui.msgRolloutTasks', { count: rolloutQueue.length }));
-    } catch {
-      setActionMessage(t('fiveS.ui.msgRolloutTasksFailed'));
-    }
-  };
-
   const advanceFilteredReadyStages = () => {
     if (!readyToAdvanceZones.length) {
       setActionMessage(t('fiveS.ui.msgNoneReady'));
@@ -2266,150 +2044,6 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
       }),
     }));
     setActionMessage(t('fiveS.ui.msgAdvancedMany', { count: readyToAdvanceZones.length }));
-  };
-
-  const createRedTagTasks = async () => {
-    const legacyRedTagZones = (plan?.zones ?? []).filter((zone) => !zone.redTags?.length && getRedTagCount(zone) > 0);
-    const taskCount = openRedTagItems.length + legacyRedTagZones.length;
-
-    if (!taskCount) {
-      setActionMessage(t('fiveS.ui.msgNoOpenRedTags'));
-      return;
-    }
-
-    const dueDate = getDateFromToday(3);
-
-    try {
-      await Promise.all([
-        ...openRedTagItems.map(({ zone, redTag }) =>
-          operationsService.createTask({
-            // In the language of whoever raises it, like a typed task.
-            title: t('fiveS.task.redTagTitle', { place: zone.code, item: redTag.title }),
-            description: [
-              t('fiveS.task.area', { place: placeOf(zone) }),
-              t('fiveS.task.disposition', { value: redTag.disposition || t('fiveS.task.notDocumented') }),
-              t('fiveS.task.owner', { owner: redTag.ownerName || zone.ownerName || t('fiveS.ui.unassigned') }),
-              t('fiveS.task.created', { date: dayOfStamp(redTag.createdAt) || t('fiveS.task.notRecorded') }),
-            ].join('\n'),
-            assigneeId: redTag.ownerId || zone.ownerId,
-            sourceType: 'five_s_red_tag',
-            sourceId: redTag.id,
-            status: 'todo',
-            priority: 'high',
-            dueDate: redTag.dueDate || dueDate,
-            estimatedHours: 1,
-            actualHours: 0,
-          }),
-        ),
-        ...legacyRedTagZones.map((zone) =>
-          operationsService.createTask({
-            title: t('fiveS.task.redTagsTitle', { place: placeOf(zone) }),
-            description: [
-              t('fiveS.task.clearRedTags', { count: getRedTagCount(zone) }),
-              t('fiveS.task.owner', { owner: zone.ownerName || t('fiveS.ui.unassigned') }),
-              t('fiveS.task.contents', { value: zone.contents || t('fiveS.task.notDocumented') }),
-              t('fiveS.task.standard', { value: zone.standard || t('fiveS.task.notDocumented') }),
-            ].join('\n'),
-            assigneeId: zone.ownerId,
-            sourceType: 'five_s_red_tag',
-            sourceId: zone.id,
-            status: 'todo',
-            priority: 'high',
-            dueDate,
-            estimatedHours: 1,
-            actualHours: 0,
-          }),
-        ),
-      ]);
-
-      setActionMessage(t('fiveS.ui.msgCleanupTasks', { count: taskCount }));
-    } catch {
-      setActionMessage(t('fiveS.ui.msgRedTagTasksFailed'));
-    }
-  };
-
-  const createAuditDueTasks = async () => {
-    if (!zonesAuditDue.length) {
-      setActionMessage(t('fiveS.ui.msgNoAuditsDue'));
-      return;
-    }
-
-    const dueDate = formatLocalDate();
-
-    try {
-      await Promise.all(
-        zonesAuditDue.map((zone) =>
-          operationsService.createTask({
-            title: t('fiveS.task.auditDueTitle', { place: placeOf(zone) }),
-            description: [
-              t('fiveS.task.auditCycle', { frequency: t(`auditTiers.frequency.${zone.auditFrequency}`) }),
-              t('fiveS.task.lastAudit', { date: dayOfStamp(zone.lastAuditAt) || t('fiveS.task.notRecorded') }),
-              t('fiveS.task.dueDate', { date: getAuditDueDate(zone) || t('fiveS.task.now') }),
-              t('fiveS.task.owner', { owner: zone.ownerName || t('fiveS.ui.unassigned') }),
-            ].join('\n'),
-            assigneeId: zone.ownerId,
-            sourceType: 'audit_run',
-            sourceId: `due-${zone.id}`,
-            status: 'todo',
-            priority: Number(zone.lastAuditScore || 100) < AUDIT_PASSING_SCORE ? 'high' : 'medium',
-            dueDate,
-            estimatedHours: 1,
-            actualHours: 0,
-          }),
-        ),
-      );
-
-      setActionMessage(t('fiveS.ui.msgAuditTasks', { count: zonesAuditDue.length }));
-    } catch {
-      setActionMessage(t('fiveS.ui.msgAuditTasksFailed'));
-    }
-  };
-
-  /*
-    The registers exported from here are read by whoever exported them - a
-    supervisor's spreadsheet, a board on the wall - so they are worded by
-    floorPlanRegisters in that person's words; this only picks the zones and
-    names the file.
-  */
-  const downloadZoneLabels = () => {
-    if (!plan) return;
-    const labels = fiveSLayoutService.buildZoneLabelRows(plan);
-    downloadCsv(`5s-zone-labels-${fileStem(plan.name)}.csv`, zoneLabelCsvRows(plan, labels, showAuditControls, t));
-    setActionMessage(t('fiveS.ui.msgLabelsCsv'));
-  };
-
-  const downloadAreaRegisterCsv = () => {
-    if (!plan) return;
-    downloadCsv(
-      `${fileStem(plan.name)}-area-register.csv`,
-      areaRegisterCsvRows(filteredZones, showAuditControls, nextActionText, t),
-    );
-    setActionMessage(t('fiveS.ui.msgAreaRegisterExported', { count: filteredZones.length }));
-  };
-
-  const downloadRolloutQueueCsv = () => {
-    if (!plan) return;
-    downloadCsv(`${fileStem(plan.name)}-rollout-queue.csv`, rolloutQueueCsvRows(rolloutQueue, showAuditControls, actionText, t));
-    setActionMessage(t('fiveS.ui.msgRolloutExported', { count: rolloutQueue.length }));
-  };
-
-  const downloadRedTagRegisterCsv = () => {
-    if (!plan) return;
-    downloadCsv(`${fileStem(plan.name)}-red-tag-register.csv`, redTagRegisterCsvRows(redTagRegister, t));
-    setActionMessage(t('fiveS.ui.msgRedTagExported', { count: redTagRegister.length }));
-  };
-
-  const downloadAuditWalkCsv = () => {
-    if (!plan) return;
-    downloadCsv(`${fileStem(plan.name)}-audit-walk.csv`, auditWalkCsvRows(auditWalkItems, t));
-    setActionMessage(t('fiveS.ui.msgAuditWalkExported', { count: auditWalkItems.length }));
-  };
-
-  const downloadPlanJson = () => {
-    if (!plan) return;
-
-    saveFile(JSON.stringify(plan, null, 2), 'application/json;charset=utf-8', `${fileStem(plan.name)}-backup.json`);
-    setActionMessage(t('fiveS.ui.msgBackupExported'));
   };
 
   const importPlanJson = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -2443,45 +2077,49 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
     }
   };
 
-  const downloadFloorPlanSvg = () => {
-    if (!plan || !svgRef.current) return;
+  const {
+    createSelectedZoneTask,
+    createLaunchTasks,
+    createRolloutQueueTask,
+    createFilteredRolloutTasks,
+    createRedTagTasks,
+    createAuditDueTasks,
+  } = zoneTasks({
+    plan,
+    selectedZone,
+    zonesNeedingLaunchTasks,
+    rolloutQueue,
+    openRedTagItems,
+    zonesAuditDue,
+    showAuditControls,
+    actionText,
+    say: setActionMessage,
+    t,
+  });
 
-    const svg = svgRef.current.cloneNode(true) as SVGSVGElement;
-    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    svg.setAttribute('width', String(CANVAS_WIDTH));
-    svg.setAttribute('height', String(CANVAS_HEIGHT));
-    svg.querySelectorAll('[data-testid]').forEach((element) => element.removeAttribute('data-testid'));
-
-    /*
-      A plan leaving the editor is going onto white paper, whatever theme it
-      was drawn in. Exporting the night colours would hand somebody a file
-      that prints as a black rectangle — and the dark set exists for looking
-      at a screen, not for the wall of a plant.
-    */
-    if (isDarkMode) repaintForPaper(svg, colours, canvasColours(false));
-
-    const source = new XMLSerializer().serializeToString(svg);
-    saveFile(source, 'image/svg+xml;charset=utf-8', `${fileStem(plan.name)}-floorplan.svg`);
-    setActionMessage(t('fiveS.ui.msgSvgExported'));
-  };
-
-  // The sheet itself is built in floorPlanRegisters (zoneLabelSheet); this only opens and prints it.
-  const printZoneLabels = () => {
-    if (!plan) return;
-
-    const printWindow = window.open('', '_blank', 'width=900,height=700');
-
-    if (!printWindow) {
-      setActionMessage(t('fiveS.ui.msgPrintFailed'));
-      return;
-    }
-
-    printWindow.document.write(zoneLabelSheet(plan, window.location.origin, showAuditControls, t));
-    printWindow.document.close();
-    printWindow.focus();
-    printWindow.print();
-    setActionMessage(t('fiveS.ui.msgLabelsPrint'));
-  };
+  const {
+    downloadZoneLabels,
+    downloadAreaRegisterCsv,
+    downloadRolloutQueueCsv,
+    downloadRedTagRegisterCsv,
+    downloadAuditWalkCsv,
+    downloadPlanJson,
+    downloadFloorPlanSvg,
+    printZoneLabels,
+  } = planFiles({
+    plan,
+    canvas: svgRef,
+    darkColours: isDarkMode ? colours : null,
+    filteredZones,
+    rolloutQueue,
+    redTagRegister,
+    auditWalkItems,
+    showAuditControls,
+    actionText,
+    nextActionText,
+    say: setActionMessage,
+    t,
+  });
 
   if (loading) {
     return (
@@ -2911,7 +2549,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
               role="img"
               aria-label="5S floor plan"
               className={`h-[420px] w-full touch-none md:h-[520px] ${
-                spaceHeld || panRef.current ? 'cursor-grab' : 'cursor-crosshair'
+                spaceHeld || isPanning() ? 'cursor-grab' : 'cursor-crosshair'
               }`}
               onContextMenu={(event) => openContextMenu(event)}
               onDoubleClick={() => {
