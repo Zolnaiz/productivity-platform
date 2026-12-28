@@ -11,7 +11,7 @@ import 'extra_positions_section.dart';
 import 'history_section.dart';
 import 'leave_section.dart';
 
-/// A person's own details: name, phone, language and password. Reached from
+/// A person's own details: name, phone, language, password and other devices. Reached from
 /// the account menu rather than a tab of its own.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.api});
@@ -31,6 +31,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _language = 'mn';
   String? _detailsError;
   String? _passwordError;
+  String? _othersError;
+  bool _endingOthers = false;
   bool _loaded = false;
 
   @override
@@ -91,6 +93,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _savePassword() async {
     final strings = PhaseOneStrings(Localizations.localeOf(context));
     final messenger = ScaffoldMessenger.of(context);
+    final push = Provider.of<AuthProvider?>(context, listen: false)?.push;
     if (_next.text.length < 8) {
       setState(() => _passwordError = strings.text('profilePasswordShort'));
       return;
@@ -98,11 +101,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _passwordError = null);
     try {
       await widget.api.changePassword(_current.text, _next.text);
+      // The server has stopped notices to every phone of theirs; this one is still in their hands.
+      await push?.signedIn();
       _current.clear();
       _next.clear();
       messenger.showSnackBar(SnackBar(content: Text(strings.text('profilePasswordChanged'))));
     } catch (e) {
       if (mounted) setState(() => _passwordError = strings.error(e));
+    }
+  }
+
+  Future<void> _logoutOthers() async {
+    final strings = PhaseOneStrings(Localizations.localeOf(context));
+    final messenger = ScaffoldMessenger.of(context);
+    final push = Provider.of<AuthProvider?>(context, listen: false)?.push;
+    setState(() {
+      _othersError = null;
+      _endingOthers = true;
+    });
+    try {
+      await widget.api.logoutOthers();
+      await push?.signedIn();
+      messenger.showSnackBar(SnackBar(content: Text(strings.text('profileOthersDone'))));
+    } catch (e) {
+      if (mounted) setState(() => _othersError = strings.error(e));
+    } finally {
+      if (mounted) setState(() => _endingOthers = false);
     }
   }
 
@@ -172,6 +196,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   key: const Key('profile-change-password'),
                   onPressed: _savePassword,
                   child: Text(strings.text('profilePassword'))),
+              const Divider(height: 40),
+              Text(strings.text('profileOthers'), style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Text(strings.text('profileOthersExplain')),
+              if (_othersError != null)
+                Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(_othersError!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+              const SizedBox(height: 12),
+              FilledButton.tonal(
+                  key: const Key('profile-logout-others'),
+                  onPressed: _endingOthers ? null : _logoutOthers,
+                  child: Text(strings.text('profileOthersEnd'))),
               const Divider(height: 40),
               // My days away (M12): they lower my hours for the week and pass my approvals on.
               LeaveSection(api: widget.api),

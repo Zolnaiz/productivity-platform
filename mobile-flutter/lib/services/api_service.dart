@@ -603,7 +603,17 @@ class ApiService {
       'currentPassword': currentPassword,
       'newPassword': newPassword,
     });
-    final data = response.data;
+    await _adoptSession(response.data);
+  }
+
+  /// Signs the person out on every other device, for a lost phone or a computer left signed in.
+  Future<void> logoutOthers() async {
+    final response = await _dio.post('/auth/logout-others');
+    await _adoptSession(response.data);
+  }
+
+  /// Goes on with the session the server answered with: it has just ended every other, this phone's old one too.
+  Future<void> _adoptSession(Object? data) async {
     if (data is Map && data['access_token'] is String) {
       await _writeToken('access_token', data['access_token'] as String);
       if (data['refresh_token'] is String) {

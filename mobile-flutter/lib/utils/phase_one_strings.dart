@@ -725,6 +725,11 @@ const _en = {
   'profileNewPassword': 'New password',
   'profilePasswordChanged': 'Password changed',
   'profilePasswordShort': 'At least 8 characters',
+  'profileOthers': 'Other devices',
+  'profileOthersExplain':
+      'If you lost a phone or stayed signed in on another computer, this signs you out everywhere else. You stay signed in here.',
+  'profileOthersEnd': 'Sign out my other devices',
+  'profileOthersDone': 'Signed out on all other devices',
   'email': 'Email',
   'password': 'Password',
   'forgot': 'Forgot password?',
@@ -1205,6 +1210,11 @@ const _mn = {
   'profileNewPassword': 'Шинэ нууц үг',
   'profilePasswordChanged': 'Нууц үг солигдлоо',
   'profilePasswordShort': 'Дор хаяж 8 тэмдэгт',
+  'profileOthers': 'Бусад төхөөрөмж',
+  'profileOthersExplain':
+      'Утсаа алдсан, эсвэл өөр компьютер дээр нэвтэрсэн хэвээр үлдээсэн бол бусад бүх төхөөрөмжөөс гаргана. Энэ утсан дээр нэвтэрсэн хэвээр үлдэнэ.',
+  'profileOthersEnd': 'Бусад төхөөрөмжөөс гарах',
+  'profileOthersDone': 'Бусад бүх төхөөрөмжөөс гарлаа',
   'email': 'И-мэйл',
   'password': 'Нууц үг',
   'forgot': 'Нууц үгээ мартсан уу?',
