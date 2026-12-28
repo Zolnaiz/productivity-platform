@@ -161,6 +161,25 @@ describe('FiveSFloorPlanSetup canvas interactions', () => {
     serviceMocks.getDepartments.mockResolvedValue([{ id: 'd1', name: 'Assembly' }]);
   });
 
+  it('shows the plan to a reader without a way to change it', async () => {
+    // It used to be drawn, dragged and typed over by anybody, and only the save was refused.
+    const reader = { edit: false, addFloor: false, removeFloor: false, raiseTasks: false };
+    render(<ThemeProvider><FiveSFloorPlanSetup may={reader} /></ThemeProvider>);
+    expect(await screen.findByText('Selected zone')).toBeTruthy();
+
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    expect(getZoneRect()?.getAttribute('x')).toBe('100');
+
+    for (const name of ['Undo', 'Import', 'Reset', 'Add a floor plan', 'Remove this floor plan', 'Create queue tasks'])
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(screen.queryByTestId('tool-wall')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Create setup task' }) as HTMLButtonElement).matches(':disabled')).toBe(true);
+    // What a reader needs is still there: the floors to look at, and the lists to take away.
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeTruthy();
+    expect(serviceMocks.savePlan).not.toHaveBeenCalled();
+  });
+
   it('nudges the selected zone by one unit with an arrow key', async () => {
     renderEditor();
     expect(await screen.findByText('Selected zone')).toBeTruthy();

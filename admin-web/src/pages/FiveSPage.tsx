@@ -157,7 +157,15 @@ const FiveSPage: React.FC = () => {
       )}
       {(drawn || drawing) && (
         <div hidden={!drawing} className="space-y-6">
-          <FiveSFloorPlanSetup section={view === 'map' || view === 'areas' ? view : 'none'} />
+          <FiveSFloorPlanSetup
+            section={view === 'map' || view === 'areas' ? view : 'none'}
+            may={{
+              edit: hasPermission('zones:update'),
+              addFloor: hasPermission('zones:create'),
+              removeFloor: hasPermission('zones:delete'),
+              raiseTasks: hasPermission('tasks:create'),
+            }}
+          />
         </div>
       )}
       {view === 'registers' && <FiveSGuidelineRegisters />}

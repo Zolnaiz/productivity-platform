@@ -216,9 +216,11 @@ const ProjectsPage: React.FC = () => {
         </div>
         <div className="flex flex-wrap gap-2">
           {canCreate && <FromTemplateButton />}
-          <Button icon={Plus} type="button" onClick={() => setCreateOpen(true)}>
-            {t('projects.newProject')}
-          </Button>
+          {canCreate && (
+            <Button icon={Plus} type="button" onClick={() => setCreateOpen(true)}>
+              {t('projects.newProject')}
+            </Button>
+          )}
         </div>
       </div>
 

@@ -12,6 +12,7 @@ import EmptyState from "../components/common/EmptyState";
 import Input from "../components/common/Input";
 import Select from "../components/common/Select";
 import Textarea from "../components/common/Textarea";
+import { useAuth } from "../contexts/AuthContext";
 import { assessmentService } from "../services/assessment.service";
 import { apiErrorMessage } from "../i18n/apiError";
 import {
@@ -68,6 +69,10 @@ const emptyQuestion = (): DraftQuestion => ({
 
 const QuestionnairesPage: React.FC = () => {
   const { t } = useTranslation();
+  const { hasPermission } = useAuth();
+  // Everybody reads the library; the server lets administrators alone write it, so only they are offered to.
+  const canCreate = hasPermission("templates:create");
+  const canUpdate = hasPermission("templates:update");
   const saveFailed = useSaveFailure();
   const [templates, setTemplates] = useState<AssessmentTemplate[]>([]);
   const [filter, setFilter] = useState("all");
@@ -278,6 +283,7 @@ const QuestionnairesPage: React.FC = () => {
         </Card>
       </div>
 
+      {canCreate && (
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <Card
           title={t("assessments.builder")}
@@ -433,6 +439,7 @@ const QuestionnairesPage: React.FC = () => {
           </div>
         </Card>
       </div>
+      )}
 
       <Card
         title={`${t("auditTemplates.templateLibrary")} (${filteredTemplates.length})`}
@@ -471,6 +478,7 @@ const QuestionnairesPage: React.FC = () => {
                     })}
                   </span>
                 </div>
+                {canUpdate && (
                 <div className="mt-4 flex flex-wrap gap-2">
                   {template.status !== "published" && (
                     <button
@@ -495,6 +503,7 @@ const QuestionnairesPage: React.FC = () => {
                     </button>
                   )}
                 </div>
+                )}
               </div>
             ))}
           </div>

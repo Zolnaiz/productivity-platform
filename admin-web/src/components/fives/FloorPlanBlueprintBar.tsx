@@ -26,6 +26,8 @@ interface FloorPlanBlueprintBarProps {
   onClearBlueprint: () => void;
   onOpacityChange: (opacity: number) => void;
   onColorModeChange: (mode: FloorPlanColorMode) => void;
+  /** Whether the reader may change the plan. The colours are theirs to choose either way: that is not saved. */
+  canEdit?: boolean;
 }
 
 const FloorPlanBlueprintBar: React.FC<FloorPlanBlueprintBarProps> = ({
@@ -36,6 +38,7 @@ const FloorPlanBlueprintBar: React.FC<FloorPlanBlueprintBarProps> = ({
   onClearBlueprint,
   onOpacityChange,
   onColorModeChange,
+  canEdit = true,
 }) => {
   const { t } = useTranslation();
 
@@ -50,6 +53,8 @@ const FloorPlanBlueprintBar: React.FC<FloorPlanBlueprintBarProps> = ({
   return (
     <>
       <div className="grid gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700 md:grid-cols-[auto_auto_minmax(180px,1fr)_auto]">
+        {canEdit && (
+        <>
         <Button variant="outline" icon={Upload} onClick={onPickBlueprint} type="button">
           {t('fiveS.ui.blueprint')}
         </Button>
@@ -68,6 +73,8 @@ const FloorPlanBlueprintBar: React.FC<FloorPlanBlueprintBarProps> = ({
             onChange={(event) => onOpacityChange(Number(event.target.value))}
           />
         </label>
+        </>
+        )}
         <label className="flex items-center gap-2 self-end rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300">
           <input
             className="h-4 w-4 rounded border-gray-300 text-blue-600"

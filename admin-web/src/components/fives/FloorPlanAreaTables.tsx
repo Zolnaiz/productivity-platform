@@ -25,6 +25,8 @@ export interface FloorPlanAreaTablesProps {
   ownerCoverage: OwnerCoverageRow[];
   plan: FiveSLayoutPlan;
   redTagRegister: RedTagRow[];
+  /** Whether the reader may change the plan: rename a route, or take it off. */
+  canEdit: boolean;
   removeRoute: (routeId: string) => void;
   renameRoute: (routeId: string, name: string) => void;
   roomSummaries: ReturnType<typeof summariseRooms>;
@@ -52,6 +54,7 @@ const FloorPlanAreaTables: React.FC<FloorPlanAreaTablesProps> = ({
   ownerCoverage,
   plan,
   redTagRegister,
+  canEdit,
   removeRoute,
   renameRoute,
   roomSummaries,
@@ -248,6 +251,7 @@ const FloorPlanAreaTables: React.FC<FloorPlanAreaTablesProps> = ({
                     className="min-w-[8rem] flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-sm text-gray-900 hover:border-gray-300 focus:border-gray-400 dark:text-white dark:hover:border-gray-600"
                     aria-label={t('fiveS.routeNameOf', { name: route.name })}
                     value={route.name}
+                    readOnly={!canEdit}
                     onChange={(event) => renameRoute(route.id, event.target.value)}
                   />
                   <span className="tabular-nums text-sm text-gray-700 dark:text-gray-200">
@@ -256,6 +260,7 @@ const FloorPlanAreaTables: React.FC<FloorPlanAreaTablesProps> = ({
                   <span className="tabular-nums text-xs text-gray-500">
                     {t('fiveS.routeLongestLeg', { length: formatLength(longest) })}
                   </span>
+                  {canEdit && (
                   <button
                     type="button"
                     className="rounded border border-gray-300 px-2 py-1 text-xs text-gray-600 dark:border-gray-600 dark:text-gray-300"
@@ -264,6 +269,7 @@ const FloorPlanAreaTables: React.FC<FloorPlanAreaTablesProps> = ({
                   >
                     {t('common.delete')}
                   </button>
+                  )}
                 </li>
               );
             })}

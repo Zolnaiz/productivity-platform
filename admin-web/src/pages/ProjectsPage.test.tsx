@@ -14,7 +14,7 @@ const serviceMocks = vi.hoisted(() => ({
   deleteProject: vi.fn(),
 }));
 
-const auth = vi.hoisted(() => ({ permissions: ['projects:update', 'projects:delete'] as string[] }));
+const auth = vi.hoisted(() => ({ permissions: ['projects:create', 'projects:update', 'projects:delete'] as string[] }));
 
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ hasPermission: (permission: string) => auth.permissions.includes(permission) }),
@@ -61,7 +61,7 @@ const renderPage = () =>
 describe('ProjectsPage', () => {
   beforeEach(() => {
     Object.values(serviceMocks).forEach((mock) => mock.mockReset());
-    auth.permissions = ['projects:update', 'projects:delete'];
+    auth.permissions = ['projects:create', 'projects:update', 'projects:delete'];
     serviceMocks.getProjects.mockResolvedValue([project]);
     serviceMocks.getTasks.mockResolvedValue([]);
     serviceMocks.getTimeEntries.mockResolvedValue([]);
@@ -231,7 +231,7 @@ describe('ProjectsPage', () => {
 describe('reading the list of projects', () => {
   beforeEach(() => {
     Object.values(serviceMocks).forEach((mock) => mock.mockReset());
-    auth.permissions = ['projects:update', 'projects:delete'];
+    auth.permissions = ['projects:create', 'projects:update', 'projects:delete'];
     serviceMocks.getProjects.mockResolvedValue([
       { ...project, id: 'p-later', name: 'Later project', dueDate: '2099-06-01' },
       { ...project, id: 'p-late', name: 'Late project', dueDate: '2020-01-01' },
@@ -253,12 +253,13 @@ describe('reading the list of projects', () => {
     await waitFor(() => expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Finished project']));
   });
 
-  it('offers no status change or delete to somebody who may not', async () => {
+  it('offers no new project, status change or delete to somebody who may not', async () => {
     auth.permissions = [];
     renderPage();
 
     await screen.findByText('Late project');
     expect(screen.queryByLabelText('Status of Late project')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete Late project' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New project' })).toBeNull();
   });
 });
