@@ -7,6 +7,7 @@ import EmptyState from '../components/common/EmptyState';
 import { raisedTitle } from '../components/common/raisedText';
 import { operationsService } from '../services/operations.service';
 import MyCalendar from '../components/calendar/MyCalendar';
+import { saidByNotice } from '../utils/saidByNotice';
 
 /** A dated item, as keys and parts; the English is the fallback. */
 interface CalendarEvent {
@@ -31,6 +32,7 @@ const CalendarPage: React.FC = () => {
     operationsService
       .getCalendarEvents()
       .then(setEvents)
+      .catch(saidByNotice)
       .finally(() => setLoading(false));
   }, []);
 

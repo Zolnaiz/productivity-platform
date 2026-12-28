@@ -15,6 +15,7 @@ import { AuditLogEntry, WorkspaceProfile } from '../types/admin.types';
 import { OperationsSummary } from '../types/operations.types';
 import { Department, memberRoles, TeamUser } from '../types/people.types';
 import { stampDayTime } from '../utils/localDay';
+import { saidByNotice } from '../utils/saidByNotice';
 
 const AdminDashboardPage: React.FC = () => {
   const { t } = useTranslation();
@@ -40,7 +41,7 @@ const AdminDashboardPage: React.FC = () => {
       setUsers(teamUsers);
       setDepartments(teamDepartments);
       setLogs(auditLogs);
-    }).finally(() => setLoading(false));
+    }).catch(saidByNotice).finally(() => setLoading(false));
   }, [canReadLog]);
 
   return (
@@ -50,11 +51,11 @@ const AdminDashboardPage: React.FC = () => {
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('adminDashboard.subtitle')}</p>
       </div>
 
-      {loading || !profile || !summary ? (
+      {loading ? (
         <Card loading title={t('common.loading')}>
           <div />
         </Card>
-      ) : (
+      ) : !profile || !summary ? null : (
         <>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <KpiCard title={t('adminDashboard.users')} value={users.length} description={t('adminDashboard.activeCount', { count: users.filter((member) => member.isActive).length })} />

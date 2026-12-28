@@ -15,6 +15,7 @@ import { isDemoMode } from '../services/api';
 import { adminService } from '../services/admin.service';
 import { WorkspaceSettings } from '../types/admin.types';
 import { useSaveFailure } from '../hooks/useSaveFailure';
+import { saidByNotice } from '../utils/saidByNotice';
 
 const SettingsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -34,6 +35,7 @@ const SettingsPage: React.FC = () => {
         // to store the workspace's language as the reader's own choice.
         applyWorkspaceLanguage(workspaceSettings.language);
       })
+      .catch(saidByNotice)
       .finally(() => setLoading(false));
   }, []);
 
@@ -65,11 +67,11 @@ const SettingsPage: React.FC = () => {
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('settings.subtitle')}</p>
       </div>
 
-      {loading || !settings ? (
+      {loading ? (
         <Card loading title={t('common.loading')}>
           <div />
         </Card>
-      ) : (
+      ) : !settings ? null : (
         <>
       <Card title={t('settings.workspacePreferences')}>
         <div className="grid gap-4 md:grid-cols-3">

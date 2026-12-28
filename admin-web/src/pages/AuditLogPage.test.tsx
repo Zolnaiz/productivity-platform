@@ -81,4 +81,14 @@ describe('the record of who changed what', () => {
 
     expect(await screen.findByText('—')).toBeTruthy();
   });
+
+  it('names how serious an entry is in words, not by its code', async () => {
+    serviceMocks.getAuditLog.mockResolvedValue([entry({ severity: 'critical' })]);
+
+    render(<AuditLogPage />);
+
+    // The row, beside the filter's option of the same name.
+    expect(await screen.findByText('Critical', { selector: 'span' })).toBeTruthy();
+    expect(screen.queryByText('critical')).toBeNull();
+  });
 });

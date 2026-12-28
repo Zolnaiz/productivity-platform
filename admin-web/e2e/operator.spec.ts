@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { everyMenuPage } from './support/menu';
-import { apiHeaders, firstZone } from './support/session';
+import { apiHeaders, firstZone, signIn } from './support/session';
 
 /**
  * The application as somebody on the floor sees it.
@@ -25,12 +25,7 @@ test('an operator opens every page in their menu without an error or a bare id',
     }
   });
 
-  await page.addInitScript(() => localStorage.setItem('app-language', 'en'));
-  await page.goto('/login');
-  await page.locator('input[type="email"]').fill(process.env.E2E_OPERATOR_EMAIL || 'operator@example.com');
-  await page.locator('input[type="password"]').fill(process.env.E2E_PASSWORD || 'Password123');
-  await page.locator('input[type="password"]').press('Enter');
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await signIn(page, process.env.E2E_OPERATOR_EMAIL || 'operator@example.com', process.env.E2E_PASSWORD || 'Password123');
 
   const links = await everyMenuPage(page);
   expect(links.length).toBeGreaterThan(5);
@@ -52,12 +47,7 @@ test('an operator opens every page in their menu without an error or a bare id',
 });
 
 test('an operator writes up their day and walks an area’s checklist', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('app-language', 'en'));
-  await page.goto('/login');
-  await page.locator('input[type="email"]').fill(process.env.E2E_OPERATOR_EMAIL || 'operator@example.com');
-  await page.locator('input[type="password"]').fill(process.env.E2E_PASSWORD || 'Password123');
-  await page.locator('input[type="password"]').press('Enter');
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await signIn(page, process.env.E2E_OPERATOR_EMAIL || 'operator@example.com', process.env.E2E_PASSWORD || 'Password123');
 
   // The day written up.
   await page.goto('/work-logs');

@@ -11,12 +11,20 @@ import Table from '../components/common/Table';
 import { adminService } from '../services/admin.service';
 import { AuditLogEntry } from '../types/admin.types';
 import { stampDayTime } from '../utils/localDay';
+import { saidByNotice } from '../utils/saidByNotice';
 
 const severityClasses = {
   info: 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
   warning: 'bg-yellow-50 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300',
   critical: 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300',
 };
+
+/** Each severity in the reader's words, for the filter and for the rows. */
+const severityLabels = {
+  info: 'auditLog.severityInfo',
+  warning: 'auditLog.severityWarning',
+  critical: 'auditLog.severityCritical',
+} as const;
 
 const AuditLogPage: React.FC = () => {
   const { t } = useTranslation();
@@ -25,7 +33,7 @@ const AuditLogPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    adminService.getAuditLog().then(setLogs).finally(() => setLoading(false));
+    adminService.getAuditLog().then(setLogs).catch(saidByNotice).finally(() => setLoading(false));
   }, []);
 
   const filteredLogs = useMemo(
@@ -72,9 +80,11 @@ const AuditLogPage: React.FC = () => {
             onChange={(event) => setFilter(event.target.value)}
           >
             <option value="all">{t('auditLog.allEvents')}</option>
-            <option value="info">{t('auditLog.severityInfo')}</option>
-            <option value="warning">{t('auditLog.severityWarning')}</option>
-            <option value="critical">{t('auditLog.severityCritical')}</option>
+            {Object.entries(severityLabels).map(([severity, label]) => (
+              <option key={severity} value={severity}>
+                {t(label)}
+              </option>
+            ))}
             {modules.map((module) => (
               <option key={module} value={module}>
                 {module}
@@ -173,7 +183,7 @@ const AuditLogPage: React.FC = () => {
               header: t('auditLog.severity'),
               render: (log) => (
                 <span className={`rounded-full px-2 py-1 text-xs font-medium ${severityClasses[log.severity]}`}>
-                  {log.severity}
+                  {t(severityLabels[log.severity])}
                 </span>
               ),
             },

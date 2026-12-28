@@ -18,6 +18,7 @@ import { AssessmentResponse } from '../types/assessment.types';
 import { AuditRun, TimeEntry, WorkLog, WorkTask } from '../types/operations.types';
 import { Badge, DailyGoal, FocusSession } from '../types/productivity.types';
 import { localMonth } from '../utils/localDay';
+import { saidByNotice } from '../utils/saidByNotice';
 
 const thisMonth = () => localMonth();
 const inMonth = (value: string | undefined, month: string) => Boolean(value && value.slice(0, 7) === month);
@@ -75,6 +76,7 @@ const ProfilePage: React.FC = () => {
         setFocus(focusItems);
         setBadges(badgeItems);
       })
+      .catch(saidByNotice)
       .finally(() => setLoading(false));
   }, []);
 

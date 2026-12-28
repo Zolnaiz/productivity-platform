@@ -20,6 +20,7 @@ import {
 } from "../types/assessment.types";
 import { useSaveFailure } from '../hooks/useSaveFailure';
 import { useOneSend } from "../hooks/useOneSend";
+import { saidByNotice } from "../utils/saidByNotice";
 
 type DraftQuestion = AssessmentQuestion;
 
@@ -89,6 +90,7 @@ const QuestionnairesPage: React.FC = () => {
     assessmentService
       .getTemplates()
       .then(setTemplates)
+      .catch(saidByNotice)
       .finally(() => setLoading(false));
   }, []);
 

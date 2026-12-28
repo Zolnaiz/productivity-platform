@@ -23,6 +23,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useOneSend } from "../hooks/useOneSend";
 import { useUnsavedWarning } from "../hooks/useUnsavedWarning";
 import { daysFromToday, stampDayTime } from '../utils/localDay';
+import { saidByNotice } from "../utils/saidByNotice";
 
 const statusClasses = {
   in_progress:
@@ -65,6 +66,7 @@ const ResponsesPage: React.FC = () => {
             "",
         );
       })
+      .catch(saidByNotice)
       .finally(() => setLoading(false));
   }, []);
 

@@ -15,6 +15,7 @@ import { peopleService } from '../services/people.service';
 import { AssessmentResponse } from '../types/assessment.types';
 import { OperationsSummary, Project, WorkTask } from '../types/operations.types';
 import { Department } from '../types/people.types';
+import { saidByNotice } from '../utils/saidByNotice';
 
 const AnalyticsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -38,7 +39,7 @@ const AnalyticsPage: React.FC = () => {
       setTasks(taskItems);
       setResponses(responseItems);
       setDepartments(departmentItems);
-    }).finally(() => setLoading(false));
+    }).catch(saidByNotice).finally(() => setLoading(false));
   }, []);
 
   const responseAverage = responses.length
@@ -97,11 +98,11 @@ const AnalyticsPage: React.FC = () => {
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('analytics.subtitle')}</p>
       </div>
 
-      {loading || !summary ? (
+      {loading ? (
         <Card loading title={t('common.loading')}>
           <div />
         </Card>
-      ) : (
+      ) : !summary ? null : (
         <>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <KpiCard title={t('analytics.taskCompletion')} value={`${summary.kpis.taskCompletionRate}%`} description={t('analytics.tasksDone', { done: summary.totals.completedTasks, total: summary.totals.tasks })} />
