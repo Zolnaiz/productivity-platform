@@ -1,5 +1,5 @@
 /** Unit test for CvFile.tsx: the person adds and replaces their CV file; a manager only downloads it. */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CvFile from './CvFile';
 
@@ -38,5 +38,18 @@ describe('CvFile', () => {
     const { container } = render(<CvFile userId="u1" />);
     await waitFor(() => expect(service.get).toHaveBeenCalled());
     expect(container.querySelector('[data-testid="cv-file"]')).toBeNull();
+  });
+
+  it('asks before removing the file, which the server keeps no copy of', async () => {
+    service.get.mockResolvedValue({ file, canChange: true });
+    service.remove.mockResolvedValue({ file: null, canChange: true });
+    render(<CvFile userId="u1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove file' }));
+    expect(service.remove).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(service.remove).toHaveBeenCalledWith('f1'));
+    expect(await screen.findByText('No CV file added.')).toBeTruthy();
   });
 });

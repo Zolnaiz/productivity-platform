@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { apiErrorMessage } from '../../i18n/apiError';
 import { deliverablesService, ReviewStatus, TaskDeliverables as Deliverables } from '../../services/deliverables.service';
 import Button from '../common/Button';
+import ConfirmDialog from '../common/ConfirmDialog';
 import Textarea from '../common/Textarea';
 
 interface TaskDeliverablesProps {
@@ -49,6 +50,8 @@ const TaskDeliverables = ({
   const [busy, setBusy] = useState(false);
   const [returning, setReturning] = useState(false);
   const [note, setNote] = useState('');
+  /** The file asked to be removed, until that is confirmed: the server keeps no copy. */
+  const [pendingRemove, setPendingRemove] = useState<Deliverables['files'][number] | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -135,7 +138,7 @@ const TaskDeliverables = ({
                   type="button"
                   className="text-xs text-red-700 hover:underline dark:text-red-400"
                   disabled={busy}
-                  onClick={() => void step(() => deliverablesService.remove(taskId, file.id))}
+                  onClick={() => setPendingRemove(file)}
                   aria-label={t('deliverables.removeFile', { name: file.fileName })}
                 >
                   {t('common.delete')}
@@ -231,6 +234,21 @@ const TaskDeliverables = ({
         <p className="text-xs text-gray-500 dark:text-gray-400">{t('deliverables.waiting')}</p>
       )}
       {status === 'approved' && <p className="text-xs text-gray-500 dark:text-gray-400">{t('deliverables.locked')}</p>}
+
+      <ConfirmDialog
+        isOpen={pendingRemove !== null}
+        title={t('common.removeFileTitle')}
+        message={t('common.removeFileAsk', { name: pendingRemove?.fileName ?? '' })}
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
+        destructive
+        onConfirm={() => {
+          const file = pendingRemove;
+          setPendingRemove(null);
+          if (file) void step(() => deliverablesService.remove(taskId, file.id));
+        }}
+        onCancel={() => setPendingRemove(null)}
+      />
     </section>
   );
 };
