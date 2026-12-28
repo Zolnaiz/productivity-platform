@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { apiHeaders, apiUrl, firstZone } from './support/session';
+import { apiHeaders, apiUrl, firstZone, signIn as signInAs } from './support/session';
 
 /**
  * What the editor saves, read back from a real server.
@@ -19,16 +19,7 @@ test.skip(process.env.E2E_LIVE_API !== 'true', 'needs the API and the seed; set 
 const email = process.env.E2E_EMAIL || 'owner@example.com';
 const password = process.env.E2E_PASSWORD || 'Password123';
 
-const signIn = async (page: Page) => {
-  // English, chosen here rather than assumed: the labels below are the
-  // English ones, and the workspace's own language may be Mongolian.
-  await page.addInitScript(() => localStorage.setItem('app-language', 'en'));
-  await page.goto('/login');
-  await page.locator('input[type="email"]').fill(email);
-  await page.locator('input[type="password"]').fill(password);
-  await page.locator('input[type="password"]').press('Enter');
-  await expect(page).toHaveURL(/\/dashboard$/);
-};
+const signIn = (page: Page) => signInAs(page, email, password);
 
 /** Waits for the editor's debounced background save to reach the server. */
 const planSaved = (page: Page) =>

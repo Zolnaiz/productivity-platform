@@ -10,6 +10,7 @@ import Select from '../components/common/Select';
 import { adminService } from '../services/admin.service';
 import { WorkspaceProfile } from '../types/admin.types';
 import { useSaveFailure } from '../hooks/useSaveFailure';
+import { saidByNotice } from '../utils/saidByNotice';
 
 const OrganizationsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -19,7 +20,7 @@ const OrganizationsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    adminService.getWorkspaceProfile().then(setProfile).finally(() => setLoading(false));
+    adminService.getWorkspaceProfile().then(setProfile).catch(saidByNotice).finally(() => setLoading(false));
   }, []);
 
   const updateField = (field: keyof WorkspaceProfile, value: string | number) => {
@@ -46,11 +47,11 @@ const OrganizationsPage: React.FC = () => {
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('organizations.subtitle')}</p>
       </div>
 
-      {loading || !profile ? (
+      {loading ? (
         <Card loading title={t('common.loading')}>
           <div />
         </Card>
-      ) : (
+      ) : !profile ? null : (
         <>
       <div className="grid gap-4 md:grid-cols-3">
         <Card>

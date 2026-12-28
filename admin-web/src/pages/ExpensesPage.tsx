@@ -20,6 +20,7 @@ import { memberName, TeamUser } from '../types/people.types';
 import { localDay } from '../utils/localDay';
 import { useSaveFailure } from '../hooks/useSaveFailure';
 import { useOneSend } from '../hooks/useOneSend';
+import { saidByNotice } from '../utils/saidByNotice';
 
 const formatMnt = (value: number) =>
   new Intl.NumberFormat('mn-MN', {
@@ -63,6 +64,7 @@ const ExpensesPage: React.FC = () => {
         setProjects(projectItems);
         setDraft((current) => ({ ...current, projectId: projectItems[0]?.id || '' }));
       })
+      .catch(saidByNotice)
       .finally(() => setLoading(false));
   }, []);
 
