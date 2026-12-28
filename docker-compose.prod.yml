@@ -244,7 +244,7 @@ services:
   # the attachments_prod volume; this copies them once a day, same profile, so
   # turning on backups covers both. See scripts/backup-attachments.sh.
   attachments-backup:
-    image: alpine:3.20
+    image: alpine:3.23
     container_name: productivity-attachments-backup-prod
     logging: *rotated-log
     restart: unless-stopped
@@ -297,7 +297,7 @@ services:
   # Says when the backend stops answering at all, which the backend cannot say itself: a hang, a lost
   # database (health answers 503), or a restart that never comes back. See monitoring/watchdog.sh.
   watchdog:
-    image: alpine:3.20
+    image: alpine:3.23
     container_name: productivity-watchdog-prod
     logging: *rotated-log
     restart: unless-stopped
