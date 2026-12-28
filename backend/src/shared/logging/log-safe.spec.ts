@@ -6,6 +6,7 @@ describe('safeUrl', () => {
     expect(safeUrl('/api/auth/invitations/token/abc123')).toBe('/api/auth/invitations/token/***');
     expect(safeUrl('/api/auth/invitations/token/abc123/accept')).toBe('/api/auth/invitations/token/***/accept');
     expect(safeUrl('/reset-password/abc123')).toBe('/reset-password/***');
+    expect(safeUrl('/confirm-email/abc.def.ghi')).toBe('/confirm-email/***');
   });
 
   it('keeps the names of a query and drops its values', () => {

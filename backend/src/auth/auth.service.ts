@@ -15,9 +15,10 @@ import { RegisterDto } from './dto/register.dto';
 import { UserRole } from '../shared/constants';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { MAILER, Mailer } from '../shared/mail/mailer';
-import { mailLanguageOf } from '../shared/mail/wording';
+import { MailLanguage, mailLanguageOf } from '../shared/mail/wording';
 import { assertOrganizationOpen, isEnded, sessionOf, SessionToken } from './live-account';
 import { createInvitationToken, hashInvitationToken, hashesMatch, normalizeEmail } from './invitation-token';
+import { CONFIRM_EMAIL_LIFETIME, confirmEmailMail } from './confirm-email-mail';
 import {
   PASSWORD_RESET_COOLDOWN_MS,
   PASSWORD_RESET_TTL_MS,
@@ -100,6 +101,8 @@ export class AuthService {
 
     user.organization = organization;
     this.logger.log(`Organization ${organization.id} registered by user ${user.id}`);
+    // Not awaited: a slow mail server must not hold up the first sign-in, and the link can be asked for again.
+    void this.sendEmailConfirmation(user);
     return this.buildAuthResponse(user);
   }
 
@@ -241,13 +244,9 @@ export class AuthService {
         hashInvitationToken(token),
         new Date(Date.now() + PASSWORD_RESET_TTL_MS),
       );
-      const language =
-        (user.language === 'mn' || user.language === 'en' ? user.language : undefined) ??
-        mailLanguageOf(user.organization?.settings) ??
-        'mn';
       await this.mailer.send({
         to: user.email,
-        ...passwordResetMail(language, token, this.configService.get<string>('APP_BASE_URL') ?? ''),
+        ...passwordResetMail(this.languageOf(user), token, this.configService.get<string>('APP_BASE_URL') ?? ''),
       });
     } catch {
       // The request can be repeated; nothing about the failure reaches the caller.
@@ -280,6 +279,74 @@ export class AuthService {
     this.logger.log(`Password reset completed for user ${user.id}`);
 
     return { message: 'Password has been reset' };
+  }
+
+  /** The language a person reads: their own choice, else the organization's. */
+  private languageOf(user: User): MailLanguage {
+    return (user.language === 'mn' || user.language === 'en' ? user.language : undefined) ?? mailLanguageOf(user.organization?.settings) ?? 'mn';
+  }
+
+  /**
+   * Whether to ask this person to confirm their address: the owner of an organization, whom nobody above can hand a
+   * new password, on a server that can send the mail. It never holds anybody back from working.
+   */
+  private needsEmailConfirmation(user: User) {
+    return (
+      user.role === UserRole.ORGANIZATION_ADMIN &&
+      !user.emailVerified &&
+      this.configService.get<string>('MAIL_TRANSPORT') === 'smtp' &&
+      Boolean(this.configService.get<string>('APP_BASE_URL'))
+    );
+  }
+
+  /** Moves the account to another address and asks for that one to be confirmed. */
+  async changeEmail(userId: string, currentPassword: string, email: string) {
+    const user = await this.usersService.changeEmail(userId, currentPassword, email);
+    this.logger.log(`Address changed by user ${userId}`);
+    void this.sendEmailConfirmation(user);
+    return this.toAuthUser(user);
+  }
+
+  /** Sends the link again to whoever asks for it from their own account. */
+  async resendEmailConfirmation(userId: string) {
+    const user = await this.usersService.findById(userId);
+    if (!user) throw apiError(ErrorCode.AuthUserNotFound);
+    return { sent: await this.sendEmailConfirmation(user) };
+  }
+
+  /** Answers whether the mail was handed over; a failure never undoes what it followed. */
+  private async sendEmailConfirmation(user: User) {
+    if (!this.needsEmailConfirmation(user)) return false;
+    try {
+      // The address is in the token, so a link sent to an old one confirms nothing about the new.
+      const token = this.jwtService.sign(
+        { sub: user.id, email: user.email },
+        { secret: this.confirmEmailSecret(), expiresIn: CONFIRM_EMAIL_LIFETIME },
+      );
+      await this.mailer.send({
+        to: user.email,
+        ...confirmEmailMail(this.languageOf(user), token, this.configService.get<string>('APP_BASE_URL') ?? ''),
+      });
+      return true;
+    } catch {
+      this.logger.warn(`Could not send the address confirmation of user ${user.id}`);
+      return false;
+    }
+  }
+
+  /** Opening the same link twice is harmless: it says the same thing about the same address. */
+  async confirmEmail(token: string) {
+    let claim: { sub: string; email: string };
+    try {
+      claim = this.jwtService.verify(token, { secret: this.confirmEmailSecret() });
+    } catch {
+      throw apiError(ErrorCode.EmailConfirmationInvalid);
+    }
+    if (!(await this.usersService.markEmailVerified(claim.sub, claim.email))) {
+      throw apiError(ErrorCode.EmailConfirmationInvalid);
+    }
+    this.logger.log(`Address confirmed by user ${claim.sub}`);
+    return { message: 'Email address confirmed' };
   }
 
   async getProfile(userId: string) {
@@ -372,9 +439,15 @@ export class AuthService {
       phoneNumber: user.phone,
       language: user.language ?? undefined,
       isActive: user.isActive,
+      needsEmailConfirmation: this.needsEmailConfirmation(user),
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
+  }
+
+  /** Its own secret, so the link in a mail can never be used as a session, nor a session as the link. */
+  private confirmEmailSecret() {
+    return `${this.configService.get<string>('JWT_SECRET', 'dev-secret-change-me')}-confirm-email`;
   }
 
   private refreshSecret() {

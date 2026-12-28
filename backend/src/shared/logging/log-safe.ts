@@ -8,8 +8,8 @@
  */
 import { randomUUID } from 'crypto';
 
-/** Path segments whose next one is a secret: /auth/invitations/token/<token>, /reset-password/<token>. */
-const BEFORE_A_SECRET = new Set(['token', 'reset-password']);
+/** Path segments whose next one is a secret: /auth/invitations/token/<token>, /reset-password/<token>, /confirm-email/<token>. */
+const BEFORE_A_SECRET = new Set(['token', 'reset-password', 'confirm-email']);
 
 /** A path with its one-time tokens masked: whoever reads the log could otherwise accept the invitation. */
 export const safePath = (path: string) =>

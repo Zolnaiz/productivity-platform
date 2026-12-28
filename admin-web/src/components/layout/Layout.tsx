@@ -10,6 +10,7 @@ import Sidebar from './Sidebar';
 import Footer from './Footer';
 import Loading from '../common/Loading';
 import NotReadNotice from './NotReadNotice';
+import ConfirmEmailNotice from './ConfirmEmailNotice';
 import SectionTabs from './SectionTabs';
 import { useScreenCount } from '../../utils/telemetry';
 
@@ -107,6 +108,7 @@ const Layout: React.FC = () => {
         <main className="px-4 pb-6 pt-3 sm:px-6 lg:px-8">
           <SectionTabs />
           <NotReadNotice />
+          <ConfirmEmailNotice />
           {/* A page still loading keeps the menu and header on screen. */}
           <Suspense fallback={<Loading />}>
             <Outlet />

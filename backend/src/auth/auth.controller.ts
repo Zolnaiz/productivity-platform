@@ -23,6 +23,8 @@ import { RegisterDto } from './dto/register.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ChangeEmailDto } from './dto/change-email.dto';
+import { ConfirmEmailDto } from './dto/confirm-email.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { clearRefreshCookie, deliverSession, readRefreshCookie } from './session-cookie';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
@@ -126,6 +128,32 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
     return this.authService.resetPassword(resetPasswordDto.token, resetPasswordDto.password);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Public()
+  @Post('confirm-email')
+  @HttpCode(HttpStatus.OK)
+  confirmEmail(@Body() body: ConfirmEmailDto) {
+    return this.authService.confirmEmail(body.token);
+  }
+
+  // Sends mail, so tighter than the global limit.
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard)
+  @Post('confirm-email/resend')
+  @HttpCode(HttpStatus.OK)
+  resendEmailConfirmation(@Request() req) {
+    return this.authService.resendEmailConfirmation(req.user.id);
+  }
+
+  // Guesses the password and sends mail, so tighter than the global limit.
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard)
+  @Post('change-email')
+  @HttpCode(HttpStatus.OK)
+  changeEmail(@Request() req, @Body() body: ChangeEmailDto) {
+    return this.authService.changeEmail(req.user.id, body.currentPassword, body.email);
   }
 
   @UseGuards(JwtAuthGuard)

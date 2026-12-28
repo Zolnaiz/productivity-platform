@@ -47,6 +47,7 @@ const normalizeUser = (user: BackendUser): User => {
     organization: user.organization,
     language: user.language || undefined,
     isActive: user.isActive ?? true,
+    needsEmailConfirmation: user.needsEmailConfirmation ?? false,
     lastLogin: user.lastLogin ? new Date(user.lastLogin) : undefined,
     createdAt: user.createdAt ? new Date(user.createdAt) : new Date(),
     updatedAt: user.updatedAt ? new Date(user.updatedAt) : new Date(),
@@ -142,6 +143,22 @@ export const authService = {
     password: string;
   }): Promise<void> => {
     return await post('/auth/reset-password', data);
+  },
+
+  // Нэвтрэх и-мэйл хаягаа солих
+  changeEmail: async (data: { currentPassword: string; email: string }): Promise<void> => {
+    await post('/auth/change-email', data);
+  },
+
+  // И-мэйл хаягаа захидлын холбоосоор баталгаажуулах
+  confirmEmail: async (token: string): Promise<void> => {
+    await post('/auth/confirm-email', { token });
+  },
+
+  // Баталгаажуулах захидлыг дахин авах; илгээгдсэн эсэхийг хариулна
+  resendEmailConfirmation: async (): Promise<boolean> => {
+    const answer = unwrapData(await post<ApiEnvelope<{ sent: boolean }>>('/auth/confirm-email/resend', {}));
+    return answer.sent;
   },
 
   // Урилгын холбоосоор орж ирсэн хүний нэр, эрхийг урьдчилан харах

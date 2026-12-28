@@ -26,6 +26,8 @@ function pp { docker compose --env-file .env.production -f docker-compose.prod.y
    pp exec backend node dist/cli/mail-test таны@хаяг.mn
    ```
 
+   Үүнээс хойш байгууллагын эзэнд хаягаа баталгаажуулахыг сануулж, захидал илгээнэ. Баталгаажуулаагүй ч ажиллаж болно.
+
 ## 1. Тогтмол шалгах
 
 | Хэзээ | Юу | Яаж |

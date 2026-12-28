@@ -45,6 +45,8 @@ export interface User {
   /** The language they chose to read in, `mn` or `en`; absent until they choose. */
   language?: string;
   isActive: boolean;
+  /** The server asks this person to confirm their address (components/layout/ConfirmEmailNotice). */
+  needsEmailConfirmation?: boolean;
   lastLogin?: Date;
   createdAt: Date;
   updatedAt: Date;

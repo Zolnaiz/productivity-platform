@@ -411,9 +411,9 @@ describe('UsersService', () => {
     });
 
     it('lets a member change their address to it', async () => {
-      repository.findOne.mockImplementation(async ({ where }: any) => (where.id ? { ...user, email: 'before@example.com' } : { ...removed }));
+      repository.findOne.mockImplementation(async ({ where }: any) => (where.id ? { ...user, password: await bcrypt.hash('Password123', 4), email: 'before@example.com' } : { ...removed }));
 
-      const result = await service.updateProfile(user.id, { email: 'user@example.com' });
+      const result = await service.changeEmail(user.id, 'Password123', 'user@example.com');
 
       expect(result.email).toBe('user@example.com');
       expect(repository.update).toHaveBeenCalledWith('old-1', expect.anything());

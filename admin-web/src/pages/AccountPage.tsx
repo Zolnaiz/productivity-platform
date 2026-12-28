@@ -10,6 +10,7 @@ import { changeLanguage } from '../i18n';
 import { apiErrorMessage } from '../i18n/apiError';
 import { authService } from '../services/auth.service';
 import EmailChoices from '../components/notifications/EmailChoices';
+import ChangeEmailCard from '../components/people/ChangeEmailCard';
 import LeavePanel from '../components/people/LeavePanel';
 
 /**
@@ -130,6 +131,8 @@ const AccountPage: React.FC = () => {
           <Button type="submit">{t('account.save')}</Button>
         </form>
       </Card>
+
+      <ChangeEmailCard />
 
       <Card>
         <form onSubmit={savePassword} className="space-y-4">
