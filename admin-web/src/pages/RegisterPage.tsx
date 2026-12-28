@@ -1,5 +1,6 @@
 /**
- * /register - create an organisation and its owner account.
+ * /register - create an organisation and its owner account, and go straight in: the owner has just chosen the
+ * password, so they are not asked for it again on the sign-in page.
  */
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -7,13 +8,15 @@ import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import EntryFrame from '../components/layout/EntryFrame';
-import { authService } from '../services/auth.service';
+import { useAuth } from '../contexts/AuthContext';
 import { apiErrorMessage } from '../i18n/apiError';
 
 const RegisterPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [name, setName] = useState('');
+  const { register } = useAuth();
+  const [lastName, setLastName] = useState('');
+  const [firstName, setFirstName] = useState('');
   const [organizationName, setOrganizationName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -27,14 +30,15 @@ const RegisterPage: React.FC = () => {
     setLoading(true);
 
     try {
-      await authService.register({
-        name,
+      await register({
+        firstName,
+        lastName,
         organizationName,
         email,
         phone: phone || undefined,
         password,
       });
-      navigate('/login', { replace: true });
+      navigate('/dashboard', { replace: true });
     } catch (submitError) {
       setError(apiErrorMessage(submitError, t));
     } finally {
@@ -52,13 +56,23 @@ const RegisterPage: React.FC = () => {
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('auth.registerSubtitle')}</p>
 
         <div className="mt-6 space-y-4">
-          <Input
-            label={t('auth.yourName')}
-            autoComplete="name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            required
-          />
+          {/* Asked apart, as an invitation asks them: one field was split by its first space, and took a surname for the name. */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label={t('auth.lastName')}
+              autoComplete="family-name"
+              value={lastName}
+              onChange={(event) => setLastName(event.target.value)}
+              required
+            />
+            <Input
+              label={t('auth.firstName')}
+              autoComplete="given-name"
+              value={firstName}
+              onChange={(event) => setFirstName(event.target.value)}
+              required
+            />
+          </div>
 
           <Input
             label={t('auth.organizationName')}

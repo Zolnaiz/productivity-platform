@@ -138,7 +138,8 @@ const HuddlePage: React.FC = () => {
             <AlertTriangle className="h-5 w-5 text-red-700 dark:text-red-400" aria-hidden="true" />
             {t('huddle.attention')}
           </h2>
-          <div className="grid grid-cols-3 gap-4">
+          {/* As many side by side as their words have room for: three did not fit a third of a laptop screen. */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-4">
             <div>
               <div className={`${big} text-red-700 dark:text-red-300`} data-testid="late">{count('tasks', figures.late)}</div>
               <div className="text-sm text-gray-600 dark:text-gray-400">{t('huddle.late')}</div>

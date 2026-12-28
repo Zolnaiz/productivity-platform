@@ -64,18 +64,14 @@ const normalizeAuthResponse = (response: ApiEnvelope<BackendAuthResponse>): Auth
   };
 };
 
-const toBackendRegisterPayload = (data: RegisterData) => {
-  const [firstName, ...rest] = data.name.trim().split(/\s+/);
-
-  return {
-    firstName: firstName || data.name,
-    lastName: rest.join(' ') || 'User',
-    email: data.email,
-    password: data.password,
-    organizationName: data.organizationName || `${data.name} Organization`,
-    phone: data.phone,
-  };
-};
+const toBackendRegisterPayload = (data: RegisterData) => ({
+  firstName: data.firstName.trim(),
+  lastName: data.lastName.trim(),
+  email: data.email,
+  password: data.password,
+  organizationName: data.organizationName || `${data.firstName} Organization`,
+  phone: data.phone,
+});
 
 export const authService = {
   // Нэвтрэх
