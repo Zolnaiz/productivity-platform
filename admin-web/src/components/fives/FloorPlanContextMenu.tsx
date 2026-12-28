@@ -116,7 +116,7 @@ const FloorPlanContextMenu: React.FC<FloorPlanContextMenuProps> = ({
             onClick={() => onRun(item.run)}
           >
             <span>{item.label}</span>
-            {item.hint && <span className="font-mono text-[11px] text-gray-400">{item.hint}</span>}
+            {item.hint && <span className="font-mono text-[11px] text-gray-600 dark:text-gray-400">{item.hint}</span>}
           </button>
         ))}
       </div>

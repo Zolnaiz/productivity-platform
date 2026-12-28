@@ -89,3 +89,13 @@ describe('Changing an address', () => {
     expect((await clientFor(app).post('/auth/login', { email: next, password: PASSWORD })).status).toBe(200);
   });
 });
+
+describe('Guessing the password from a device left signed in', () => {
+  it('is stopped after ten tries a minute', async () => {
+    const statuses: number[] = [];
+    for (let tries = 0; tries < 11; tries += 1) {
+      statuses.push((await owner.post('/auth/change-password', { currentPassword: `Guess${tries}xx`, newPassword: 'Another1234' })).status);
+    }
+    expect(statuses).toEqual([...Array(10).fill(400), 429]);
+  });
+});

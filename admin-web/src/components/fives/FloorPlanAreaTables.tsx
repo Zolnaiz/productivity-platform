@@ -304,7 +304,7 @@ const FloorPlanAreaTables: React.FC<FloorPlanAreaTablesProps> = ({
                   <tr key={summary.key} className="hover:bg-gray-50 dark:hover:bg-gray-800">
                     <td className="px-4 py-3 text-gray-900 dark:text-white">
                       {summary.name || (
-                        <span className="text-gray-400 dark:text-gray-500">{t('fiveS.roomUnnamed')}</span>
+                        <span className="text-gray-600 dark:text-gray-400">{t('fiveS.roomUnnamed')}</span>
                       )}
                     </td>
                     <td className="px-4 py-3 tabular-nums text-gray-600 dark:text-gray-300">
@@ -331,7 +331,7 @@ const FloorPlanAreaTables: React.FC<FloorPlanAreaTablesProps> = ({
                     <td className="px-4 py-3 tabular-nums text-gray-600 dark:text-gray-300">
                       {summary.openRedTags}
                       {summary.tagDensity !== null && summary.openRedTags > 0 && (
-                        <span className="ml-1 text-gray-400 dark:text-gray-500">
+                        <span className="ml-1 text-gray-600 dark:text-gray-400">
                           {t('fiveS.roomPerHundred', { density: summary.tagDensity.toFixed(1) })}
                         </span>
                       )}

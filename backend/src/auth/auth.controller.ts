@@ -156,6 +156,8 @@ export class AuthController {
     return this.authService.changeEmail(req.user.id, body.currentPassword, body.email);
   }
 
+  // As many tries at the password as signing in allows (LimitSignIns), not the 120 of an ordinary request.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @UseGuards(JwtAuthGuard)
   @Post('change-password')
   async changePassword(
