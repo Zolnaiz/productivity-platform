@@ -140,7 +140,7 @@ const AuditLogPage: React.FC = () => {
                 if (!log.changes?.fields?.length) {
                   // Nothing to say rather than an empty cell that reads as a
                   // change with no detail.
-                  return <span className="text-xs text-gray-400">—</span>;
+                  return <span className="text-xs text-gray-600 dark:text-gray-400">—</span>;
                 }
 
                 return (
@@ -168,7 +168,7 @@ const AuditLogPage: React.FC = () => {
                       );
                     })}
                     {(log.changes.fields.length > 4 || log.changes.more) && (
-                      <div className="text-xs text-gray-400">
+                      <div className="text-xs text-gray-600 dark:text-gray-400">
                         {t('auditLog.moreFields', {
                           count: log.changes.fields.length - Math.min(log.changes.fields.length, 4) + (log.changes.more ?? 0),
                         })}
