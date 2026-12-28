@@ -105,6 +105,8 @@ const FiveSGuidelineRegisters: React.FC = () => {
     owner, a date and a place on the progress board.
   */
   const [improvementTasks, setImprovementTasks] = useState<Map<string, WorkTask>>(new Map());
+  /** The registers are read by everybody and written by whoever works to them. */
+  const canEdit = hasPermission('guidelines:update');
   const canReadTasks = hasPermission('tasks:read');
   const canRaiseTasks = hasPermission('tasks:create');
 
@@ -478,6 +480,7 @@ const FiveSGuidelineRegisters: React.FC = () => {
       <ImprovementRegister
         items={state.improvements}
         loaded={loaded}
+        canEdit={canEdit}
         onExport={exportImprovements}
         onAdd={addImprovement}
         onRemove={(id) => setPendingRemoval({ kind: 'improvement', id })}
@@ -490,6 +493,7 @@ const FiveSGuidelineRegisters: React.FC = () => {
       <ImplementationCards
         items={state.implementationCards}
         loaded={loaded}
+        canEdit={canEdit}
         onExport={exportImplementationCards}
         onAdd={addImplementationCard}
         onRemove={(id) => setPendingRemoval({ kind: 'implementationCard', id })}
@@ -521,7 +525,8 @@ const FiveSGuidelineRegisters: React.FC = () => {
             <div className="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">{content.assessmentCriteria.length}</div>
           </div>
         </div>
-        <div className="max-h-[520px] overflow-auto rounded-lg border border-gray-200 dark:border-gray-700">
+        <div className="max-h-[520px] overflow-auto rounded-lg border border-gray-200 dark:border-gray-700" tabIndex={0}>
+          <fieldset disabled={!canEdit}>
           <table className="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700">
             <thead className="sticky top-0 bg-gray-50 text-left text-xs font-medium uppercase text-gray-500 dark:bg-gray-800">
               <tr>
@@ -555,6 +560,7 @@ const FiveSGuidelineRegisters: React.FC = () => {
               })}
             </tbody>
           </table>
+          </fieldset>
         </div>
       </Card>
 
@@ -578,7 +584,7 @@ const FiveSGuidelineRegisters: React.FC = () => {
             </div>
           </div>
         </div>
-        <div className="grid gap-4 xl:grid-cols-2">
+        <fieldset disabled={!canEdit} className="grid gap-4 xl:grid-cols-2">
           {content.publicChecklistGroups.map((group) => (
             <section key={group.code} className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
               <div className="mb-3 flex items-center gap-2 font-medium text-gray-900 dark:text-white">
@@ -613,7 +619,7 @@ const FiveSGuidelineRegisters: React.FC = () => {
               </div>
             </section>
           ))}
-        </div>
+        </fieldset>
       </Card>
 
       <Card title={t('fiveSRegisters.recordsTitle')} subtitle={t('fiveSRegisters.recordsSubtitle')}>

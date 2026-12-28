@@ -12,6 +12,11 @@ const serviceMocks = vi.hoisted(() => ({
   createTemplate: vi.fn(),
 }));
 
+const auth = vi.hoisted(() => ({ permissions: [] as string[] }));
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ hasPermission: (permission: string) => auth.permissions.includes(permission) }),
+}));
+
 vi.mock('../services/assessment.service', () => ({
   assessmentService: {
     getTemplates: serviceMocks.getTemplates,
@@ -32,8 +37,17 @@ const template: AssessmentTemplate = {
 
 describe('QuestionnairesPage status changes', () => {
   beforeEach(() => {
+    auth.permissions = ['templates:read', 'templates:create', 'templates:update'];
     serviceMocks.getTemplates.mockReset().mockResolvedValue([template]);
     serviceMocks.updateTemplate.mockReset();
+  });
+
+  it('shows the library to a reader without the builder or the publishing', async () => {
+    auth.permissions = ['templates:read'];
+    render(<QuestionnairesPage />);
+    expect(await screen.findByText('Line safety walk')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Create template' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
   });
 
   const openArchiveDialog = async () => {
@@ -92,6 +106,7 @@ describe('QuestionnairesPage status changes', () => {
 
 describe('QuestionnairesPage starting points', () => {
   beforeEach(() => {
+    auth.permissions = ['templates:read', 'templates:create', 'templates:update'];
     serviceMocks.getTemplates.mockReset().mockResolvedValue([]);
   });
 

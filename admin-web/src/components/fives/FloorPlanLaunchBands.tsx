@@ -31,6 +31,8 @@ interface LaunchChecklistProps {
   createRedTagTasks: () => void;
   createAuditDueTasks: () => void;
   createLaunchTasks: () => void;
+  /** Whether the reader may give people work; without it only the state of the setup is shown. */
+  canRaiseTasks?: boolean;
 }
 
 export const FloorPlanLaunchChecklist: React.FC<LaunchChecklistProps> = ({
@@ -40,6 +42,7 @@ export const FloorPlanLaunchChecklist: React.FC<LaunchChecklistProps> = ({
   createRedTagTasks,
   createAuditDueTasks,
   createLaunchTasks,
+  canRaiseTasks = true,
 }) => {
   const { t } = useTranslation();
 
@@ -52,6 +55,8 @@ export const FloorPlanLaunchChecklist: React.FC<LaunchChecklistProps> = ({
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="text-xs font-medium text-gray-500">{t('fiveS.ui.setupReady', { rate: readiness.rate })}</span>
+          {canRaiseTasks && (
+          <>
           <Button variant="outline" size="sm" icon={AlertTriangle} onClick={createRedTagTasks} type="button">
             {t('fiveS.ui.redTagTasks')}
           </Button>
@@ -63,6 +68,8 @@ export const FloorPlanLaunchChecklist: React.FC<LaunchChecklistProps> = ({
           <Button variant="outline" size="sm" icon={ListChecks} onClick={createLaunchTasks} type="button">
             {t('fiveS.ui.createLaunchTasks')}
           </Button>
+          </>
+          )}
         </div>
       </div>
       <div className={`grid gap-2 ${showAuditControls ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>

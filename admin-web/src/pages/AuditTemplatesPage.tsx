@@ -31,6 +31,8 @@ const AuditTemplatesPage: React.FC = () => {
   const { t } = useTranslation();
   const saveFailed = useSaveFailure();
   const { hasPermission } = useAuth();
+  /** A reader sees the library and the results; filling one in is for whoever runs checks. */
+  const canCheck = hasPermission('audits:create');
   const [templates, setTemplates] = useState<AuditTemplate[]>([]);
   const [runs, setRuns] = useState<AuditRun[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
@@ -245,7 +247,8 @@ const AuditTemplatesPage: React.FC = () => {
         </Card>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_440px]">
+      <div className={`grid gap-6 ${canCheck ? 'xl:grid-cols-[1fr_440px]' : ''}`}>
+        {canCheck && (
         <Card title={t('auditTemplates.runAudit')} subtitle={selectedTemplate?.description}>
           <form onSubmit={(event) => void sendOnce(() => submitAudit(event))} className="space-y-4">
             <div className="grid gap-3 md:grid-cols-2">
@@ -318,6 +321,7 @@ const AuditTemplatesPage: React.FC = () => {
             {actionMessage && <div className="text-sm text-green-700">{actionMessage}</div>}
           </form>
         </Card>
+        )}
 
         <div className="space-y-6">
           <Card title={t('auditTemplates.templateLibrary')}>
@@ -405,7 +409,7 @@ const AuditTemplatesPage: React.FC = () => {
                       </div>
                       <div className="text-lg font-semibold text-blue-600">{run.score}%</div>
                     </div>
-                    {run.score < PASSING_SCORE && (
+                    {run.score < PASSING_SCORE && hasPermission('tasks:create') && (
                       <Button
                         className="mt-3 border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:text-blue-300 dark:hover:bg-blue-950/30"
                         variant="outline"

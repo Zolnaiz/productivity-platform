@@ -70,9 +70,11 @@ export interface FloorPlanRolloutQueueProps {
   readyCount: number;
   onSelect: (zoneId: string) => void;
   onExport: () => void;
-  onAdvanceReady: () => void;
-  onCreateTasks: () => void;
-  onCreateTask: (zone: FiveSZone) => void;
+  /** Left out for whoever may not change the plan. */
+  onAdvanceReady?: () => void;
+  /** Both left out for whoever may not give people work. */
+  onCreateTasks?: () => void;
+  onCreateTask?: (zone: FiveSZone) => void;
 }
 
 export const FloorPlanRolloutQueue: React.FC<FloorPlanRolloutQueueProps> = ({
@@ -95,12 +97,16 @@ export const FloorPlanRolloutQueue: React.FC<FloorPlanRolloutQueueProps> = ({
         <Button variant="outline" size="sm" icon={Download} onClick={onExport} disabled={!items.length} type="button">
           {t('fiveS.ui.exportQueue')}
         </Button>
-        <Button variant="outline" size="sm" icon={ArrowRight} onClick={onAdvanceReady} disabled={!readyCount} type="button">
-          {t('fiveS.ui.advanceReady')}
-        </Button>
-        <Button variant="outline" size="sm" icon={ListChecks} onClick={onCreateTasks} disabled={!items.length} type="button">
-          {t('fiveS.ui.createQueueTasks')}
-        </Button>
+        {onAdvanceReady && (
+          <Button variant="outline" size="sm" icon={ArrowRight} onClick={onAdvanceReady} disabled={!readyCount} type="button">
+            {t('fiveS.ui.advanceReady')}
+          </Button>
+        )}
+        {onCreateTasks && (
+          <Button variant="outline" size="sm" icon={ListChecks} onClick={onCreateTasks} disabled={!items.length} type="button">
+            {t('fiveS.ui.createQueueTasks')}
+          </Button>
+        )}
       </PanelHeader>
       <div className="divide-y divide-gray-200 dark:divide-gray-700">
         {items.slice(0, ROLLOUT_ROWS).map((item) => (
@@ -120,9 +126,11 @@ export const FloorPlanRolloutQueue: React.FC<FloorPlanRolloutQueueProps> = ({
               <Button variant="ghost" size="sm" icon={MousePointer2} onClick={() => onSelect(item.zone.id)} type="button">
                 {t('fiveS.ui.select')}
               </Button>
-              <Button variant="outline" size="sm" icon={ClipboardList} onClick={() => onCreateTask(item.zone)} type="button">
-                {t('fiveS.ui.task')}
-              </Button>
+              {onCreateTask && (
+                <Button variant="outline" size="sm" icon={ClipboardList} onClick={() => onCreateTask(item.zone)} type="button">
+                  {t('fiveS.ui.task')}
+                </Button>
+              )}
             </div>
           </div>
         ))}

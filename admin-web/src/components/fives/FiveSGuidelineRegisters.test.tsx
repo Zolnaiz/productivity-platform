@@ -11,10 +11,11 @@ const storageKey = 'productivity-demo-5s-guideline-registers';
   is an administrator's act, and these tests are about the registers rather
   than about that, so the person here may fill them in and nothing more.
 */
+const auth = vi.hoisted(() => ({ permissions: ['guidelines:update'] }));
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({
     user: { roles: ['user'] },
-    hasPermission: (permission: string) => permission === 'guidelines:update',
+    hasPermission: (permission: string) => auth.permissions.includes(permission),
   }),
 }));
 
@@ -60,6 +61,16 @@ describe('FiveSGuidelineRegisters row removal', () => {
     // fetched rather than read straight out of storage.
     await userEvent.click(await screen.findByRole('button', { name: 'Delete improvement row' }));
   };
+
+  it('shows the registers to a reader with every field asleep and nothing to add', async () => {
+    auth.permissions = [];
+    render(<FiveSGuidelineRegisters />);
+    const remove = await screen.findByRole('button', { name: 'Delete improvement row' });
+    auth.permissions = ['guidelines:update'];
+    expect(remove.matches(':disabled')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Add row' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add card' })).toBeNull();
+  });
 
   it('asks before removing a row rather than deleting on the first click', async () => {
     await clickDeleteRow();

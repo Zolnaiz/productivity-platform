@@ -23,9 +23,12 @@ interface FloorPlanDetailsProps {
   /** Metres per canvas unit, as the editor has resolved it for this plan. */
   metresPerUnit: number;
   onOpenPlan: (id: string) => void;
-  onAddPlan: () => void;
-  onRemovePlan: () => void;
+  /** Left out for whoever may not add, or remove, a floor. */
+  onAddPlan?: () => void;
+  onRemovePlan?: () => void;
   onChange: (change: PlanDetailsChange) => void;
+  /** Whether the reader may change the plan; without it the fields only show what is stored. */
+  canEdit?: boolean;
 }
 
 const FloorPlanDetails: React.FC<FloorPlanDetailsProps> = ({
@@ -36,6 +39,7 @@ const FloorPlanDetails: React.FC<FloorPlanDetailsProps> = ({
   onAddPlan,
   onRemovePlan,
   onChange,
+  canEdit = true,
 }) => {
   const { t } = useTranslation();
 
@@ -60,6 +64,7 @@ const FloorPlanDetails: React.FC<FloorPlanDetailsProps> = ({
               </option>
             ))}
           </select>
+          {onAddPlan && (
           <button
             type="button"
             aria-label={t('fiveS.planAdd')}
@@ -69,6 +74,8 @@ const FloorPlanDetails: React.FC<FloorPlanDetailsProps> = ({
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
           </button>
+          )}
+          {onRemovePlan && (
           <button
             type="button"
             aria-label={t('fiveS.planRemove')}
@@ -79,6 +86,7 @@ const FloorPlanDetails: React.FC<FloorPlanDetailsProps> = ({
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
+          )}
         </div>
       </label>
 
@@ -86,6 +94,7 @@ const FloorPlanDetails: React.FC<FloorPlanDetailsProps> = ({
         {t('fiveS.floorName')}
         <input
           className={fieldClass}
+          readOnly={!canEdit}
           value={plan.floor ?? ''}
           placeholder={t('fiveS.floorPlaceholder')}
           onChange={(event) => onChange({ floor: event.target.value })}
@@ -96,6 +105,7 @@ const FloorPlanDetails: React.FC<FloorPlanDetailsProps> = ({
         {t('fiveS.mapName')}
         <input
           className={fieldClass}
+          readOnly={!canEdit}
           value={plan.name}
           onChange={(event) => onChange({ name: event.target.value })}
         />
@@ -104,6 +114,7 @@ const FloorPlanDetails: React.FC<FloorPlanDetailsProps> = ({
         {t('fiveS.siteName')}
         <input
           className={fieldClass}
+          readOnly={!canEdit}
           value={plan.site}
           onChange={(event) => onChange({ site: event.target.value })}
         />
@@ -117,6 +128,7 @@ const FloorPlanDetails: React.FC<FloorPlanDetailsProps> = ({
         {t('fiveS.planWidth')}
         <input
           className={fieldClass}
+          readOnly={!canEdit}
           min={1}
           step={0.5}
           type="number"

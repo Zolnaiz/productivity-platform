@@ -43,6 +43,8 @@ const headRow = 'bg-gray-50 text-left text-xs font-medium uppercase text-gray-50
 interface RegisterActions {
   /** False until the register has loaded, so a row is never added to an empty copy. */
   loaded: boolean;
+  /** Whether the reader may write in the register (guidelines:update). */
+  canEdit: boolean;
   onExport: () => void;
   onAdd: () => void;
   /** Asks the page to remove the row; the page confirms first. */
@@ -62,6 +64,7 @@ interface ImprovementRegisterProps extends RegisterActions {
 export const ImprovementRegister: React.FC<ImprovementRegisterProps> = ({
   items,
   loaded,
+  canEdit,
   onExport,
   onAdd,
   onRemove,
@@ -104,13 +107,17 @@ export const ImprovementRegister: React.FC<ImprovementRegisterProps> = ({
           <Button variant="outline" size="sm" icon={Download} onClick={onExport} type="button">
             CSV
           </Button>
-          <Button size="sm" icon={Plus} onClick={onAdd} type="button" disabled={!loaded}>
-            {t('fiveSRegisters.addRow')}
-          </Button>
+          {canEdit && (
+            <Button size="sm" icon={Plus} onClick={onAdd} type="button" disabled={!loaded}>
+              {t('fiveSRegisters.addRow')}
+            </Button>
+          )}
         </>
       }
     >
       <div className={scrollArea} tabIndex={0}>
+        {/* Disabled as a whole for a reader: every cell is a field, and a change would only be refused. */}
+        <fieldset disabled={!canEdit}>
         <table className="min-w-[1280px] divide-y divide-gray-200 text-sm dark:divide-gray-700">
           <thead className={headRow}>
             <tr>
@@ -195,6 +202,7 @@ export const ImprovementRegister: React.FC<ImprovementRegisterProps> = ({
             })}
           </tbody>
         </table>
+        </fieldset>
       </div>
     </Card>
   );
@@ -206,7 +214,7 @@ interface ImplementationCardsProps extends RegisterActions {
 }
 
 /** The implementation cards: one row per tagged item, from the tag to its removal or return. */
-export const ImplementationCards: React.FC<ImplementationCardsProps> = ({ items, loaded, onExport, onAdd, onRemove, onChange }) => {
+export const ImplementationCards: React.FC<ImplementationCardsProps> = ({ items, loaded, canEdit, onExport, onAdd, onRemove, onChange }) => {
   const { t } = useTranslation();
 
   return (
@@ -218,13 +226,17 @@ export const ImplementationCards: React.FC<ImplementationCardsProps> = ({ items,
           <Button variant="outline" size="sm" icon={Download} onClick={onExport} type="button">
             CSV
           </Button>
-          <Button size="sm" icon={Tag} onClick={onAdd} type="button" disabled={!loaded}>
-            {t('fiveSRegisters.addCard')}
-          </Button>
+          {canEdit && (
+            <Button size="sm" icon={Tag} onClick={onAdd} type="button" disabled={!loaded}>
+              {t('fiveSRegisters.addCard')}
+            </Button>
+          )}
         </>
       }
     >
       <div className={scrollArea} tabIndex={0}>
+        {/* Disabled as a whole for a reader: every cell is a field, and a change would only be refused. */}
+        <fieldset disabled={!canEdit}>
         <table className="min-w-[1040px] divide-y divide-gray-200 text-sm dark:divide-gray-700">
           <thead className={headRow}>
             <tr>
@@ -316,6 +328,7 @@ export const ImplementationCards: React.FC<ImplementationCardsProps> = ({ items,
             })}
           </tbody>
         </table>
+        </fieldset>
       </div>
     </Card>
   );

@@ -64,7 +64,7 @@ const renderPage = async () => {
 
 describe('AuditTemplatesPage', () => {
   beforeEach(() => {
-    mocks.permissions = new Set();
+    mocks.permissions = new Set(['audits:create', 'tasks:create']);
     Object.values(mocks).forEach((mock) => typeof mock === 'function' && mock.mockReset());
     mocks.getAuditTemplates.mockResolvedValue([office, floor]);
     mocks.getAuditRuns.mockResolvedValue([]);
@@ -193,6 +193,15 @@ describe('AuditTemplatesPage', () => {
 
     fireEvent.change(screen.getByLabelText('Business need'), { target: { value: 'five_s' } });
     expect(screen.getByText('No audit template matches the selected filters.')).toBeTruthy();
+  });
+
+  it('shows a reader the library and the results, with nothing to fill in or raise', async () => {
+    mocks.permissions = new Set();
+    render(<AuditTemplatesPage />);
+    expect(await screen.findByRole('button', { name: /Office 5S/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Submit audit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create corrective task' })).toBeNull();
+    expect(screen.getByText('Recent audit runs')).toBeTruthy();
   });
 
   it('offers the template library only to people who may add templates', async () => {

@@ -38,6 +38,7 @@ const ResponsesPage: React.FC = () => {
   const { t } = useTranslation();
   const saveFailed = useSaveFailure();
   const { user, hasPermission } = useAuth();
+  const mayAnswer = hasPermission("audits:create");
   const mayReview = hasPermission("audits:update");
   const mayRaiseWork = hasPermission("tasks:create");
   const [responses, setResponses] = useState<AssessmentResponse[]>([]);
@@ -243,7 +244,8 @@ const ResponsesPage: React.FC = () => {
         </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[420px_1fr]">
+      <div className={`grid gap-6 ${mayAnswer ? "xl:grid-cols-[420px_1fr]" : ""}`}>
+        {mayAnswer && (
         <Card
           title={t("responses.submitResponse")}
           subtitle={selectedTemplate?.description || t("responses.chooseTemplate")}
@@ -308,6 +310,7 @@ const ResponsesPage: React.FC = () => {
             </Button>
           </form>
         </Card>
+        )}
 
         <Card
           title={`${t("responses.queue")} (${filteredResponses.length})`}

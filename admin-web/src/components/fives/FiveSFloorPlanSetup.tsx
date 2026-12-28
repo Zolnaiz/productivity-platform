@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import Button from '../common/Button';
 import Card from '../common/Card';
 import ConfirmDialog from '../common/ConfirmDialog';
+import EmptyState from '../common/EmptyState';
 import FloorPlanStart from './FloorPlanStart';
 import { renderFloorPlanObject } from './floorPlanArtwork';
 import FloorPlanPalette from './FloorPlanPalette';
@@ -164,7 +165,21 @@ interface FiveSFloorPlanSetupProps {
   onAuditZoneSelect?: (location: string) => void;
   refreshKey?: number;
   showAuditControls?: boolean;
+  may?: FloorPlanRights;
 }
+
+/**
+ * What the reader may do with the plans, as the server will judge it. The page
+ * asks the signed-in account; everything the answer refuses is not offered.
+ */
+interface FloorPlanRights {
+  edit: boolean;
+  addFloor: boolean;
+  removeFloor: boolean;
+  raiseTasks: boolean;
+}
+
+const EVERYTHING: FloorPlanRights = { edit: true, addFloor: true, removeFloor: true, raiseTasks: true };
 
 export type { FiveSSection } from './floorPlanEditorTypes';
 
@@ -173,10 +188,18 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
   onAuditZoneSelect,
   refreshKey = 0,
   showAuditControls = false,
+  may = EVERYTHING,
 }) => {
   /** The plans, the one being drawn, its undo steps and its saving. */
   const planDocument = usePlanDocument();
-  const { plan, plans, saveFailed, update: updatePlan, recordStep: beginDragHistory } = planDocument;
+  const { plan, plans, saveFailed, recordStep: beginDragHistory } = planDocument;
+  /**
+   * The one way the canvas, the panels and the shortcuts change the plan. For
+   * a reader it does nothing: a change would be drawn, then refused on saving.
+   */
+  const updatePlan: typeof planDocument.update = (build, options) => {
+    if (may.edit) planDocument.update(build, options);
+  };
   const [users, setUsers] = useState<TeamUser[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   /**
@@ -882,6 +905,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
   const openContextMenu = (event: React.MouseEvent, target?: { zone?: FiveSZone; object?: FloorPlanObject }) => {
     event.preventDefault();
     event.stopPropagation();
+    if (!may.edit) return;
 
     if (target?.zone && !selectedZoneIds.includes(target.zone.id)) {
       setSelectedZoneIds([target.zone.id]);
@@ -1760,6 +1784,8 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
   const handleShortcutKey = (event: KeyboardEvent) => {
     const target = event.target;
     if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    // A reader selects and lets go; every other key here changes the plan.
+    if (!may.edit && event.key !== 'Escape') return;
 
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
       event.preventDefault();
@@ -2140,6 +2166,15 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
    * appears in front of work somebody has already done.
    */
   if (!started && !plan.zones.length && !plan.objects.length && !(plan.walls ?? []).length) {
+    // Starting a plan is for whoever may draw one; the rest are told who does.
+    if (!may.edit) {
+      return (
+        <Card title={t('fiveS.title')}>
+          <EmptyState icon={MousePointer2} title={t('areas.empty.title')} description={t('areas.empty.staffHint')} />
+        </Card>
+      );
+    }
+
     return (
       <Card title={t('fiveS.title')}>
         <FloorPlanStart
@@ -2177,7 +2212,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
       actions={
         <>
           {/* Drawing tools where the drawing is; the areas tab only exports and prints. */}
-          {show('map') && (
+          {show('map') && may.edit && (
             <>
               <Button
                 variant="outline"
@@ -2226,10 +2261,12 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
               <Button variant="ghost" size="sm" icon={Download} onClick={downloadPlanJson} type="button">
                 {t('fiveS.ui.backup')}
               </Button>
-              <Button variant="ghost" size="sm" icon={Upload} onClick={() => importInputRef.current?.click()} type="button">
-                {t('fiveS.ui.import')}
-              </Button>
-              {fiveSLayoutService.hasSampleToResetTo() && (
+              {may.edit && (
+                <Button variant="ghost" size="sm" icon={Upload} onClick={() => importInputRef.current?.click()} type="button">
+                  {t('fiveS.ui.import')}
+                </Button>
+              )}
+              {may.edit && fiveSLayoutService.hasSampleToResetTo() && (
                 <Button variant="ghost" size="sm" icon={RotateCcw} onClick={resetPlan} type="button">
                   {t('fiveS.ui.reset')}
                 </Button>
@@ -2262,8 +2299,9 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
           plans={plans}
           metresPerUnit={metresPerUnit}
           onOpenPlan={(id) => void openPlan(id)}
-          onAddPlan={() => void addPlan()}
-          onRemovePlan={() => setRemoving(true)}
+          onAddPlan={may.addFloor ? () => void addPlan() : undefined}
+          onRemovePlan={may.removeFloor ? () => setRemoving(true) : undefined}
+          canEdit={may.edit}
           onChange={(change) => updatePlan((current) => ({ ...current, ...change }))}
         />
         )}
@@ -2277,6 +2315,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
             onClearBlueprint={clearBackgroundImage}
             onOpacityChange={(backgroundOpacity) => updatePlan((current) => ({ ...current, backgroundOpacity }))}
             onColorModeChange={setColorMode}
+            canEdit={may.edit}
           />
         )}
 
@@ -2292,6 +2331,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
             createRedTagTasks={createRedTagTasks}
             createAuditDueTasks={createAuditDueTasks}
             createLaunchTasks={createLaunchTasks}
+            canRaiseTasks={may.raiseTasks}
           />
         )}
 
@@ -2315,9 +2355,9 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
             readyCount={readyToAdvanceZones.length}
             onSelect={selectZoneFromList}
             onExport={downloadRolloutQueueCsv}
-            onAdvanceReady={advanceFilteredReadyStages}
-            onCreateTasks={createFilteredRolloutTasks}
-            onCreateTask={createRolloutQueueTask}
+            onAdvanceReady={may.edit ? advanceFilteredReadyStages : undefined}
+            onCreateTasks={may.raiseTasks ? createFilteredRolloutTasks : undefined}
+            onCreateTask={may.raiseTasks ? createRolloutQueueTask : undefined}
           />
         )}
 
@@ -2334,13 +2374,15 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
         )}
 
         {show('map') && (
-        <div className="grid gap-4 xl:grid-cols-[250px_minmax(0,1fr)_320px]">
-          <FloorPlanPalette
-            addObject={addObject}
-            addZone={addZone}
-            addZoneFromTemplate={addZoneFromTemplate}
-            stageCounts={stageCounts}
-          />
+        <div className={`grid gap-4 ${may.edit ? 'xl:grid-cols-[250px_minmax(0,1fr)_320px]' : 'xl:grid-cols-[minmax(0,1fr)_320px]'}`}>
+          {may.edit && (
+            <FloorPlanPalette
+              addObject={addObject}
+              addZone={addZone}
+              addZoneFromTemplate={addZoneFromTemplate}
+              stageCounts={stageCounts}
+            />
+          )}
 
           <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-950">
             {/*
@@ -2395,6 +2437,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
                 )}
               </div>
               {/* Wraps: beside the two side panels the canvas is narrow, and the last tools were cut off. */}
+              {may.edit && (
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {/*
                   A mode, shown rather than guessed at. Without this the same
@@ -2486,6 +2529,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
                 </button>
                 <p className="text-xs text-gray-500 dark:text-gray-400">{t('fiveS.canvasHint')}</p>
               </div>
+              )}
             </div>
 
             {/* The strip for whatever is in hand: measuring, a room, a door or window, several areas. */}
@@ -2497,7 +2541,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
                 onApply={applyCalibration}
               />
             )}
-            {selectedRoom && (
+            {may.edit && selectedRoom && (
               <RoomBar
                 name={labelIn(selectedRoom, plan.roomLabels ?? [])?.name ?? ''}
                 area={formatArea(areaInMetres(selectedRoom.area, metresPerUnit))}
@@ -2505,7 +2549,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
                 onDone={() => setSelectedRoomKey('')}
               />
             )}
-            {selectedOpening && (
+            {may.edit && selectedOpening && (
               <OpeningBar
                 kind={selectedOpening.kind}
                 widthMetres={toMetres(selectedOpening.width, metresPerUnit)}
@@ -2517,7 +2561,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
                 onRemove={deleteSelectedOpening}
               />
             )}
-            {selectedZoneIds.length > 1 && <ArrangeBar count={selectedZoneIds.length} onArrange={arrangeSelection} />}
+            {may.edit && selectedZoneIds.length > 1 && <ArrangeBar count={selectedZoneIds.length} onArrange={arrangeSelection} />}
             {contextMenu && (
               <FloorPlanContextMenu
                 position={contextMenu}
@@ -2746,7 +2790,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
               ))}
 
               <FloorPlanResizeHandles
-                box={selectedZone ?? selectedObject ?? null}
+                box={may.edit ? (selectedZone ?? selectedObject ?? null) : null}
                 colours={colours}
                 onGrab={(event, corner) =>
                   handleResizePointerDown(
@@ -2757,6 +2801,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
                 }
               />
             </svg>
+            {may.edit && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-gray-200 px-3 py-2 text-xs text-gray-500 dark:border-gray-700">
               <span>{t('fiveS.ui.hintDrag')}</span>
               <span>{t('fiveS.ui.hintCorners')}</span>
@@ -2766,9 +2811,12 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
               <span>{t('fiveS.ui.hintUndo')}</span>
               {(plan.snapToGrid ?? true) && <span>{t('fiveS.ui.hintAlt')}</span>}
             </div>
+            )}
           </div>
 
           <div className="max-h-[480px] overflow-y-auto rounded-lg border border-gray-200 p-3 dark:border-gray-700 md:max-h-[580px]">
+            {/* The same panels show an area to a reader, with every field and button in them asleep. */}
+            <fieldset disabled={!may.edit}>
             {selectedZone ? (
               <FloorPlanZoneInspector
                 addSelectedZoneRedTag={addSelectedZoneRedTag}
@@ -2809,6 +2857,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
                 {t('fiveS.inspector.selectZone')}
               </div>
             )}
+            </fieldset>
           </div>
         </div>
         )}
@@ -2822,6 +2871,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
           ownerCoverage={ownerCoverage}
           plan={plan}
           redTagRegister={redTagRegister}
+          canEdit={may.edit}
           removeRoute={removeRoute}
           renameRoute={renameRoute}
           roomSummaries={roomSummaries}
