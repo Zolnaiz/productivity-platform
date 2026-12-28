@@ -2982,6 +2982,8 @@ const en = {
     planPicker: 'Floor plan',
     planAdd: 'Add a floor plan',
     planRemove: 'Remove this floor plan',
+    planRemoveAsk: '“{{name}}” and the {{count}} areas on it will be deleted. This cannot be undone.',
+    planRemoveConfirm: 'Remove',
     planAdded: 'Floor plan added. Give it a site and a floor.',
     planRemoved: 'Floor plan removed.',
     planRemoveFailed: 'That floor plan could not be removed.',

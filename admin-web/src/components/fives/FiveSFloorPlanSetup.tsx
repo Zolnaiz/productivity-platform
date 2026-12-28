@@ -15,6 +15,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import Button from '../common/Button';
 import Card from '../common/Card';
+import ConfirmDialog from '../common/ConfirmDialog';
 import FloorPlanStart from './FloorPlanStart';
 import { renderFloorPlanObject } from './floorPlanArtwork';
 import FloorPlanPalette from './FloorPlanPalette';
@@ -149,16 +150,6 @@ import {
   wallCanHold,
 } from './floorPlanOpenings';
 
-/** Steps of undo kept in memory. Fifty is far more than anyone reaches for. */
-const HISTORY_LIMIT = 50;
-
-/**
- * How long a settled plan waits before being saved.
- *
- * A pointer drag fires an update per frame. Without this the editor sent a
- * PATCH per frame, and their responses could land out of order.
- */
-const SAVE_DEBOUNCE_MS = 600;
 import { fiveSLayoutService } from '../../services/fiveSLayout.service';
 import { operationsService } from '../../services/operations.service';
 import { peopleService } from '../../services/people.service';
@@ -174,13 +165,8 @@ import {
 } from '../../types/fiveS.types';
 import { TeamUser, memberName } from '../../types/people.types';
 import { useSaveFailure } from '../../hooks/useSaveFailure';
-
-
-
-
-
-
-
+import { saidByNotice } from '../../utils/saidByNotice';
+import { usePlanDocument } from './usePlanDocument';
 
 interface FiveSFloorPlanSetupProps {
   /**
@@ -203,9 +189,9 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
   refreshKey = 0,
   showAuditControls = false,
 }) => {
-  const [plan, setPlan] = useState<FiveSLayoutPlan | null>(null);
-  const [history, setHistory] = useState<FiveSLayoutPlan[]>([]);
-  const [future, setFuture] = useState<FiveSLayoutPlan[]>([]);
+  /** The plans, the one being drawn, its undo steps and its saving. */
+  const planDocument = usePlanDocument();
+  const { plan, plans, saveFailed, update: updatePlan, recordStep: beginDragHistory } = planDocument;
   const [users, setUsers] = useState<TeamUser[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   /**
@@ -265,8 +251,8 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
   const [ownerFilter, setOwnerFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [actionMessage, setActionMessage] = useState('');
-  /** The last save of the plan was refused or never arrived. */
-  const [saveFailed, setSaveFailed] = useState(false);
+  /** Asking whether the open floor plan is really to be removed. */
+  const [removing, setRemoving] = useState(false);
   const [drag, setDrag] = useState<
     | { kind: 'zone'; zoneId: string; offsetX: number; offsetY: number }
     | { kind: 'object'; objectId: string; offsetX: number; offsetY: number }
@@ -279,8 +265,6 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
   const svgRef = useRef<SVGSVGElement | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const backgroundInputRef = useRef<HTMLInputElement | null>(null);
-  const saveTimerRef = useRef<number | null>(null);
-  const pendingPlanRef = useRef<FiveSLayoutPlan | null>(null);
   const sectionRef = useRef<FiveSSection>(section);
   const show = (part: Exclude<FiveSSection, 'all' | 'none'>) => section === 'all' || section === part;
   const shortcutHandlerRef = useRef<((event: KeyboardEvent) => void) | null>(null);
@@ -295,15 +279,17 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
     ])
       .then(([layoutPlans, teamUsers, teamDepartments]) => {
         if (!active) return;
-        const layoutPlan = layoutPlans[0];
-        setPlans(layoutPlans);
-        setPlan(layoutPlan);
+        const opened = planDocument.load(layoutPlans);
         // A zone owner has to be somebody who can still sign in.
         setUsers(teamUsers.filter((member) => member.isActive));
         setDepartments(teamDepartments);
-        setSelectedZoneId(layoutPlan.zones[0]?.id || '');
+        // The area being worked on stays selected when the plans are read again.
+        setSelectedZoneId((current) =>
+          opened.zones.some((zone) => zone.id === current) ? current : opened.zones[0]?.id || '',
+        );
         setSelectedObjectId('');
       })
+      .catch(saidByNotice)
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -311,27 +297,8 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
     return () => {
       active = false;
     };
+    // `load` reads which plan is open when the answer arrives, not from this render.
   }, [refreshKey, reloadSignal]);
-
-  // Never leave a coalesced edit unsaved when the page is closed or the
-  // component goes away.
-  useEffect(() => {
-    const flushOnHide = () => {
-      const pending = pendingPlanRef.current;
-      if (pending) {
-        pendingPlanRef.current = null;
-        void fiveSLayoutService.savePlan(pending);
-      }
-    };
-
-    window.addEventListener('pagehide', flushOnHide);
-
-    return () => {
-      window.removeEventListener('pagehide', flushOnHide);
-      if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
-      flushOnHide();
-    };
-  }, []);
 
   const selectedZone = useMemo(
     () => plan?.zones.find((zone) => zone.id === selectedZoneId),
@@ -380,14 +347,6 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
   const [drawingRoute, setDrawingRoute] = useState<PlanPoint[]>([]);
   /** Set once somebody has chosen how to begin, so the choice is not asked twice. */
   const [started, setStarted] = useState(false);
-  /**
-   * Every plan the organization has, and which one is on the canvas.
-   *
-   * A building has a plan per floor. The list is what lets somebody move
-   * between them; the canvas only ever holds one, because a floor plan showing
-   * two floors at once is a drawing of nowhere.
-   */
-  const [plans, setPlans] = useState<FiveSLayoutPlan[]>([]);
   /** A wall being drawn, from a fixed corner to wherever the pointer is. */
   const [drawingWall, setDrawingWall] = useState<{ from: Point; to: Point } | null>(null);
   /**
@@ -759,107 +718,12 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
     [redTagRegister],
   );
 
-  // A drag updates the plan on every pointer frame. Persisting each one would
-  // fire a request per frame against a real backend, and late responses could
-  // land out of order, so coalesce writes and only send the settled plan.
-  const flushPlanSave = () => {
-    if (saveTimerRef.current !== null) {
-      window.clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = null;
-    }
-
-    const pending = pendingPlanRef.current;
-    pendingPlanRef.current = null;
-
-    if (!pending) return;
-
-    fiveSLayoutService.savePlan(pending).then(
-      () => setSaveFailed(false),
-      () => {
-        // Said, and kept to be sent again with the next change - unless a
-        // newer one is already waiting, which carries this one with it.
-        setSaveFailed(true);
-        if (!pendingPlanRef.current) pendingPlanRef.current = pending;
-      },
-    );
-  };
-
-  const cancelPlanSave = () => {
-    if (saveTimerRef.current !== null) {
-      window.clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = null;
-    }
-    pendingPlanRef.current = null;
-  };
-
-  /*
-    Replacing the whole plan (a reset, an import) drops the coalesced write
-    first, so it cannot land afterwards and undo the replacement. When the
-    replacement fails nothing was replaced, and what was waiting to be saved
-    is sent after all rather than lost with it.
-  */
-  const replacePlan = async (replace: () => Promise<FiveSLayoutPlan>) => {
-    const unsaved = pendingPlanRef.current;
-    cancelPlanSave();
-    try {
-      return await replace();
-    } catch (error) {
-      if (unsaved && !pendingPlanRef.current) {
-        pendingPlanRef.current = unsaved;
-        flushPlanSave();
-      }
-      throw error;
-    }
-  };
-
-  const commitPlan = (nextPlan: FiveSLayoutPlan) => {
-    setPlan(nextPlan);
-    // The floor picker lists `plans`; keep the open one's entry current, or a
-    // renamed floor keeps its old name there until the page is loaded again.
-    setPlans((current) => current.map((item) => (item.id === nextPlan.id ? nextPlan : item)));
-    pendingPlanRef.current = nextPlan;
-
-    if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = window.setTimeout(flushPlanSave, SAVE_DEBOUNCE_MS);
-  };
-
-  const updatePlan = (
-    buildPlan: (current: FiveSLayoutPlan) => FiveSLayoutPlan,
-    options?: { skipHistory?: boolean },
-  ) => {
-    if (!plan) return;
-
-    const nextPlan = {
-      ...buildPlan(plan),
-      updatedAt: new Date().toISOString(),
-    };
-
-    if (!options?.skipHistory) {
-      setHistory((entries) => [...entries.slice(-(HISTORY_LIMIT - 1)), plan]);
-      setFuture([]);
-    }
-
-    commitPlan(nextPlan);
-  };
-
   const undo = () => {
-    if (!plan || !history.length) return;
-
-    const previous = history[history.length - 1];
-    setHistory((entries) => entries.slice(0, -1));
-    setFuture((entries) => [plan, ...entries.slice(0, HISTORY_LIMIT - 1)]);
-    commitPlan(previous);
-    setActionMessage(t('fiveS.ui.msgUndone'));
+    if (planDocument.undo()) setActionMessage(t('fiveS.ui.msgUndone'));
   };
 
   const redo = () => {
-    if (!plan || !future.length) return;
-
-    const [next, ...rest] = future;
-    setFuture(rest);
-    setHistory((entries) => [...entries.slice(-(HISTORY_LIMIT - 1)), plan]);
-    commitPlan(next);
-    setActionMessage(t('fiveS.ui.msgRedone'));
+    if (planDocument.redo()) setActionMessage(t('fiveS.ui.msgRedone'));
   };
 
   const updateZone = (zoneId: string, patch: Partial<FiveSZone>, options?: { skipHistory?: boolean }) => {
@@ -1142,6 +1006,23 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
     setDrawingWall({ from: end, to: end });
   };
 
+  /** Nothing chosen on the floor that was left is still chosen on the one now on the canvas. */
+  const startOn = (opened: FiveSLayoutPlan) => {
+    setSelectedZoneId(opened.zones[0]?.id || '');
+    setSelectedZoneIds([]);
+    setSelectedObjectId('');
+    setSelectedOpeningId('');
+    setSelectedRoomKey('');
+    setStarted(false);
+    setView(FULL_VIEW);
+  };
+
+  /** The server now holds an older drawing of this plan: what was still waiting here must not be saved over it. */
+  const showRestoredVersion = () => {
+    if (plan) planDocument.forgetUnsaved(plan.id);
+    setReloadSignal((value) => value + 1);
+  };
+
   /**
    * Moves the canvas to another floor.
    *
@@ -1151,26 +1032,20 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
   const openPlan = async (id: string) => {
     if (!id || id === plan?.id) return;
 
-    flushPlanSave();
+    planDocument.flush();
     setLoading(true);
 
     try {
-      const opened = await fiveSLayoutService.getPlan(id);
-      setPlan(opened);
-      setPlans((current) => current.map((item) => (item.id === opened.id ? opened : item)));
-      setSelectedZoneId(opened.zones[0]?.id || '');
-      setSelectedObjectId('');
-      setSelectedOpeningId('');
-      setSelectedRoomKey('');
-      setStarted(false);
-      setView(FULL_VIEW);
+      startOn(planDocument.openRead(await fiveSLayoutService.getPlan(id)));
+    } catch {
+      // Said above the page (NotReadNotice); the floor that was open stays open.
     } finally {
       setLoading(false);
     }
   };
 
   const addPlan = async () => {
-    flushPlanSave();
+    planDocument.flush();
 
     let created: FiveSLayoutPlan;
     try {
@@ -1192,11 +1067,8 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
       return;
     }
 
-    setPlans((current) => [...current, created]);
-    setPlan(created);
-    setSelectedZoneId('');
-    setSelectedObjectId('');
-    setStarted(false);
+    planDocument.open(created);
+    startOn(created);
     setActionMessage(t('fiveS.planAdded'));
   };
 
@@ -1208,6 +1080,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
    * is how somebody's building quietly becomes a blank sheet.
    */
   const removePlan = async () => {
+    setRemoving(false);
     if (!plan || plans.length < 2) {
       setActionMessage(t('fiveS.planLastOne'));
       return;
@@ -1226,9 +1099,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
       return;
     }
 
-    const remaining = plans.filter((item) => item.id !== plan.id);
-    setPlans(remaining);
-    setPlan(remaining[0]);
+    startOn(planDocument.drop(plan.id));
     setActionMessage(t('fiveS.planRemoved'));
   };
 
@@ -1488,21 +1359,14 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
   };
 
   const resetPlan = async () => {
-    const previousPlan = plan;
     let nextPlan: FiveSLayoutPlan;
     try {
-      nextPlan = await replacePlan(() => fiveSLayoutService.resetPlan());
+      nextPlan = await planDocument.replace(() => fiveSLayoutService.resetPlan());
     } catch {
       setActionMessage(t('fiveS.ui.msgResetFailed'));
       return;
     }
 
-    if (previousPlan) {
-      setHistory((entries) => [...entries.slice(-(HISTORY_LIMIT - 1)), previousPlan]);
-      setFuture([]);
-    }
-
-    setPlan(nextPlan);
     setSelectedZoneId(nextPlan.zones[0]?.id || '');
     setSelectedObjectId('');
     setActionMessage(t('fiveS.ui.msgReset'));
@@ -1536,13 +1400,6 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
   const clearBackgroundImage = () => {
     updatePlan((current) => ({ ...current, backgroundImage: '' }));
     setActionMessage(t('fiveS.ui.msgBlueprintCleared'));
-  };
-
-  // A pointer drag fires many move events; record one history entry for the whole gesture.
-  const beginDragHistory = () => {
-    if (!plan) return;
-    setHistory((entries) => [...entries.slice(-(HISTORY_LIMIT - 1)), plan]);
-    setFuture([]);
   };
 
   const handleZonePointerDown = (event: React.PointerEvent<SVGRectElement>, zone: FiveSZone) => {
@@ -2577,8 +2434,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
         updatedAt: new Date().toISOString(),
       };
 
-      const savedPlan = await replacePlan(() => fiveSLayoutService.savePlan(nextPlan));
-      setPlan(savedPlan);
+      const savedPlan = await planDocument.replace(() => fiveSLayoutService.savePlan(nextPlan));
       setSelectedZoneId(savedPlan.zones[0]?.id || '');
       setSelectedObjectId('');
       setActionMessage(t('fiveS.ui.msgImported', { zones: savedPlan.zones.length, objects: savedPlan.objects.length }));
@@ -2627,13 +2483,16 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
     setActionMessage(t('fiveS.ui.msgLabelsPrint'));
   };
 
-  if (loading || !plan) {
+  if (loading) {
     return (
       <Card loading title={t('fiveS.title')}>
         <div />
       </Card>
     );
   }
+
+  // Could not be read, which the notice above the page has said (NotReadNotice).
+  if (!plan) return null;
 
   /**
    * A plan with nothing on it is a new workspace, not a broken one.
@@ -2687,7 +2546,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
                 size="sm"
                 icon={Undo2}
                 onClick={undo}
-                disabled={!history.length}
+                disabled={!planDocument.canUndo}
                 title={t('fiveS.ui.undoTitle')}
                 type="button"
               >
@@ -2698,7 +2557,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
                 size="sm"
                 icon={Redo2}
                 onClick={redo}
-                disabled={!future.length}
+                disabled={!planDocument.canRedo}
                 title={t('fiveS.ui.redoTitle')}
                 type="button"
               >
@@ -2732,9 +2591,11 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
               <Button variant="ghost" size="sm" icon={Upload} onClick={() => importInputRef.current?.click()} type="button">
                 {t('fiveS.ui.import')}
               </Button>
-              <Button variant="ghost" size="sm" icon={RotateCcw} onClick={resetPlan} type="button">
-                {t('fiveS.ui.reset')}
-              </Button>
+              {fiveSLayoutService.hasSampleToResetTo() && (
+                <Button variant="ghost" size="sm" icon={RotateCcw} onClick={resetPlan} type="button">
+                  {t('fiveS.ui.reset')}
+                </Button>
+              )}
             </div>
           </details>
         </>
@@ -2764,7 +2625,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
           metresPerUnit={metresPerUnit}
           onOpenPlan={(id) => void openPlan(id)}
           onAddPlan={() => void addPlan()}
-          onRemovePlan={() => void removePlan()}
+          onRemovePlan={() => setRemoving(true)}
           onChange={(change) => updatePlan((current) => ({ ...current, ...change }))}
         />
         )}
@@ -3287,7 +3148,7 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
                 selectedStageGate={selectedStageGate}
                 selectedZone={selectedZone}
                 selectedZonePlace={selectedZonePlace}
-                setReloadSignal={setReloadSignal}
+                onVersionRestored={showRestoredVersion}
                 setSelectedZoneId={setSelectedZoneId}
                 showAuditControls={showAuditControls}
                 updatePlan={updatePlan}
@@ -3335,6 +3196,16 @@ const FiveSFloorPlanSetup: React.FC<FiveSFloorPlanSetupProps> = ({
           strayZones={strayZones}
         />
       </div>
+      <ConfirmDialog
+        isOpen={removing}
+        title={t('fiveS.planRemove')}
+        message={t('fiveS.planRemoveAsk', { name: plan.name, count: plan.zones.length })}
+        confirmLabel={t('fiveS.planRemoveConfirm')}
+        cancelLabel={t('common.cancel')}
+        destructive
+        onConfirm={() => void removePlan()}
+        onCancel={() => setRemoving(false)}
+      />
     </Card>
   );
 };

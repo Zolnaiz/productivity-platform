@@ -586,4 +586,14 @@ describe('fiveSLayoutService demo storage', () => {
 
     expect(plan.openings?.map((opening) => opening.id)).toEqual(['o0']);
   });
+
+  it('never draws the sample office over a real workspace’s building', async () => {
+    // It was sent without saying which plan, and the server put it over whichever it found first.
+    await signInWithToken();
+    const { fiveSLayoutService } = await import('./fiveSLayout.service');
+
+    expect(fiveSLayoutService.hasSampleToResetTo()).toBe(false);
+    await expect(fiveSLayoutService.resetPlan()).rejects.toThrow();
+    expect(apiMocks.patch).not.toHaveBeenCalled();
+  });
 });

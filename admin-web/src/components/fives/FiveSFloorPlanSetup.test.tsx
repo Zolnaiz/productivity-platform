@@ -1,5 +1,5 @@
 /** Unit test for FiveSFloorPlanSetup.tsx: FiveSFloorPlanSetup canvas interactions. */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
 import FiveSFloorPlanSetup from './FiveSFloorPlanSetup';
@@ -16,6 +16,7 @@ const serviceMocks = vi.hoisted(() => ({
   createZone: vi.fn(),
   createObject: vi.fn(),
   resetPlan: vi.fn(),
+  hasSampleToResetTo: vi.fn(),
   getMembers: vi.fn(),
   getDepartments: vi.fn(),
   createTask: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock('../../services/fiveSLayout.service', () => ({
     createZone: serviceMocks.createZone,
     createObject: serviceMocks.createObject,
     resetPlan: serviceMocks.resetPlan,
+    hasSampleToResetTo: serviceMocks.hasSampleToResetTo,
     buildZoneLabelRows: serviceMocks.buildZoneLabelRows,
   },
 }));
@@ -149,6 +151,7 @@ describe('FiveSFloorPlanSetup canvas interactions', () => {
     serviceMocks.getPlan.mockResolvedValue(buildPlan());
     serviceMocks.getPlans.mockImplementation(async () => [await serviceMocks.getPlan()]);
     serviceMocks.savePlan.mockResolvedValue(undefined);
+    serviceMocks.hasSampleToResetTo.mockReturnValue(true);
     serviceMocks.getAuditRuns.mockResolvedValue([]);
     serviceMocks.listAttachments.mockResolvedValue([]);
     serviceMocks.buildZoneLabelRows.mockReturnValue([]);
@@ -1752,6 +1755,7 @@ describe('FiveSFloorPlanSetup canvas interactions', () => {
       await screen.findByText('Plant · 1st floor · Machine shop');
 
       fireEvent.click(screen.getByLabelText('Remove this floor plan'));
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }));
 
       await waitFor(() => expect(serviceMocks.deletePlan).toHaveBeenCalledWith('l1'));
     });
@@ -1775,6 +1779,78 @@ describe('FiveSFloorPlanSetup canvas interactions', () => {
       fireEvent.change(floor, { target: { value: 'Mezzanine' } });
 
       expect(await screen.findByDisplayValue('Mezzanine')).toBeTruthy();
+    });
+
+    /** Opens the other floor from the picker, as somebody going through the building does. */
+    const openUpstairs = async () => {
+      serviceMocks.getPlan.mockResolvedValue(upstairs);
+      fireEvent.change(screen.getByDisplayValue('Plant · 1st floor · Machine shop'), { target: { value: 'l2' } });
+      expect(await screen.findByDisplayValue('2nd floor')).toBeTruthy();
+    };
+
+    it('does not undo one floor while another is open', async () => {
+      // Undo went on holding the first floor's steps: pressed on the second, it brought the first one back on to the
+      // canvas as it had been, and saved it so.
+      renderEditor();
+      await screen.findByText('Plant · 1st floor · Machine shop');
+      fireEvent.change(screen.getByDisplayValue('1st floor'), { target: { value: 'Ground' } });
+      await screen.findByText('Plant · Ground · Machine shop');
+      serviceMocks.getPlan.mockResolvedValue(upstairs);
+      fireEvent.change(screen.getByLabelText('Floor plan'), { target: { value: 'l2' } });
+      expect(await screen.findByDisplayValue('2nd floor')).toBeTruthy();
+
+      fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveProperty('disabled', true);
+      expect(screen.getByDisplayValue('2nd floor')).toBeTruthy();
+    });
+
+    it('stays on the open floor when the plans are read again', async () => {
+      // An audit recorded beside the map reads them again, and the editor went to the first floor each time.
+      const editor = (refreshKey: number) => (
+        <ThemeProvider><FiveSFloorPlanSetup refreshKey={refreshKey} /></ThemeProvider>
+      );
+      const { rerender } = render(editor(0));
+      await screen.findByText('Plant · 1st floor · Machine shop');
+      await openUpstairs();
+
+      rerender(editor(1));
+
+      await waitFor(() => expect(serviceMocks.getPlans).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect((screen.getByLabelText('Floor plan') as HTMLSelectElement).value).toBe('l2'));
+    });
+
+    it('keeps an unsaved change of the floor that was left, to be sent again', async () => {
+      // It waited in the same place as the next floor's first change, which replaced it.
+      serviceMocks.savePlan.mockRejectedValueOnce(new Error('offline'));
+      renderEditor();
+      await screen.findByText('Plant · 1st floor · Machine shop');
+      fireEvent.change(screen.getByDisplayValue('1st floor'), { target: { value: 'Ground' } });
+      serviceMocks.getPlan.mockResolvedValue(upstairs);
+      fireEvent.change(screen.getByLabelText('Floor plan'), { target: { value: 'l2' } });
+      fireEvent.change(await screen.findByDisplayValue('2nd floor'), { target: { value: 'Top' } });
+
+      const saved = () => serviceMocks.savePlan.mock.calls.slice(1).map(([plan]) => `${plan.id} ${plan.floor}`).sort();
+      await waitFor(() => expect(saved()).toEqual(['l1 Ground', 'l2 Top']), { timeout: 3000 });
+    });
+
+    it('asks before removing a floor', async () => {
+      renderEditor();
+      await screen.findByText('Plant · 1st floor · Machine shop');
+
+      fireEvent.click(screen.getByLabelText('Remove this floor plan'));
+      expect(serviceMocks.deletePlan).not.toHaveBeenCalled();
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+      expect(serviceMocks.deletePlan).not.toHaveBeenCalled();
+    });
+
+    it('offers the sample drawing only where there is no real workspace to draw over', async () => {
+      serviceMocks.hasSampleToResetTo.mockReturnValue(false);
+      renderEditor();
+      await screen.findByText('Plant · 1st floor · Machine shop');
+
+      expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
     });
   });
 });

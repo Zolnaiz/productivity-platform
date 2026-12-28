@@ -502,18 +502,19 @@ export const fiveSLayoutService = {
     const plan = withRooms(unstamped);
     return hasRealAccessToken() ? inTurn(copyKey(plan), () => sendPlan(plan)) : savePlan(plan);
   },
+
+  /**
+   * Whether `resetPlan` has anything to go back to: only the demo starts from a sample drawing.
+   *
+   * A real workspace starts empty. Reset there wrote the sample office over one of its buildings, whichever the
+   * server found first, so it is neither offered nor done.
+   */
+  hasSampleToResetTo: () => !hasRealAccessToken(),
+
   resetPlan: async () => {
+    if (hasRealAccessToken()) throw new Error('A real workspace has no sample plan to reset to.');
     writeDemoPlans(defaultPlans().map((plan) => ({ ...plan, updatedAt: now() })));
-    const plan = readPlan();
-
-    if (!hasRealAccessToken()) {
-      return plan;
-    }
-
-    return fallback<FiveSLayoutPlan>(
-      async () => patch<FiveSLayoutPlan>('/five-s-layout', withoutServerFields(plan)),
-      plan,
-    ).then(normalizePlan);
+    return readPlan();
   },
   createZone,
   createObject,
