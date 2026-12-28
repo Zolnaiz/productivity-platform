@@ -11,6 +11,7 @@ export const RAISED_WORDING: Record<MailLanguage, Record<string, string>> = {
   en: {
     'raised.deletionRequested': 'Account deletion requested: {{name}}',
     'raised.ideaApproved': 'Your idea was taken up: {{title}}',
+    'raised.handedIn': 'Work to check: {{title}}',
     'raised.deliverableSubmitted': 'Documents to review: {{title}}',
     'raised.deliverableApproved': 'Your documents were approved: {{title}}',
     'raised.deliverableReturned': 'Your documents were returned: {{title}}',
@@ -55,6 +56,7 @@ export const RAISED_WORDING: Record<MailLanguage, Record<string, string>> = {
   mn: {
     'raised.deletionRequested': 'Бүртгэл устгах хүсэлт ирлээ: {{name}}',
     'raised.ideaApproved': 'Таны санааг хэрэгжүүлэхээр шийдлээ: {{title}}',
+    'raised.handedIn': 'Шалгуулахаар өгсөн ажил: {{title}}',
     'raised.deliverableSubmitted': 'Хянах баримт ирлээ: {{title}}',
     'raised.deliverableApproved': 'Таны баримт батлагдлаа: {{title}}',
     'raised.deliverableReturned': 'Таны баримтыг буцаалаа: {{title}}',

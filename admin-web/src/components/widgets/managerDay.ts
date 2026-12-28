@@ -74,6 +74,7 @@ export type Decision =
   | { kind: 'unassigned'; id: string; task: WorkTask }
   | { kind: 'request'; id: string; request: ApprovalRequest; waited: number }
   | { kind: 'review'; id: string; task: WorkTask; waited: number }
+  | { kind: 'handedIn'; id: string; task: WorkTask; waited: number }
   | { kind: 'idea'; id: string; idea: Idea }
   | { kind: 'stalled'; id: string; task: WorkTask; idle: number }
   | { kind: 'expense'; id: string; expense: ExpenseItem };
@@ -97,11 +98,16 @@ export const decisionsFor = (day: HomeDay, me: string, today: string, canReviewD
       .filter((task) => task.reviewStatus === 'submitted' && task.assigneeId !== me)
       .map((task): Decision & { kind: 'review' } => ({ kind: 'review', id: `review-${task.id}`, task, waited: daysSince(task.submittedAt, today) }))
       .sort((a, b) => b.waited - a.waited),
+    // Handed in without documents: the review of documents above has its own line and its own rules.
+    tasks
+      .filter((task) => task.status === 'review' && task.reviewStatus !== 'submitted' && task.assigneeId && task.assigneeId !== me)
+      .map((task): Decision & { kind: 'handedIn' } => ({ kind: 'handedIn', id: `handed-in-${task.id}`, task, waited: daysSince(task.updatedAt, today) }))
+      .sort((a, b) => b.waited - a.waited),
     (day.ideas ?? [])
       .filter((idea) => idea.status === 'submitted' && idea.authorId !== me)
       .map((idea) => ({ kind: 'idea', id: `idea-${idea.id}`, idea })),
     tasks
-      .filter((task) => isFix(task) && isCommitted(task) && task.assigneeId && daysSince(task.updatedAt ?? task.createdAt, today) >= STALLED_AFTER_DAYS)
+      .filter((task) => isFix(task) && isCommitted(task) && task.status !== 'review' && task.assigneeId && daysSince(task.updatedAt ?? task.createdAt, today) >= STALLED_AFTER_DAYS)
       .map((task): Decision & { kind: 'stalled' } => ({ kind: 'stalled', id: `stalled-${task.id}`, task, idle: daysSince(task.updatedAt ?? task.createdAt, today) }))
       .sort((a, b) => b.idle - a.idle),
     (day.expenses ?? [])

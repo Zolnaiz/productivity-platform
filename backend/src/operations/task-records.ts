@@ -17,6 +17,7 @@ import { Project } from './entities/project.entity';
 import { TaskSource, TaskStatus, WorkTask } from './entities/task.entity';
 import { FiveSRecords } from './five-s-records';
 import { NotificationsService } from './notifications.service';
+import { reviewerToTell } from './deliverables';
 import { assertMember, assertOwnProject, isMember, OrganizationScope } from './organization-scope';
 import { completionRefusal, startsNow } from './project-plan';
 import { stampCompletion, withoutCompletionDate } from './task-completion';
@@ -305,6 +306,9 @@ export class TaskRecords {
     if (saved.assigneeId && saved.assigneeId !== assigneeBefore) {
       await this.tellTheAssignee(saved, user);
     }
+    if (saved.status === TaskStatus.REVIEW && statusBefore !== TaskStatus.REVIEW) {
+      await this.tellWhoAskedForIt(saved, user);
+    }
     if (saved.status === TaskStatus.DONE && statusBefore !== TaskStatus.DONE) {
       await this.tellWhoCanStartNow(saved, user);
     }
@@ -314,6 +318,32 @@ export class TaskRecords {
       return { ...saved, assignmentRequest: { id: request.id, approverId: request.approverId } };
     }
     return saved;
+  }
+
+  /**
+   * Work handed in waits for whoever gave it out (deliverables.ts reviewerToTell, the same person who hears about
+   * its documents); without this it sat in the review column until they happened to look. The source id carries the
+   * moment, because work returned and handed in again is a new thing to be told. Managers see it on their home page
+   * too (admin-web managerDay.ts decisionsFor). A failed delivery never undoes the hand-in.
+   */
+  private async tellWhoAskedForIt(task: WorkTask, user: CurrentUser) {
+    const reviewer = reviewerToTell(task, user?.id ?? '');
+    if (!reviewer) return;
+    try {
+      await this.deps.notifications.notify({
+        userId: reviewer,
+        organizationId: task.organizationId,
+        title: `Work to check: ${task.title}`,
+        titleKey: 'raised.handedIn',
+        titleParams: { title: task.title },
+        body: '',
+        link: `/tasks/${task.id}`,
+        sourceType: 'work_task_review',
+        sourceId: `${task.id}:handedIn:${Date.now()}`,
+      });
+    } catch {
+      // Deliberately silent: the work is handed in either way.
+    }
   }
 
   /**

@@ -160,10 +160,11 @@ const DecisionList: React.FC<DecisionListProps> = ({ day, failed, change, assign
           ),
         };
       }
-      case 'review': {
+      case 'review':
+      case 'handedIn': {
         const { task, waited } = decision;
         return {
-          kind: t('decisions.kind.review'),
+          kind: t(`decisions.kind.${decision.kind}`),
           title: raisedTitle(task, t),
           about: [nameOf(task.assigneeId), waited ? t('decisions.waited', { count: waited }) : t('decisions.sentToday')].join(', '),
           buttons: open(task.id, t('decisions.review')),
