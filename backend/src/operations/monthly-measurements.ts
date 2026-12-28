@@ -47,6 +47,8 @@ interface MeasurementRecords {
   weeklyCheckins?: Array<{ userId?: string; week?: string }>;
   /** Who is expected to write one: ids of the reader, or of the team's active members (K6). */
   checkinPeople?: string[];
+  /** The day each person's account was opened (YYYY-MM-DD); nobody owes a check-in for a week before it. */
+  joinedOn?: Record<string, string>;
 }
 
 /** One number that a reader can trace back: the record, and what it contributed. */
@@ -170,7 +172,7 @@ export const monthlyMeasurements = (
   const linkedLogs = records.workLogs.filter((log) => hasLink(log.projectId) || hasLink(log.taskId)).length;
   const late = lateWork(records.lateCandidates, referenceDay, timeZone);
   const fixes = fixClosure(records.completedTasks, period, timeZone);
-  const checkins = checkinRate(records.weeklyCheckins, records.checkinPeople, period, referenceDay);
+  const checkins = checkinRate(records.weeklyCheckins, records.checkinPeople, period, referenceDay, records.joinedOn);
 
   return {
     version: 2 as const,
@@ -314,7 +316,8 @@ export const fixClosure = (completed: MeasuredTask[], span: string | Period, tim
 /**
  * K6: person-weeks with a check-in / person-weeks expected × 100. The weeks are the
  * Mondays in the month (or period) that have started by the reference day; the people
- * are those expected to write one. Check-ins from anyone else, or for another week,
+ * are those expected to write one, from the week they joined; a week written all the
+ * same (an imported one) still counts. Check-ins from anyone else, or for another week,
  * are excluded.
  */
 export const checkinRate = (
@@ -322,6 +325,7 @@ export const checkinRate = (
   people: string[] | undefined,
   span: string | Period,
   referenceDay: string,
+  joinedOn: Record<string, string> = {},
 ) => {
   if (!checkins || !people) {
     return { measurement: { value: null, numerator: 0, denominator: 0, excluded: 0 }, missing: [] as Array<{ userId: string; week: string }> };
@@ -339,7 +343,10 @@ export const checkinRate = (
   }
   const missing: Array<{ userId: string; week: string }> = [];
   for (const userId of expected) {
-    for (const week of weeks) if (!written.has(`${userId}|${week}`)) missing.push({ userId, week });
+    for (const week of weeks) {
+      const joinedLater = joinedOn[userId] !== undefined && daysBetween(week, joinedOn[userId]) > 6;
+      if (!joinedLater && !written.has(`${userId}|${week}`)) missing.push({ userId, week });
+    }
   }
-  return { measurement: measurement(written.size, expected.size * weeks.length, excluded), missing };
+  return { measurement: measurement(written.size, written.size + missing.length, excluded), missing };
 };

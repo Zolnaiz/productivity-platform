@@ -1,5 +1,6 @@
 /** Unit test for ZoneAuditWalk.tsx: walking a checklist in the area it is about. */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ZoneAuditWalk from './ZoneAuditWalk';
 import { FiveSLayoutPlan, FiveSZone } from '../../types/fiveS.types';
@@ -7,6 +8,11 @@ import { FiveSLayoutPlan, FiveSZone } from '../../types/fiveS.types';
 const serviceMocks = vi.hoisted(() => ({
   getAuditTemplates: vi.fn(),
   createAuditRun: vi.fn(),
+}));
+
+const may = vi.hoisted(() => ({ create: false }));
+vi.mock('../../contexts/AuthContext', () => ({
+  useAuth: () => ({ hasPermission: (permission: string) => may.create && permission === 'templates:create' }),
 }));
 
 vi.mock('../../services/operations.service', () => ({
@@ -46,6 +52,7 @@ const renderWalk = (props: Partial<React.ComponentProps<typeof ZoneAuditWalk>> =
       onClose={vi.fn()}
       {...props}
     />,
+    { wrapper: MemoryRouter },
   );
 
 describe('walking a checklist in the area it is about', () => {
@@ -140,6 +147,19 @@ describe('walking a checklist in the area it is about', () => {
     renderWalk();
 
     expect(await screen.findByText(/No 5S checklist/)).toBeTruthy();
+    expect(screen.getByText('Ask an administrator to add one.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Choose a checklist' })).toBeNull();
+  });
+
+  it('takes whoever may add a checklist to the ready ones', async () => {
+    serviceMocks.getAuditTemplates.mockResolvedValue([]);
+    may.create = true;
+    try {
+      renderWalk();
+      expect((await screen.findByRole('link', { name: 'Choose a checklist' })).getAttribute('href')).toBe('/audit-templates');
+    } finally {
+      may.create = false;
+    }
   });
 
   it('says so when the checklist could not be loaded', async () => {

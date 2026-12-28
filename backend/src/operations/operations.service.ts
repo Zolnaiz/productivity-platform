@@ -687,7 +687,7 @@ export class OperationsService {
       this.weeklyCheckins?.find?.({ where: organization }),
       this.users?.find?.({
         where: organization,
-        select: { id: true, role: true, isActive: true } as never,
+        select: { id: true, role: true, isActive: true, createdAt: true } as never,
       }),
     ]);
 
@@ -701,7 +701,7 @@ export class OperationsService {
       expenses,
       dailyGoals,
       weeklyCheckins,
-      members: members?.map((member) => ({ id: member.id, role: member.role, isActive: member.isActive })),
+      members: members?.map((member) => ({ id: member.id, role: member.role, isActive: member.isActive, createdAt: member.createdAt })),
     };
   }
 
