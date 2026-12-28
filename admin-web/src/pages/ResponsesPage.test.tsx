@@ -65,7 +65,7 @@ const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElem
 describe('ResponsesPage', () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
-    auth.permissions = new Set(['audits:update', 'tasks:create']);
+    auth.permissions = new Set(['audits:create', 'audits:update', 'tasks:create']);
     mocks.getResponses.mockResolvedValue([]);
     // The draft is listed first; the form still opens on the published one.
     mocks.getTemplates.mockResolvedValue([draft, safety]);
@@ -200,6 +200,14 @@ describe('ResponsesPage', () => {
       ),
     );
     expect(await screen.findByText('Improvement task created from the response.')).toBeTruthy();
+  });
+
+  it('shows a reader the answers without a form to answer in', async () => {
+    auth.permissions = new Set();
+    mocks.getResponses.mockResolvedValue([response()]);
+    render(<ResponsesPage />);
+    expect(await screen.findByText('Bold T')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Submit response' })).toBeNull();
   });
 
   it('offers no improvement task for a response that met the mark', async () => {
