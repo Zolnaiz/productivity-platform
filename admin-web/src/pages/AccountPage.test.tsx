@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
 
 // E-mail choices have their own test (EmailChoices.test.tsx).
 vi.mock('../components/notifications/EmailChoices', () => ({ default: () => null }));
+// So does the address (ChangeEmailCard.test.tsx).
+vi.mock('../components/people/ChangeEmailCard', () => ({ default: () => null }));
 // Leave has its own test (LeavePanel.test.tsx); here it would only reach for a server.
 vi.mock('../components/people/LeavePanel', () => ({ default: () => null }));
 vi.mock('../services/auth.service', () => ({

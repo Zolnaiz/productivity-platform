@@ -220,7 +220,8 @@ export class UsersService {
 
   private async applyEdit(user: User, updateUserDto: UpdateUserDto, actorId?: string) {
     const positionBefore = user.position ?? null;
-    if (updateUserDto.email && updateUserDto.email !== user.email) {
+    const readdressed = Boolean(updateUserDto.email) && normalizeEmail(updateUserDto.email!) !== user.email;
+    if (updateUserDto.email && readdressed) {
       const holder = await this.addressHolder(updateUserDto.email);
       if (holder && holder.id !== user.id) {
         if (!holder.deletedAt) throw new ConflictException('Email already in use');
@@ -234,6 +235,9 @@ export class UsersService {
         user[field] = value;
       }
     }
+
+    // Nobody has answered from the new address yet, and a reset link still lying in the old mailbox must not open this.
+    if (readdressed) Object.assign(user, { emailVerified: false, resetPasswordToken: null, resetPasswordExpires: null });
 
     if (updateUserDto.language !== undefined) {
       user.language = updateUserDto.language || null;
@@ -251,8 +255,26 @@ export class UsersService {
   async update(id: string, updateUserDto: UpdateUserDto, currentUser: any) {
     const user = await this.findOne(id, currentUser);
     this.assertOutranks(user, currentUser);
+    if (user.id === currentUser?.id) this.refuseOwnAddress(user, updateUserDto);
 
     return this.applyEdit(user, updateUserDto, currentUser?.id);
+  }
+
+  /**
+   * One's own address changes only with the password (changeEmail): a device left open could otherwise be used to move
+   * the address, have the password reset there, and keep the account.
+   */
+  private refuseOwnAddress(user: User, { email }: UpdateUserDto) {
+    if (email && normalizeEmail(email) !== user.email) throw apiError(ErrorCode.AuthCurrentPasswordWrong);
+  }
+
+  /** Moves the account to another address, for whoever knows its password. */
+  async changeEmail(userId: string, currentPassword: string, email: string) {
+    const user = await this.findById(userId);
+    if (!user) throw apiError(ErrorCode.AuthUserNotFound);
+    if (!(await bcrypt.compare(currentPassword, user.password))) throw apiError(ErrorCode.AuthCurrentPasswordWrong);
+
+    return this.applyEdit(user, { email });
   }
 
   async updateProfile(userId: string, updateUserDto: UpdateUserDto) {
@@ -261,6 +283,7 @@ export class UsersService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
+    this.refuseOwnAddress(user, updateUserDto);
 
     return this.applyEdit(user, updateUserDto);
   }
@@ -319,6 +342,12 @@ export class UsersService {
       resetPasswordToken: tokenHash,
       resetPasswordExpires: expiresAt,
     });
+  }
+
+  /** Marks the address as confirmed while it is still the account's; answers whether it is. */
+  async markEmailVerified(userId: string, email: string) {
+    const { affected } = await this.usersRepository.update({ id: userId, email }, { emailVerified: true });
+    return Boolean(affected);
   }
 
   findByResetToken(tokenHash: string) {

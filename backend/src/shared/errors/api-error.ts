@@ -41,6 +41,7 @@ export const ErrorCode = {
   /** Self-registration is switched off (ALLOW_REGISTRATION=false): join by invitation. */
   RegistrationClosed: 'REGISTRATION_CLOSED',
   PasswordResetInvalid: 'PASSWORD_RESET_INVALID',
+  EmailConfirmationInvalid: 'EMAIL_CONFIRMATION_INVALID',
   AuthCurrentPasswordWrong: 'AUTH_CURRENT_PASSWORD_WRONG',
   ResourceNotFound: 'RESOURCE_NOT_FOUND',
   ValidationFailed: 'VALIDATION_FAILED',
@@ -163,6 +164,10 @@ const definitions: Record<ErrorCode, ErrorDefinition> = {
   [ErrorCode.PasswordResetInvalid]: {
     exception: BadRequestException,
     message: 'This password reset link is not valid or has expired',
+  },
+  [ErrorCode.EmailConfirmationInvalid]: {
+    exception: BadRequestException,
+    message: 'This confirmation link is not valid or has expired',
   },
   // 400 rather than 401: the caller is signed in, and a 401 makes the client
   // try to refresh a session that is perfectly good.

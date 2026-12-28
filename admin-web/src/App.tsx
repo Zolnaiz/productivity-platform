@@ -57,6 +57,7 @@ const UsabilityPage = lazy(() => import("./pages/UsabilityPage"));
 const HelpPage = lazy(() => import("./pages/HelpPage"));
 const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
+const ConfirmEmailPage = lazy(() => import("./pages/ConfirmEmailPage"));
 const AcceptInvitationPage = lazy(() => import("./pages/AcceptInvitationPage"));
 const OrganizationsPage = lazy(() => import("./pages/OrganizationsPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
@@ -85,6 +86,7 @@ function App() {
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+              <Route path="/confirm-email/:token" element={<ConfirmEmailPage />} />
               <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
 
               {/* On a television: no menu around it. */}
