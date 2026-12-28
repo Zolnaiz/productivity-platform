@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:productivity_mobile/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:productivity_mobile/screens/profile_screen.dart';
+import 'package:productivity_mobile/services/api_service.dart';
+import 'package:productivity_mobile/services/push_registrar.dart';
 
 import 'support/fake_api.dart';
 
@@ -136,4 +138,43 @@ void main() {
     expect(tokens.values['access_token'], 'new-access');
     expect(tokens.values['refresh_token'], 'new-refresh');
   });
+
+  testWidgets('signs out the other devices, stays in, and goes on getting notices here', (tester) async {
+    final (api, adapter, tokens) = await makeApi((request) => jsonReply(envelope(switch (request.path) {
+          '/auth/me' => {'id': 'u1', 'firstName': 'Bat', 'lastName': 'Dorj'},
+          '/auth/logout-others' => {'access_token': 'new-access', 'refresh_token': 'new-refresh'},
+          _ => <String, dynamic>{},
+        })));
+    final push = _CountingPush(api);
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      supportedLocales: const [Locale('en'), Locale('mn')],
+      localizationsDelegates: testDelegates,
+      home: ChangeNotifierProvider(create: (_) => AuthProvider(push: push), child: ProfileScreen(api: api)),
+    ));
+    await tester.pumpAndSettle();
+    final before = push.registered;
+
+    await tester.scrollUntilVisible(find.byKey(const Key('profile-logout-others')), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.byKey(const Key('profile-logout-others')));
+    await settleUntil(tester, () => push.registered > before);
+
+    expect(adapter.requests.where((r) => r.path == '/auth/logout-others'), hasLength(1));
+    expect(tokens.values['access_token'], 'new-access');
+    expect(push.registered, before + 1);
+    expect(find.text('Signed out on all other devices'), findsOneWidget);
+  });
+}
+
+/// Counts the times this phone was registered for push.
+class _CountingPush extends PushRegistrar {
+  _CountingPush(ApiService api) : super(api, null);
+  int registered = 0;
+
+  @override
+  Future<bool> signedIn() async {
+    registered++;
+    return true;
+  }
 }
