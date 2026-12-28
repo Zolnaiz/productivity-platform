@@ -265,9 +265,30 @@ describe('UC-07 Хувийн бүртгэлээ удирдах (manage own accou
     expect(String(out.headers['set-cookie']?.[0] ?? '')).toMatch(/^pp_refresh=;/);
     expect((await team.anonymous.post('/auth/refresh', {}).set('X-Session-Cookie', 'true')).status).toBe(401);
 
-    // Signing out ends the account's every session, the one the other tests use included.
-    expect((await team.manager.get('/tasks')).status).toBe(401);
-    team.manager.adopt(data(await team.anonymous.post('/auth/login', { email: me.email, password: 'Password123' })));
+    // The device that signed out is out, with either of its tokens; the person's other one goes on.
+    const own = await team.anonymous.post('/auth/refresh', {}).set('X-Session-Cookie', 'true').set('Cookie', cookie.split(';')[0]);
+    expect(own.status).toBe(401);
+    const access = `Bearer ${data(refreshed).access_token}`;
+    expect((await team.anonymous.get('/tasks').set('Authorization', access)).status).toBe(401);
+    expect((await team.anonymous.get('/auth/me').set('Authorization', access)).status).toBe(401);
+    expect((await team.manager.get('/tasks')).status).toBe(200);
+  });
+
+  it('alternative: a person who lost a phone signs out every other device and stays signed in here', async () => {
+    const me = data(await team.manager.get('/auth/me'));
+    const phone = data(await team.anonymous.post('/auth/login', { email: me.email, password: 'Password123' }));
+    // Two sign-outs in a row: the second must not forget the first, nor saving the person bring either back.
+    const left = data(await team.anonymous.post('/auth/login', { email: me.email, password: 'Password123' }));
+    expect((await team.anonymous.post('/auth/logout', {}).set('Authorization', `Bearer ${left.access_token}`)).status).toBe(200);
+    expect((await team.manager.patch('/users/profile/me', { phone: '+97699001122' })).status).toBe(200);
+    expect((await team.anonymous.post('/auth/refresh', { refreshToken: left.refresh_token })).status).toBe(401);
+    expect((await team.anonymous.post('/auth/refresh', { refreshToken: phone.refresh_token })).status).toBe(200);
+
+    const here = await team.manager.post('/auth/logout-others', {});
+    expect(here.status).toBe(200);
+    expect((await team.anonymous.post('/auth/refresh', { refreshToken: phone.refresh_token })).status).toBe(401);
+    team.manager.adopt(data(here));
+    expect((await team.manager.get('/tasks')).status).toBe(200);
   });
 
   it('alternative: a password change ends every other session, and keeps the one that made it', async () => {

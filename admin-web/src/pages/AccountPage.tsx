@@ -13,7 +13,7 @@ import EmailChoices from '../components/notifications/EmailChoices';
 import LeavePanel from '../components/people/LeavePanel';
 
 /**
- * UC-07: a person's own name, phone, language and password, and (FR-21) the
+ * UC-07: a person's own name, phone, language and password, signing out their other devices, and (FR-21) the
  * request to have the account deleted. The phone offers the same request in
  * its account menu; the privacy policy (/privacy) points to both.
  */
@@ -30,6 +30,8 @@ const AccountPage: React.FC = () => {
   const [newPassword, setNewPassword] = useState('');
   const [detailsError, setDetailsError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [othersError, setOthersError] = useState<string | null>(null);
+  const [endingOthers, setEndingOthers] = useState(false);
   const [confirmingDeletion, setConfirmingDeletion] = useState(false);
   const [requestingDeletion, setRequestingDeletion] = useState(false);
   const [deletionError, setDeletionError] = useState<string | null>(null);
@@ -62,6 +64,19 @@ const AccountPage: React.FC = () => {
       toast.success(t('account.passwordChanged'));
     } catch (error) {
       setPasswordError(apiErrorMessage(error, t));
+    }
+  };
+
+  const logoutOthers = async () => {
+    setOthersError(null);
+    setEndingOthers(true);
+    try {
+      await authService.logoutOthers();
+      toast.success(t('account.othersDone'));
+    } catch (error) {
+      setOthersError(apiErrorMessage(error, t));
+    } finally {
+      setEndingOthers(false);
     }
   };
 
@@ -144,6 +159,21 @@ const AccountPage: React.FC = () => {
           )}
           <Button type="submit">{t('account.changePassword')}</Button>
         </form>
+      </Card>
+
+      <Card>
+        <div className="space-y-4">
+          <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t('account.others')}</h2>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t('account.othersExplain')}</p>
+          {othersError && (
+            <p className="text-sm text-red-700 dark:text-red-400" role="alert">
+              {othersError}
+            </p>
+          )}
+          <Button type="button" variant="secondary" disabled={endingOthers} onClick={logoutOthers}>
+            {t('account.othersEnd')}
+          </Button>
+        </div>
       </Card>
 
       {/* Which notifications also come by e-mail (§2). */}

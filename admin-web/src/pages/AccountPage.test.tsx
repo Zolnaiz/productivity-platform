@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   updateOwnProfile: vi.fn(),
   changePassword: vi.fn(),
   requestAccountDeletion: vi.fn(),
+  logoutOthers: vi.fn(),
   refreshUser: vi.fn(),
   toastSuccess: vi.fn(),
 }));
@@ -22,6 +23,7 @@ vi.mock('../services/auth.service', () => ({
     updateOwnProfile: mocks.updateOwnProfile,
     changePassword: mocks.changePassword,
     requestAccountDeletion: mocks.requestAccountDeletion,
+    logoutOthers: mocks.logoutOthers,
   },
 }));
 vi.mock('../contexts/AuthContext', () => ({
@@ -69,6 +71,20 @@ describe('AccountPage', () => {
 
     expect(mocks.changePassword).toHaveBeenCalledWith({ currentPassword: 'wrong', newPassword: 'Secret123' });
     expect((await screen.findByRole('alert')).textContent).toContain('current password is incorrect');
+  });
+
+  it('signs out the other devices, and says when it could not', async () => {
+    mocks.logoutOthers.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+    renderPage();
+    const button = screen.getByRole('button', { name: 'Sign out my other devices' });
+
+    await userEvent.click(button);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+
+    await userEvent.click(button);
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('Signed out on all other devices'));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   // FR-21: the request reaches the administrators only once it is confirmed.

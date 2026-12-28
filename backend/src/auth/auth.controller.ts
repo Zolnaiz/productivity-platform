@@ -89,7 +89,15 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async logout(@Request() req, @Res({ passthrough: true }) res) {
     clearRefreshCookie(res, this.secureCookies);
-    return this.authService.logout(req.user.id);
+    return this.authService.logout(req.user.id, req.user.sessionId);
+  }
+
+  /** For a lost phone, or a computer left signed in: ends every other session; this device goes on with a new one. */
+  @UseGuards(JwtAuthGuard)
+  @Post('logout-others')
+  @HttpCode(HttpStatus.OK)
+  async logoutOthers(@Request() req, @Res({ passthrough: true }) res) {
+    return deliverSession(req, res, await this.authService.logoutOthers(req.user.id), this.secureCookies);
   }
 
   @UseGuards(JwtAuthGuard)

@@ -293,6 +293,26 @@ export class UsersService {
     await this.usersRepository.update(userId, { tokenVersion: () => 'token_version + 1' });
   }
 
+  /** Ends one sign-in, and forgets the ended ones whose tokens have run out since. One statement, safe against another. */
+  async endSession(userId: string, sessionId: string, tokensEndAt: number) {
+    await this.usersRepository.query(
+      `UPDATE users
+          SET ended_sessions = jsonb_build_object($2::text, $3::bigint) || COALESCE(
+            (SELECT jsonb_object_agg(key, value) FROM jsonb_each(ended_sessions)
+              WHERE value::text::bigint > extract(epoch FROM now())), '{}')
+        WHERE id = $1`,
+      [userId, sessionId, tokensEndAt],
+    );
+  }
+
+  /**
+   * Stops notices to the person's phones: when every session ends because one may be in the wrong hands, a lost phone
+   * must not go on showing them. A phone that signs in again registers again (operations/push.service.ts).
+   */
+  async forgetPhones(userId: string) {
+    await this.usersRepository.query('DELETE FROM push_devices WHERE user_id = $1', [userId]);
+  }
+
   /** Stores the hash of a reset token. One live token per account: a new request replaces the old. */
   async setResetToken(userId: string, tokenHash: string, expiresAt: Date) {
     await this.usersRepository.update(userId, {

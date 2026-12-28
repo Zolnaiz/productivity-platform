@@ -74,7 +74,7 @@ describe('AuthController', () => {
   });
 
   it('uses the authenticated user id for logout and password changes', async () => {
-    const request = { user: { id: 'user-1' } };
+    const request = { user: { id: 'user-1', sessionId: 'phone' } };
 
     await controller.logout(request, response());
     await controller.changePassword(request, {
@@ -82,7 +82,7 @@ describe('AuthController', () => {
       newPassword: 'new-password',
     });
 
-    expect(authService.logout).toHaveBeenCalledWith('user-1');
+    expect(authService.logout).toHaveBeenCalledWith('user-1', 'phone');
     expect(authService.changePassword).toHaveBeenCalledWith('user-1', 'old-password', 'new-password');
   });
 

@@ -25,7 +25,7 @@ export const EXPORTED: Record<string, ExportedTable> = {
   users: {
     mn: 'Ажилтнууд',
     en: 'People',
-    without: ['password', 'verification_token', 'reset_password_token', 'reset_password_expires', 'token_version'],
+    without: ['password', 'verification_token', 'reset_password_token', 'reset_password_expires', 'token_version', 'ended_sessions'],
   },
   // A birth year is shown to others only when its owner says so; the last two are the person's own settings.
   person_profiles: {
