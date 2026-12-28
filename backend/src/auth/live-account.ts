@@ -14,11 +14,29 @@ export const assertOrganizationOpen = (user: Pick<User, 'organization'>) => {
   if (user.organization?.isActive === false) throw apiError(ErrorCode.AuthOrganizationSuspended);
 };
 
-/** Returns the account a verified token belongs to, or refuses. `ver` is absent from tokens issued before it existed. */
-export const assertLive = (user: User | null, token: { ver?: number }): User => {
+/** What a verified token says of the sign-in it came from. `ver` and `sid` are absent from tokens issued before each existed. */
+export interface SessionToken {
+  ver?: number;
+  sid?: string;
+  iat?: number;
+}
+
+/**
+ * Which sign-in a token belongs to: one per device, kept when its tokens are renewed. A token from before sign-ins had
+ * ids is told apart by when it was issued, so it can be ended too.
+ */
+export const sessionOf = (token: SessionToken) => token.sid ?? `issued-${token.iat ?? 0}`;
+
+/** Whether the person signed this device out. */
+export const isEnded = (user: Pick<User, 'endedSessions'>, token: SessionToken) => sessionOf(token) in (user.endedSessions ?? {});
+
+/** Returns the account a verified token belongs to, or refuses. */
+export const assertLive = (user: User | null, token: SessionToken): User => {
   if (!user) throw apiError(ErrorCode.AuthUserNotFound);
   if (!user.isActive) throw apiError(ErrorCode.AuthAccountInactive);
-  // Signed out everywhere: a password change or reset, or a logout, moved the version on.
+  // Signed out on this device, or everywhere: a password change or reset, or "sign out my other devices", moved the
+  // version on.
+  if (isEnded(user, token)) throw apiError(ErrorCode.AuthSessionExpired);
   if (token.ver !== undefined && token.ver !== (user.tokenVersion ?? 0)) throw apiError(ErrorCode.AuthSessionExpired);
   assertOrganizationOpen(user);
   return user;

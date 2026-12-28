@@ -124,6 +124,13 @@ export const authService = {
     if (token) setAccessToken(token);
   },
 
+  // Бусад төхөөрөмжөөс гарах
+  logoutOthers: async (): Promise<void> => {
+    // This tab's token ended with the rest: go on with the one that came back.
+    const { token } = normalizeTokenResponse(await post('/auth/logout-others', {}));
+    if (token) setAccessToken(token);
+  },
+
   // Нууц үг мартсан
   forgotPassword: async (email: string): Promise<void> => {
     return await post('/auth/forgot-password', { email });

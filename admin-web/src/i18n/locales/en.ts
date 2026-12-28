@@ -1696,6 +1696,11 @@ const en = {
     newPassword: 'New password',
     changePassword: 'Change password',
     passwordChanged: 'Password changed',
+    others: 'Other devices',
+    othersExplain:
+      'If you lost your phone or stayed signed in on another computer, this signs you out everywhere else. You stay signed in here. If somebody may know your password, change it instead.',
+    othersEnd: 'Sign out my other devices',
+    othersDone: 'Signed out on all other devices',
     open: 'My account',
     deletion: 'Delete my account',
     deletionExplain:

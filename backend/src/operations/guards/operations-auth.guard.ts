@@ -9,11 +9,11 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Request } from 'express';
-import { assertLive } from '../../auth/live-account';
+import { assertLive, SessionToken } from '../../auth/live-account';
 import { apiError, ErrorCode } from '../../shared/errors/api-error';
 import { User } from '../../users/entities/user.entity';
 
-type JwtPayload = { sub?: string; ver?: number };
+type JwtPayload = SessionToken & { sub?: string };
 
 type RequestWithUser = Request & {
   /**

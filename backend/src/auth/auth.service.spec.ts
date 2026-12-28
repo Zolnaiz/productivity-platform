@@ -41,6 +41,8 @@ describe('AuthService', () => {
       update: jest.fn(),
       changePassword: jest.fn(),
       endSessions: jest.fn(),
+      endSession: jest.fn(),
+      forgetPhones: jest.fn(),
     };
     organizationsService = {
       create: jest.fn(),
@@ -180,7 +182,7 @@ describe('AuthService', () => {
     );
     expect(jwtService.sign).toHaveBeenNthCalledWith(
       2,
-      { sub: 'user-1', ver: 0 },
+      { sub: 'user-1', ver: 0, sid: expect.any(String) },
       expect.objectContaining({ secret: 'refresh-secret', expiresIn: '14d' }),
     );
     expect(response.expires_in).toBe(900);
@@ -231,19 +233,38 @@ describe('AuthService', () => {
 
     await expect(service.refreshToken('legacy-refresh')).resolves.toMatchObject({ access_token: expect.any(String) });
   });
-  it('ends every refresh token of the user on logout', async () => {
-    usersService.endSessions.mockResolvedValue(undefined);
+  it('ends only the session that signs out, until its last token would have run out', async () => {
+    const before = Math.floor(Date.now() / 1000) + 14 * 24 * 60 * 60;
+    await expect(service.logout('user-1', 'phone')).resolves.toEqual({ message: 'Logged out successfully' });
+    const [userId, sessionId, until] = usersService.endSession.mock.calls[0];
+    expect([userId, sessionId]).toEqual(['user-1', 'phone']);
+    expect(until).toBeGreaterThanOrEqual(before);
+    expect(usersService.endSessions).not.toHaveBeenCalled();
+  });
 
-    await expect(service.logout('user-1')).resolves.toEqual({ message: 'Logged out successfully' });
+  it('keeps the session id when tokens are renewed, and refuses one that was signed out', async () => {
+    jwtService.verify.mockReturnValue({ sub: 'user-1', ver: 0, sid: 'phone' });
+    usersService.findById.mockResolvedValue({ ...mockUser, endedSessions: { laptop: 9e9 } });
+    await service.refreshToken('token');
+    expect(jwtService.sign.mock.calls.map(([payload]) => (payload as { sid: string }).sid)).toEqual(['phone', 'phone']);
+
+    usersService.findById.mockResolvedValue({ ...mockUser, endedSessions: { phone: 9e9 } });
+    await expect(service.refreshToken('token')).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('signs out the other devices, stops their notices and goes on with a new session', async () => {
+    usersService.findById.mockResolvedValue({ ...mockUser, tokenVersion: 1 });
+    await expect(service.logoutOthers('user-1')).resolves.toMatchObject({ access_token: 'access-token' });
     expect(usersService.endSessions).toHaveBeenCalledWith('user-1');
+    expect(usersService.forgetPhones).toHaveBeenCalledWith('user-1');
   });
 
   it('still answers success on logout when the account is gone or the write fails', async () => {
-    usersService.endSessions.mockRejectedValue(new Error('db down'));
-    await expect(service.logout('user-1')).resolves.toEqual({ message: 'Logged out successfully' });
+    usersService.endSession.mockRejectedValue(new Error('db down'));
+    await expect(service.logout('user-1', 'phone')).resolves.toEqual({ message: 'Logged out successfully' });
 
-    usersService.endSessions.mockClear();
-    await expect(service.logout(undefined as unknown as string)).resolves.toEqual({ message: 'Logged out successfully' });
-    expect(usersService.endSessions).not.toHaveBeenCalled();
+    usersService.endSession.mockClear();
+    await expect(service.logout(undefined as unknown as string, 'phone')).resolves.toEqual({ message: 'Logged out successfully' });
+    expect(usersService.endSession).not.toHaveBeenCalled();
   });
 });

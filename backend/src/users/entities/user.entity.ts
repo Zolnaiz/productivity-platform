@@ -112,6 +112,15 @@ export class User {
   @Exclude()
   tokenVersion: number;
 
+  /**
+   * Sign-ins ended one by one before their tokens ran out: session id to when the last of its tokens does (epoch
+   * seconds). Written only by UsersService.endSession; `update: false` keeps saving a person from putting back an
+   * older copy, which would sign an ended session in again.
+   */
+  @Column({ name: 'ended_sessions', type: 'jsonb', default: {}, update: false })
+  @Exclude()
+  endedSessions: Record<string, number>;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

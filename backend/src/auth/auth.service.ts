@@ -2,6 +2,7 @@
  * Sign-up, sign-in and token lifecycle. Issues short-lived access tokens and refresh tokens (separate secret), hashes
  * passwords, handles forgot/reset-password mails, and creates the first organisation and owner on registration.
  */
+import { randomUUID } from 'crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -15,7 +16,7 @@ import { UserRole } from '../shared/constants';
 import { apiError, ErrorCode } from '../shared/errors/api-error';
 import { MAILER, Mailer } from '../shared/mail/mailer';
 import { mailLanguageOf } from '../shared/mail/wording';
-import { assertOrganizationOpen } from './live-account';
+import { assertOrganizationOpen, isEnded, sessionOf, SessionToken } from './live-account';
 import { createInvitationToken, hashInvitationToken, hashesMatch, normalizeEmail } from './invitation-token';
 import {
   PASSWORD_RESET_COOLDOWN_MS,
@@ -144,16 +145,16 @@ export class AuthService {
     // expired session, as it was, it signed out everybody whose hour was up at that moment.
     const user = await this.usersService.findById(payload.sub);
 
-    // Issued before the last password change or reset: that session is over.
-    if (!user || !user.isActive || (payload.ver ?? 0) !== (user.tokenVersion ?? 0)) {
+    // Signed out on that device, or issued before the last password change or reset: that session is over.
+    if (!user || !user.isActive || isEnded(user, payload) || (payload.ver ?? 0) !== (user.tokenVersion ?? 0)) {
       throw apiError(ErrorCode.AuthSessionExpired);
     }
     assertOrganizationOpen(user);
 
-    return this.buildAuthResponse(user);
+    return this.buildAuthResponse(user, sessionOf(payload));
   }
 
-  private verifyRefreshToken(refreshToken: string): { sub: string; ver?: number } {
+  private verifyRefreshToken(refreshToken: string): SessionToken & { sub: string } {
     try {
       return this.jwtService.verify(refreshToken, { secret: this.refreshSecret() });
     } catch (error) {
@@ -163,20 +164,29 @@ export class AuthService {
   }
 
   /**
-   * Signs the person out everywhere: bumping the token version voids every
-   * refresh token issued so far (web cookie and phone alike). Always answers
+   * Signs out the device that asks; the person's others stay signed in. Always answers
    * success, so a client that is leaving anyway never gets stuck on an error.
    */
-  async logout(userId: string) {
+  async logout(userId: string, sessionId: string) {
     this.logger.log(`Logout for user: ${userId}`);
     if (userId) {
       try {
-        await this.usersService.endSessions(userId);
+        await this.usersService.endSession(userId, sessionId, Math.floor(Date.now() / 1000) + this.refreshLifetime());
       } catch (error) {
-        this.logger.error(`Could not end sessions on logout: ${error.message}`);
+        this.logger.error(`Could not end the session on logout: ${error.message}`);
       }
     }
     return { message: 'Logged out successfully' };
+  }
+
+  /** Ends every session of the account, a lost phone's too, and answers with a new one for the device that asked. */
+  async logoutOthers(userId: string) {
+    await this.usersService.endSessions(userId);
+    await this.forgetPhones(userId);
+    const user = await this.usersService.findById(userId);
+    if (!user) throw apiError(ErrorCode.AuthUserNotFound);
+    this.logger.log(`Other sessions ended for user: ${userId}`);
+    return this.buildAuthResponse(user);
   }
 
   /**
@@ -185,6 +195,7 @@ export class AuthService {
    */
   async changePassword(userId: string, currentPassword: string, newPassword: string) {
     const user = await this.usersService.changePassword(userId, currentPassword, newPassword);
+    await this.forgetPhones(userId);
     return { message: 'Password changed successfully', ...this.buildAuthResponse(user) };
   }
 
@@ -265,6 +276,7 @@ export class AuthService {
     if (!(await this.usersService.completePasswordReset(user.id, tokenHash, password))) {
       throw apiError(ErrorCode.PasswordResetInvalid);
     }
+    await this.forgetPhones(user.id);
     this.logger.log(`Password reset completed for user ${user.id}`);
 
     return { message: 'Password has been reset' };
@@ -288,14 +300,15 @@ export class AuthService {
     }
   }
 
-  private buildAuthResponse(user: User) {
+  /** Tokens and profile: for a new sign-in unless `sessionId` names the one being renewed. */
+  private buildAuthResponse(user: User, sessionId: string = randomUUID()) {
     return {
-      ...this.generateTokens(user),
+      ...this.generateTokens(user, sessionId),
       user: this.toAuthUser(user),
     };
   }
 
-  private generateTokens(user: User) {
+  private generateTokens(user: User, sessionId: string) {
     const accessTokenExpiresIn = this.configService.get<string>('JWT_EXPIRES_IN', '1h');
     const payload = {
       sub: user.id,
@@ -304,6 +317,7 @@ export class AuthService {
       organizationId: user.organizationId || user.organization?.id,
       // Ends the access token with the session, not an hour after it (live-account.ts).
       ver: user.tokenVersion ?? 0,
+      sid: sessionId,
     };
 
     const accessToken = this.jwtService.sign(payload, {
@@ -311,10 +325,10 @@ export class AuthService {
     });
 
     const refreshToken = this.jwtService.sign(
-      { sub: user.id, ver: user.tokenVersion ?? 0 },
+      { sub: user.id, ver: user.tokenVersion ?? 0, sid: sessionId },
       {
         secret: this.refreshSecret(),
-        expiresIn: this.configService.get<string>('JWT_REFRESH_EXPIRES_IN', '7d') as any,
+        expiresIn: this.refreshExpiresIn() as any,
       },
     );
 
@@ -324,6 +338,24 @@ export class AuthService {
       token_type: 'Bearer',
       expires_in: durationToSeconds(accessTokenExpiresIn) || 3600,
     };
+  }
+
+  /** The sessions have ended by now, which is what was asked; a phone still told of notices is not worth an error. */
+  private async forgetPhones(userId: string) {
+    try {
+      await this.usersService.forgetPhones(userId);
+    } catch (error) {
+      this.logger.error(`Could not stop notices to the phones of user ${userId}: ${error.message}`);
+    }
+  }
+
+  private refreshExpiresIn() {
+    return this.configService.get<string>('JWT_REFRESH_EXPIRES_IN', '7d');
+  }
+
+  /** How many seconds a refresh token lasts; a year when the setting is written in a way only the token library reads. */
+  private refreshLifetime() {
+    return durationToSeconds(this.refreshExpiresIn()) ?? 365 * 24 * 60 * 60;
   }
 
   private toAuthUser(user: User) {
