@@ -450,13 +450,13 @@ const FiveSGuidelineRegisters: React.FC = () => {
         <Card title={t('fiveSRegisters.cadenceTitle')} subtitle={t('fiveSRegisters.cadenceSubtitle')}>
           <div className="divide-y divide-gray-200 dark:divide-gray-700">
             {content.operatingCadence.map((item) => (
-              <div key={item.title} className="grid gap-3 py-3 md:grid-cols-[180px_160px_1fr]">
+              <div key={item.title} className="grid gap-x-3 gap-y-1 py-3 sm:grid-cols-[1fr_auto]">
                 <div className="flex items-center gap-2 font-medium text-gray-900 dark:text-white">
                   <CalendarDays className="h-4 w-4 text-blue-500" />
                   {item.title}
                 </div>
                 <div className="text-sm font-medium text-gray-600 dark:text-gray-300">{item.timing}</div>
-                <div className="text-sm text-gray-600 dark:text-gray-400">{item.detail}</div>
+                <div className="text-sm text-gray-600 dark:text-gray-400 sm:col-span-2">{item.detail}</div>
               </div>
             ))}
           </div>

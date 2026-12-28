@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 /**
  * The product's name and the year.
@@ -9,13 +10,14 @@ import React from 'react';
  * something for them to point at.
  */
 const Footer: React.FC = () => {
+  const { t } = useTranslation();
   const currentYear = new Date().getFullYear();
 
   return (
     <footer className="no-print">
       <div className="px-4 py-5 sm:px-6 lg:px-8">
         <p className="text-center text-[13px] text-gray-600 dark:text-gray-400 md:text-left">
-          © {currentYear} Productivity Platform
+          © {currentYear} {t('nav.brand')}
         </p>
       </div>
     </footer>

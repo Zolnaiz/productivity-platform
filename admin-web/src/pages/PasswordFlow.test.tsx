@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   acceptInvitation: vi.fn(),
 }));
 
+const login = vi.hoisted(() => vi.fn());
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ login }) }));
 vi.mock('../services/auth.service', () => ({ authService: mocks }));
 
 const at = (path: string) =>
@@ -23,6 +25,7 @@ const at = (path: string) =>
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
         <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+        <Route path="/dashboard" element={<div>My day</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -30,7 +33,10 @@ const at = (path: string) =>
 const rejection = (errorCode: string) => ({ response: { data: { errorCode } } });
 
 describe('password and invitation pages', () => {
-  beforeEach(() => Object.values(mocks).forEach((mock) => mock.mockReset()));
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset());
+    login.mockReset().mockResolvedValue(undefined);
+  });
 
   it('asks for a reset link and shows one neutral confirmation', async () => {
     mocks.forgotPassword.mockResolvedValue(undefined);
@@ -77,7 +83,15 @@ describe('password and invitation pages', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('not valid or has expired');
   });
 
-  it('accepts an invitation: previews the address, then creates the account', async () => {
+  it.each([
+    ['goes straight in', () => undefined, async () => expect(await screen.findByText('My day')).toBeTruthy()],
+    [
+      'points to the sign-in page when that does not work',
+      () => login.mockRejectedValue(new Error('offline')),
+      async () => expect((await screen.findByRole('status')).textContent).toContain('Your account is ready'),
+    ],
+  ])('accepts an invitation: previews the address, creates the account and %s', async (_, prepare, expectEnd) => {
+    prepare();
     mocks.previewInvitation.mockResolvedValue({ email: 'new@example.com', role: 'user' });
     mocks.acceptInvitation.mockResolvedValue(undefined);
     at('/accept-invitation?token=tok');
@@ -95,7 +109,8 @@ describe('password and invitation pages', () => {
         password: 'Secret123',
       }),
     );
-    expect((await screen.findByRole('status')).textContent).toContain('Your account is ready');
+    expect(login).toHaveBeenCalledWith({ email: 'new@example.com', password: 'Secret123' });
+    await expectEnd();
   });
 
   it('shows the reason when the invitation is already used, and offers no form', async () => {

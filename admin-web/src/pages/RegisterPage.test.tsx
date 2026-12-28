@@ -9,18 +9,14 @@ const serviceMocks = vi.hoisted(() => ({
   register: vi.fn(),
 }));
 
-vi.mock('../services/auth.service', () => ({
-  authService: {
-    register: serviceMocks.register,
-  },
-}));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ register: serviceMocks.register }) }));
 
 const renderRegister = () =>
   render(
     <MemoryRouter initialEntries={['/register']}>
       <Routes>
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/login" element={<div>Login page</div>} />
+        <Route path="/dashboard" element={<div>My day</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -30,16 +26,13 @@ describe('RegisterPage', () => {
     serviceMocks.register.mockReset();
   });
 
-  it('submits organization registration data and redirects to login', async () => {
-    serviceMocks.register.mockResolvedValue({
-      token: 'token',
-      refreshToken: 'refresh-token',
-      user: { id: 'u1' },
-    });
+  it('submits organization registration data and goes straight into the new workspace', async () => {
+    serviceMocks.register.mockResolvedValue(undefined);
 
     renderRegister();
 
-    await userEvent.type(screen.getByLabelText('Your name'), 'Owner User');
+    await userEvent.type(screen.getByLabelText('Last name'), 'User');
+    await userEvent.type(screen.getByLabelText('First name'), 'Owner');
     await userEvent.type(screen.getByLabelText('Organization name'), 'NewTech Operations');
     await userEvent.type(screen.getByLabelText('Email'), 'owner@example.com');
     await userEvent.type(screen.getByLabelText('Phone'), '+97699112233');
@@ -47,17 +40,19 @@ describe('RegisterPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create workspace' }));
 
     expect(serviceMocks.register).toHaveBeenCalledWith({
-      name: 'Owner User',
+      firstName: 'Owner',
+      lastName: 'User',
       organizationName: 'NewTech Operations',
       email: 'owner@example.com',
       phone: '+97699112233',
       password: 'Password123',
     });
-    await waitFor(() => expect(screen.getByText('Login page')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('My day')).toBeTruthy());
   });
 
   const submitRegistration = async () => {
-    await userEvent.type(screen.getByLabelText('Your name'), 'Owner User');
+    await userEvent.type(screen.getByLabelText('Last name'), 'User');
+    await userEvent.type(screen.getByLabelText('First name'), 'Owner');
     await userEvent.type(screen.getByLabelText('Organization name'), 'NewTech Operations');
     await userEvent.type(screen.getByLabelText('Email'), 'owner@example.com');
     await userEvent.type(screen.getByLabelText('Password'), 'Password123');

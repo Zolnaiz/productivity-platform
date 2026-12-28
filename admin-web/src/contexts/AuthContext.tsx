@@ -3,7 +3,7 @@
  * (the access token itself lives only in memory, services/api.ts) and exposes hasPermission.
  */
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { User, LoginCredentials } from '../types/user.types';
+import { AuthResponse, LoginCredentials, RegisterData, User } from '../types/user.types';
 import { authService } from '../services/auth.service';
 import {
   clearSession,
@@ -31,6 +31,8 @@ interface AuthContextType {
   /** Asks the server for the session again now, rather than at the next try. */
   retrySession: () => Promise<void>;
   login: (credentials: LoginCredentials) => Promise<void>;
+  /** Creates an organization with its owner, who is then signed in: the server answers with their session. */
+  register: (data: RegisterData) => Promise<void>;
   loginDemo: () => void;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -189,27 +191,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [serverAway, retrySession]);
 
   // Нэвтрэх функц
+  /** Puts the person the server just let in, by sign-in or by registering, in this tab. */
+  const enter = useCallback(async (response: AuthResponse) => {
+    // A real account replaces whatever this tab held before, the demo
+    // workspace included: its flag is otherwise only dropped on sign-out,
+    // and would keep the real person in demo data.
+    clearSession();
+    // In memory only; the refresh token is in the HttpOnly cookie the
+    // server just set. Copies an earlier version left in storage go, and
+    // so does anything remembered for a previous sign-in.
+    startSession(response.token);
+    setToken(response.token);
+    setServerAway(false);
+
+    // After the token is set, so the request for it is authenticated.
+    const signedIn = { ...response.user, permissions: await fetchPermissions() };
+    setUser(signedIn);
+    localStorage.setItem('user', JSON.stringify(signedIn));
+  }, []);
+
+  // Says nothing itself: the page shows what was refused beside the form, and the new workspace speaks for itself.
+  const register = useCallback(
+    async (data: RegisterData) => enter(await authService.register(data)),
+    [enter],
+  );
+
   const login = useCallback(async (credentials: LoginCredentials) => {
     setIsLoading(true);
     try {
       const response = await authService.login(credentials);
+      await enter(response);
 
-      // A real account replaces whatever this tab held before, the demo
-      // workspace included: its flag is otherwise only dropped on sign-out,
-      // and would keep the real person in demo data.
-      clearSession();
-      // In memory only; the refresh token is in the HttpOnly cookie the
-      // server just set. Copies an earlier version left in storage go, and
-      // so does anything remembered for a previous sign-in.
-      startSession(response.token);
-      setToken(response.token);
-      setServerAway(false);
-
-      // After the token is set, so the request for it is authenticated.
-      const signedIn = { ...response.user, permissions: await fetchPermissions() };
-      setUser(signedIn);
-      localStorage.setItem('user', JSON.stringify(signedIn));
-      
       addNotification({
         type: 'success',
         title: t('auth.signedIn'),
@@ -338,6 +350,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     serverAway,
     retrySession,
     login,
+    register,
     loginDemo,
     logout,
     refreshUser,

@@ -130,7 +130,8 @@ describe('authService backend contract normalization', () => {
     const { authService } = await import('./auth.service');
 
     await authService.register({
-      name: 'Owner User',
+      firstName: 'Owner ',
+      lastName: 'User',
       email: 'owner@example.com',
       password: 'Password123',
       organizationName: 'NewTech Operations',

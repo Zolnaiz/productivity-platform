@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import EntryFrame from '../components/layout/EntryFrame';
+import { useAuth } from '../contexts/AuthContext';
 import { authService } from '../services/auth.service';
 import { apiErrorMessage } from '../i18n/apiError';
 
 /** Where the link in an invitation email lands: the invitee names themselves and sets a password. */
 const AcceptInvitationPage: React.FC = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { login } = useAuth();
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
   const [email, setEmail] = useState('');
@@ -44,7 +47,13 @@ const AcceptInvitationPage: React.FC = () => {
         lastName: lastName.trim(),
         password,
       });
-      setDone(true);
+      // They have just chosen the password: straight in, and the sign-in page only if that does not work.
+      try {
+        await login({ email, password });
+        navigate('/dashboard', { replace: true });
+      } catch {
+        setDone(true);
+      }
     } catch (submitError) {
       setError(apiErrorMessage(submitError, t));
     } finally {
