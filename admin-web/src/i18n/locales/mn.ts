@@ -2911,6 +2911,8 @@ const mn: Translations<typeof en> = {
     startAudit: 'Хяналтын хуудсаар шалгах',
     auditLoading: 'Хяналтын хуудсыг ачаалж байна...',
     auditNoTemplate: '5S хяналтын хуудас хараахан үүсгээгүй байна.',
+    auditAddTemplate: 'Шалгах хуудас сонгох',
+    auditAskAdmin: 'Админаас нэмүүлнэ үү.',
     auditLoadFailed: 'Хяналтын хуудсыг ачаалж чадсангүй.',
     auditChecklist: 'Хяналтын хуудас',
     auditLayer: 'Аль давхаргаар',

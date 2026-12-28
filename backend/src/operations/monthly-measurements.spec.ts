@@ -1,5 +1,5 @@
 /** Unit test for monthly-measurements.ts: monthly measurement evidence. */
-import { deliveryByPerson, monthlyMeasurements, weeksOf } from './monthly-measurements';
+import { checkinRate, deliveryByPerson, monthlyMeasurements, weeksOf } from './monthly-measurements';
 
 type Records = Parameters<typeof monthlyMeasurements>[0];
 const measure = (records: Partial<Records> = {}, timeZone = 'Asia/Ulaanbaatar') =>
@@ -174,6 +174,20 @@ describe('K6 weekly check-in rate', () => {
     ], ['u1'], '2026-03-08', { value: 100, numerator: 1, denominator: 1, excluded: 2 }],
   ])('%s', (_name, checkins, people, ref, expected) => {
     expect(run(checkins, people, ref).checkinRate).toEqual(expected);
+  });
+
+  it('expects nothing for the weeks before somebody joined, and counts one written all the same', () => {
+    const rate = (week: string, joined: string) =>
+      monthlyMeasurements(
+        { completedTasks: [], auditRuns: [], workLogs: [], weeklyCheckins: [{ userId: 'u1', week }], checkinPeople: ['u1'], joinedOn: { u1: joined } },
+        '2026-03', tz, '2026-03-31',
+      ).checkinRate;
+
+    // Joined on the Sunday that ends the week of the 16th: that week, the 23rd and the 30th.
+    expect(rate('2026-03-23', '2026-03-22')).toMatchObject({ numerator: 1, denominator: 3 });
+    expect(rate('2026-03-02', '2026-03-23')).toMatchObject({ numerator: 1, denominator: 3 });
+    // The month before anybody joined has nothing to say, rather than 0%.
+    expect(checkinRate([], ['u1'], '2026-03', '2026-03-31', { u1: '2026-12-28' }).measurement.value).toBeNull();
   });
 
   it('names every missing person-week', () => {

@@ -2923,6 +2923,8 @@ const en = {
     startAudit: 'Walk the checklist',
     auditLoading: 'Loading the checklist...',
     auditNoTemplate: 'No 5S checklist has been set up yet.',
+    auditAddTemplate: 'Choose a checklist',
+    auditAskAdmin: 'Ask an administrator to add one.',
     auditLoadFailed: 'The checklist could not be loaded.',
     auditChecklist: 'Checklist',
     auditLayer: 'Recording as',

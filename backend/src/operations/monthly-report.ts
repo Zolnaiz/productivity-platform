@@ -7,7 +7,7 @@ import { AssessmentResponse } from './entities/assessment-response.entity';
 import { ExpenseItem } from './entities/expense.entity';
 import { DailyGoal } from './entities/daily-goal.entity';
 import { projectProgressPercent, summarisePeople, sumRecordedHours } from './monthly-people';
-import { completionMonth, dayIn, doneByEndOf, monthOf, organizationTimeZone, plannedMonth } from './task-completion';
+import { completionMonth, dayIn, dayOf, doneByEndOf, monthOf, organizationTimeZone, plannedMonth } from './task-completion';
 import { WeeklyCheckin } from './entities/weekly-checkin.entity';
 import { lastDayOf, deliveryByPerson, monthlyMeasurements } from './monthly-measurements';
 
@@ -52,6 +52,8 @@ export interface ReportMember {
   id: string;
   role?: string;
   isActive?: boolean;
+  /** When the account was opened. Absent in months closed before it was recorded: every week is then expected. */
+  createdAt?: Date | string;
 }
 
 /** The roles asked to write a weekly check-in: those who do the work and those who run it. */
@@ -68,6 +70,15 @@ export const expectedCheckinWriters = (members: ReportMember[] | undefined, view
   if (viewer.ownOnly) return viewer.id ? [viewer.id] : [];
   return members.filter((member) => member.isActive !== false && CHECKIN_ROLES.has(member.role ?? '')).map((member) => member.id);
 };
+
+/** The day each member joined, on the organization's calendar (checkinRate). */
+export const joinedDays = (members: ReportMember[] | undefined, timeZone: string): Record<string, string> =>
+  Object.fromEntries(
+    (members ?? []).flatMap((member) => {
+      const day = dayOf(member.createdAt, timeZone);
+      return day ? [[member.id, day]] : [];
+    }),
+  );
 
 export interface OrganizationRecords {
   projects: Project[];
@@ -246,6 +257,7 @@ export const buildMonthlyReport = (
         lateCandidates,
         weeklyCheckins: records.weeklyCheckins?.filter(mine((checkin) => checkin.userId)),
         checkinPeople: expectedCheckinWriters(records.members, viewer),
+        joinedOn: joinedDays(records.members, reportingTimeZone),
       },
       month,
       reportingTimeZone,

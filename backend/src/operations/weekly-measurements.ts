@@ -1,4 +1,4 @@
-import { expectedCheckinWriters, OrganizationRecords, ReportViewer } from './monthly-report';
+import { expectedCheckinWriters, joinedDays, OrganizationRecords, ReportViewer } from './monthly-report';
 import { monthlyMeasurements, Period } from './monthly-measurements';
 import { dayOf, organizationTimeZone, todayIn } from './task-completion';
 import { WorkTask } from './entities/task.entity';
@@ -95,6 +95,7 @@ export const buildWeeklyMeasurements = (
     (record: T) =>
       !viewer.ownOnly || owner(record) === viewer.id;
   const checkinPeople = expectedCheckinWriters(all.members, viewer);
+  const joinedOn = joinedDays(all.members, timeZone);
 
   const weeks = weeksBetween(from, to)
     .filter((week) => week.from <= today)
@@ -109,6 +110,7 @@ export const buildWeeklyMeasurements = (
           lateCandidates: records.lateCandidates.filter(mine((task) => task.assigneeId)),
           weeklyCheckins: records.weeklyCheckins.filter(mine((checkin) => checkin.userId)),
           checkinPeople,
+          joinedOn,
         },
         week,
         timeZone,

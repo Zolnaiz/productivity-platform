@@ -3,6 +3,9 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
+import { buttonClass } from '../common/buttonStyles';
 import { operationsService } from '../../services/operations.service';
 import { AuditRun, AuditTemplate } from '../../types/operations.types';
 import { FiveSLayoutPlan, FiveSZone } from '../../types/fiveS.types';
@@ -41,6 +44,7 @@ interface ZoneAuditWalkProps {
  */
 const ZoneAuditWalk: React.FC<ZoneAuditWalkProps> = ({ plan, zone, role, onRecorded, onClose }) => {
   const { t } = useTranslation();
+  const { hasPermission } = useAuth();
   const [templates, setTemplates] = useState<AuditTemplate[]>([]);
   const [templateId, setTemplateId] = useState('');
   const [answers, setAnswers] = useState<AuditAnswers>({});
@@ -170,6 +174,15 @@ const ZoneAuditWalk: React.FC<ZoneAuditWalkProps> = ({ plan, zone, role, onRecor
         <p className="text-sm text-gray-500">
           {loadFailed ? t('zone.auditLoadFailed') : t('zone.auditNoTemplate')}
         </p>
+        {/* The library of ready checklists is one press away for whoever may add one; the others know whom to ask. */}
+        {!loadFailed &&
+          (hasPermission('templates:create') ? (
+            <Link to="/audit-templates" className={buttonClass({ size: 'touch', fullWidth: true })}>
+              {t('zone.auditAddTemplate')}
+            </Link>
+          ) : (
+            <p className="text-sm text-gray-600 dark:text-gray-400">{t('zone.auditAskAdmin')}</p>
+          ))}
         <button
           type="button"
           className="w-full rounded-lg border border-gray-300 py-3 text-sm dark:border-gray-600 dark:text-gray-200"
