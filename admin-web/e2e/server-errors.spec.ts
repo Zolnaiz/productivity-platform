@@ -15,7 +15,7 @@ test.skip(process.env.E2E_LIVE_API !== 'true', 'needs the API and the seed; set 
 
 const PAGES = [
   '/dashboard', '/projects', '/organization', '/requests', '/skills', '/performance', '/development', '/pay',
-  '/hr-analytics', '/tasks', '/progress', '/plan', '/calendar', '/work-logs', '/fives', '/audit-templates',
+  '/hr-analytics', '/tasks', '/progress', '/plan', '/calendar', '/work-logs', '/fives', '/fives?view=map', '/audit-templates',
   '/notifications', '/reports', '/reports/period', '/monitoring', '/notes', '/goals', '/pomodoro', '/badges', '/users',
   '/departments', '/profile', '/account', '/feedback', '/usability', '/organizations', '/settings', '/audit', '/admin',
   '/assessments', '/responses', '/ideas', '/weekly', '/huddle', '/audit-insights', '/history', '/gemba', '/setup',

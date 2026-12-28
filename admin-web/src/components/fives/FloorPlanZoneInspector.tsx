@@ -49,7 +49,8 @@ export interface FloorPlanZoneInspectorProps {
   selectedStageGate: ReturnType<typeof getStageGate> | null;
   selectedZone: FiveSZone;
   selectedZonePlace: ZonePlace | null;
-  setReloadSignal: React.Dispatch<React.SetStateAction<number>>;
+  /** An older version of the plan was put back on the server. */
+  onVersionRestored: () => void;
   setSelectedZoneId: (zoneId: string) => void;
   showAuditControls: boolean;
   updatePlan: PlanUpdate;
@@ -82,7 +83,7 @@ const FloorPlanZoneInspector: React.FC<FloorPlanZoneInspectorProps> = ({
   selectedStageGate,
   selectedZone,
   selectedZonePlace,
-  setReloadSignal,
+  onVersionRestored,
   setSelectedZoneId,
   showAuditControls,
   updatePlan,
@@ -547,7 +548,7 @@ const FloorPlanZoneInspector: React.FC<FloorPlanZoneInspectorProps> = ({
       <FloorPlanVersions
         planId={plan.id}
         editable
-        onRestored={() => setReloadSignal((value) => value + 1)}
+        onRestored={onVersionRestored}
       />
 
       <div className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">

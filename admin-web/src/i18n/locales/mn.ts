@@ -2970,6 +2970,8 @@ const mn: Translations<typeof en> = {
     planPicker: 'Зураг',
     planAdd: 'Зураг нэмэх',
     planRemove: 'Энэ зургийг устгах',
+    planRemoveAsk: '«{{name}}» зураг, түүн дээрх {{count}} талбай устна. Буцаах боломжгүй.',
+    planRemoveConfirm: 'Устгах',
     planAdded: 'Зураг нэмэгдлээ. Байршил, давхраа оруулна уу.',
     planRemoved: 'Зураг устлаа.',
     planRemoveFailed: 'Тэр зургийг устгаж чадсангүй.',
