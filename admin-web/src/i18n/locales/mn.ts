@@ -1274,6 +1274,7 @@ const mn: Translations<typeof en> = {
       unassigned: 'Хариуцагчгүй',
       request: 'Хүсэлт: {{type}}',
       review: 'Баримт хянах',
+      handedIn: 'Шалгах ажил',
       idea: 'Санаа',
       stalled: 'Хөдөлгөөнгүй засвар',
       expense: 'Зардал',
@@ -2861,6 +2862,7 @@ const mn: Translations<typeof en> = {
   raised: {
     deletionRequested: 'Бүртгэл устгах хүсэлт ирлээ: {{name}}',
     ideaApproved: 'Таны санааг хэрэгжүүлэхээр шийдлээ: {{title}}',
+    handedIn: 'Шалгуулахаар өгсөн ажил: {{title}}',
     deliverableSubmitted: 'Хянах баримт ирлээ: {{title}}',
     deliverableApproved: 'Таны баримт батлагдлаа: {{title}}',
     deliverableReturned: 'Таны баримтыг буцаалаа: {{title}}',

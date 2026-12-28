@@ -78,6 +78,15 @@ describe('decisions', () => {
     ]);
   });
 
+  it('lists work handed in once, whoever finished it but oneself, and does not call it stalled', () => {
+    const tasks = [
+      task('done by a', { status: 'review', sourceType: 'audit_run', updatedAt: '2026-12-18T01:00:00.000Z' }),
+      task('with documents', { status: 'review', reviewStatus: 'submitted' }),
+      task('mine', { status: 'review', assigneeId: 'me' }),
+    ];
+    expect(decisionsFor({ tasks }, 'me', today, true).map((decision) => decision.id)).toEqual(['review-with documents', 'handed-in-done by a']);
+  });
+
   it('offers documents only to whoever may review them', () => {
     expect(decisionsFor(day, 'me', today, false).some((decision) => decision.kind === 'review')).toBe(false);
   });

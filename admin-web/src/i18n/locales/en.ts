@@ -1276,6 +1276,7 @@ const en = {
       unassigned: 'Nobody on it',
       request: 'Request: {{type}}',
       review: 'Documents to review',
+      handedIn: 'Finished work to check',
       idea: 'Idea',
       stalled: 'Stalled fix',
       expense: 'Expense',
@@ -2873,6 +2874,7 @@ const en = {
   raised: {
     deletionRequested: 'Account deletion requested: {{name}}',
     ideaApproved: 'Your idea was taken up: {{title}}',
+    handedIn: 'Work to check: {{title}}',
     deliverableSubmitted: 'Documents to review: {{title}}',
     deliverableApproved: 'Your documents were approved: {{title}}',
     deliverableReturned: 'Your documents were returned: {{title}}',
