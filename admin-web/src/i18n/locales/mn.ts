@@ -368,6 +368,8 @@ const mn: Translations<typeof en> = {
     errorTitle: 'Алдаа гарлаа',
     errorBody: 'Програмд гэнэтийн алдаа гарлаа. Дахин оролдох эсвэл хяналтын самбар руу буцна уу.',
     tryAgain: 'Дахин оролдох',
+    removeFileTitle: 'Файлыг устгах уу?',
+    removeFileAsk: '«{{name}}» файл устна. Буцаах боломжгүй.',
     yes: 'Тийм',
     no: 'Үгүй',
     showRest: 'Үлдсэн {{count}}-г харах',

@@ -347,6 +347,8 @@ const en = {
     errorTitle: 'Something went wrong',
     errorBody: 'The application hit an unexpected error. Try again, or go back to the dashboard.',
     tryAgain: 'Try again',
+    removeFileTitle: 'Delete this file?',
+    removeFileAsk: '“{{name}}” will be deleted. This cannot be undone.',
     yes: 'Yes',
     no: 'No',
     showRest: 'Show the other {{count}}',

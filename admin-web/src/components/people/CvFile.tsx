@@ -7,6 +7,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from '../common/Button';
+import ConfirmDialog from '../common/ConfirmDialog';
 import { apiErrorMessage } from '../../i18n/apiError';
 import { CV_ACCEPT, cvFileService, CvFileView } from '../../services/cvFile.service';
 import { dayOfStamp } from '../../utils/localDay';
@@ -15,6 +16,8 @@ const CvFile: React.FC<{ userId: string }> = ({ userId }) => {
   const { t } = useTranslation();
   const [view, setView] = useState<CvFileView | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Asking before the file is removed: the server keeps no copy. */
+  const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -56,7 +59,7 @@ const CvFile: React.FC<{ userId: string }> = ({ userId }) => {
           </button>
           <span className="text-gray-500">{dayOfStamp(file.createdAt)}</span>
           {canChange && (
-            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => run(() => cvFileService.remove(file.id))}>
+            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setRemoving(true)}>
               {t('org.credentials.cvFile.remove')}
             </Button>
           )}
@@ -84,6 +87,21 @@ const CvFile: React.FC<{ userId: string }> = ({ userId }) => {
         </>
       )}
       {error && <p role="alert" className="text-red-700 dark:text-red-400">{error}</p>}
+      {file && (
+        <ConfirmDialog
+          isOpen={removing}
+          title={t('common.removeFileTitle')}
+          message={t('common.removeFileAsk', { name: file.fileName })}
+          confirmLabel={t('common.delete')}
+          cancelLabel={t('common.cancel')}
+          destructive
+          onConfirm={() => {
+            setRemoving(false);
+            void run(() => cvFileService.remove(file.id));
+          }}
+          onCancel={() => setRemoving(false)}
+        />
+      )}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 /** Unit test for TaskDeliverables.tsx: which steps the author and the reviewer see in each review state. */
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TaskDeliverables from './TaskDeliverables';
@@ -86,5 +86,21 @@ describe('TaskDeliverables', () => {
     render(<TaskDeliverables taskId="t1" assigneeId="mgr" currentUserId="mgr" canReview canManage />);
     await screen.findByText('diagram-v2.pdf');
     expect(buttonNames().some((name) => /^(Approve|Батлах)$/.test(name ?? ''))).toBe(false);
+  });
+
+  it('asks before deleting a document, and keeps it when the answer is no', async () => {
+    service.list.mockResolvedValue(state('none'));
+    service.remove.mockResolvedValue(state('none', []));
+    render(<TaskDeliverables taskId="t1" {...asAuthor()} />);
+    await screen.findByText('diagram-v2.pdf');
+    const button = screen.getAllByRole('button').find((each) => /^(Delete|Устгах)$/.test(each.textContent ?? ''))!;
+
+    await userEvent.click(button);
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^(Cancel|Болих)$/ }));
+    expect(service.remove).not.toHaveBeenCalled();
+
+    await userEvent.click(button);
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^(Delete|Устгах)$/ }));
+    expect(service.remove).toHaveBeenCalledWith('t1', 'f2');
   });
 });
